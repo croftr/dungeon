@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { gltfLoader as _gltfLoader } from './gltf-loader.js';
-import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
+import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
@@ -2612,11 +2612,11 @@ function addInteractiveCauldron(scene, loader, col, row, rotY = 0, scale = 0.5, 
 function _animateCauldronWallOpen(scene, col = 3, row = 18, texUrl = '/textures/wood-demon-wall.webp') {
     if (!scene) return;
     const geo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-    const tex = new THREE.TextureLoader().load(asset(texUrl));
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 16;
-    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    geo.setAttribute('uv1', geo.attributes.uv);
+    const mat = createPbrSurfaceMaterial(asset(texUrl));
     const slab = new THREE.Mesh(geo, mat);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
     const startY = WALL_H / 2, endY = -WALL_H / 2; // sink until the top reaches floor level
     slab.position.set(col * CELL, startY, row * CELL);
     scene.add(slab);
@@ -2632,8 +2632,6 @@ function _animateCauldronWallOpen(scene, col = 3, row = 18, texUrl = '/textures/
         } else {
             scene.remove(slab);
             geo.dispose();
-            mat.dispose();
-            tex.dispose();
         }
     }
     requestAnimationFrame(step);

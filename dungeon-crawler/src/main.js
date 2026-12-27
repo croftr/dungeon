@@ -28,6 +28,7 @@ import { initEssentiary, getMonsterTier, recordArenaVictory, applyTierScaling } 
 import { getSkillExpertise } from './skill-tree.js';
 import { MONSTER_DEFS } from './monster-defs.js';
 import { inst } from './monster-factory.js';
+import { initPostFX, resizePostFX, renderScene } from './postfx.js';
 import { schematicTrialsMap } from './levels/schematic-trials/map.js';
 import { crowRealmMap, CROW_FLOOR_CELLS, CROW_WALL_CELLS } from './levels/crow-realm/map.js';
 import { flameZoneMap, FLAME_ZONE_FLOORS } from './levels/flame-zone/map.js';
@@ -198,11 +199,14 @@ scene.fog = new THREE.Fog(0x050505, 2, 12);
 const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
 scene.add(camera);  // Camera must be in scene graph so its children (e.g. sword) render
 
+initPostFX(renderer, scene, camera);
+
 function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   css2dRenderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  resizePostFX(window.innerWidth, window.innerHeight, renderer.getPixelRatio());
 }
 window.addEventListener('resize', onResize);
 onResize();
@@ -708,7 +712,7 @@ function animate(now) {
 
   if (window._cutscenePlaying) {
     updateAudio(dt);
-    renderer.render(scene, camera);
+    renderScene(renderer, scene, camera);
     css2dRenderer.render(scene, camera);
     return;
   }
@@ -760,7 +764,7 @@ function animate(now) {
     }
   }
 
-  renderer.render(scene, camera);
+  renderScene(renderer, scene, camera);
   css2dRenderer.render(scene, camera);
 }
 

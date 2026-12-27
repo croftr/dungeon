@@ -249,17 +249,76 @@ function injectVariationShader(material) {
         '#endif',
       ].join('\n')
     );
+
+    // Keep Normal, Roughness & AO UVs pixel-aligned with per-instance aUvVariation shift
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_vertex>',
+      [
+        '#include <uv_vertex>',
+        '#ifdef USE_NORMALMAP',
+        '  vNormalMapUv += aUvVariation.xy;',
+        '#endif',
+        '#ifdef USE_ROUGHNESSMAP',
+        '  vRoughnessMapUv += aUvVariation.xy;',
+        '#endif',
+        '#ifdef USE_AOMAP',
+        '  vAoMapUv += aUvVariation.xy;',
+        '#endif',
+      ].join('\n')
+    );
   };
 }
 
-const wallMat = new THREE.MeshLambertMaterial({ map: stoneWallTex });
+function loadTilingTexture(url) {
+  const tex = textureLoader.load(url);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 16;
+  return tex;
+}
+
+const _pbrMatCache = new Map();
+
+/**
+ * Create (or reuse) a Three.js PBR MeshStandardMaterial for any `/textures/<name>.webp`
+ * surface texture across all levels and themed zones, automatically wiring its
+ * pixel-aligned Normal, Roughness, and Ambient Occlusion maps from `/textures/pbr/`.
+ */
+export function createPbrSurfaceMaterial(texPath, extraOpts = {}, { cache = true, existingMap = null } = {}) {
+  const cacheKey = cache ? `${texPath}|${JSON.stringify(extraOpts)}` : null;
+  if (cacheKey && _pbrMatCache.has(cacheKey)) return _pbrMatCache.get(cacheKey);
+
+  const map = existingMap ?? loadTilingTexture(texPath);
+  const match = texPath.match(/\/([^/]+)\.webp$/i);
+  const baseName = match ? match[1] : null;
+
+  const matOpts = {
+    map,
+    roughness: 0.88,
+    metalness: 0.05,
+    ...extraOpts,
+  };
+
+  if (baseName && !baseName.startsWith('detail-atlas')) {
+    matOpts.normalMap = loadTilingTexture(asset(`/textures/pbr/${baseName}-normal.webp`));
+    matOpts.normalScale = new THREE.Vector2(1.42, 1.42);
+    matOpts.roughnessMap = loadTilingTexture(asset(`/textures/pbr/${baseName}-roughness.webp`));
+    matOpts.aoMap = loadTilingTexture(asset(`/textures/pbr/${baseName}-ao.webp`));
+    matOpts.aoMapIntensity = 0.55;
+  }
+
+  const mat = new THREE.MeshStandardMaterial(matOpts);
+  if (cacheKey) _pbrMatCache.set(cacheKey, mat);
+  return mat;
+}
+
+const wallMat = createPbrSurfaceMaterial(asset('/textures/wall.webp'), { roughness: 0.90, metalness: 0.04 }, { cache: false, existingMap: stoneWallTex });
 injectVariationShader(wallMat);
-const floorMat = new THREE.MeshLambertMaterial({ map: floorPatternTex });
+const floorMat = createPbrSurfaceMaterial(asset('/textures/floor1.webp'), { roughness: 0.88, metalness: 0.04 }, { cache: false, existingMap: floorPatternTex });
 injectVariationShader(floorMat);
-const ceilMat = new THREE.MeshLambertMaterial({ map: ceilPatternTex });
+const ceilMat = createPbrSurfaceMaterial(asset('/textures/ceiling.webp'), { roughness: 0.90, metalness: 0.10 }, { cache: false, existingMap: ceilPatternTex });
 injectVariationShader(ceilMat);
-const exitMat = new THREE.MeshLambertMaterial({ color: 0x226622, emissive: 0x113311 });
-const blackWallMat = new THREE.MeshLambertMaterial({ color: 0x000000 });
+const exitMat = new THREE.MeshStandardMaterial({ color: 0x226622, emissive: 0x113311, roughness: 0.7 });
+const blackWallMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
 // ── Element floor registry ────────────────────────────────────────────────
 // Each entry in element-floors.json maps a cell id to a tinted overlay tile
@@ -289,7 +348,9 @@ for (const [, def] of Object.entries(ELEMENT_FLOORS)) {
 }
 
 const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
+wallGeo.setAttribute('uv1', wallGeo.attributes.uv);
 const tileGeo = new THREE.PlaneGeometry(CELL, CELL);
+tileGeo.setAttribute('uv1', tileGeo.attributes.uv);
 
 // ─────────────────────────────────────────────
 //  LEVEL BUILDER
@@ -546,37 +607,37 @@ export function buildLevel(scene) {
 }
 
 export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floorTexPath) {
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
-
-  const wTex = loader.load(wallTexPath); wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping; wTex.anisotropy = 16;
-  const wM = new THREE.MeshLambertMaterial({ map: wTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const wM = createPbrSurfaceMaterial(wallTexPath, {
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
   let fM = null;
   if (floorCells && floorCells.length > 0 && floorTexPath) {
-    const fTex = loader.load(floorTexPath); fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping; fTex.anisotropy = 16;
-    fM = new THREE.MeshLambertMaterial({ map: fTex });
+    fM = createPbrSurfaceMaterial(floorTexPath);
   }
 
   for (const [r, c] of wallCells) {
     const m = new THREE.Mesh(wallGeo, wM);
-    m.position.set(c * CELL, WALL_H / 2, r * CELL); scene.add(m); currentMapMeshes.push(m);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.position.set(c * CELL, WALL_H / 2, r * CELL);
+    scene.add(m); currentMapMeshes.push(m);
   }
   if (fM) for (const [r, c] of floorCells) {
     const m = new THREE.Mesh(tileGeo, fM);
-    m.rotation.set(-Math.PI / 2, 0, 0); m.position.set(c * CELL, 0.002, r * CELL);
+    m.receiveShadow = true;
+    m.rotation.set(-Math.PI / 2, 0, 0);
+    m.position.set(c * CELL, 0.002, r * CELL);
     scene.add(m); currentMapMeshes.push(m);
   }
 }
 
 export function buildFloorZone(scene, floorCells, texPath, zoneType = null) {
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
-  const tex = loader.load(texPath);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 16;
-  const mat = new THREE.MeshLambertMaterial({ map: tex });
+  const mat = createPbrSurfaceMaterial(texPath);
   for (const [r, c] of floorCells) {
     const tile = new THREE.Mesh(tileGeo, mat);
+    tile.receiveShadow = true;
     tile.rotation.set(-Math.PI / 2, 0, 0);
     tile.position.set(c * CELL, 0.005, r * CELL);
     scene.add(tile); currentMapMeshes.push(tile);
@@ -585,14 +646,10 @@ export function buildFloorZone(scene, floorCells, texPath, zoneType = null) {
 }
 
 export function buildCeilingZone(scene, floorCells, texPath) {
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
-  const tex = loader.load(texPath);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 16;
-  const mat = new THREE.MeshLambertMaterial({ map: tex });
+  const mat = createPbrSurfaceMaterial(texPath, { metalness: 0.08 });
   for (const [r, c] of floorCells) {
     const tile = new THREE.Mesh(tileGeo, mat);
+    tile.receiveShadow = true;
     tile.rotation.set(Math.PI / 2, 0, 0);
     tile.position.set(c * CELL, WALL_H - 0.005, r * CELL);
     scene.add(tile); currentMapMeshes.push(tile);
@@ -601,14 +658,14 @@ export function buildCeilingZone(scene, floorCells, texPath) {
 
 
 export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
-  const wTex = loader.load(wallTexPath);
-  wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping;
-  wTex.anisotropy = 16;
-  const wM = new THREE.MeshLambertMaterial({ map: wTex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const wM = createPbrSurfaceMaterial(wallTexPath, {
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
 
   const planeGeo = new THREE.PlaneGeometry(CELL, WALL_H);
+  planeGeo.setAttribute('uv1', planeGeo.attributes.uv);
 
   const isWall = (r, c) => {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
@@ -620,6 +677,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
     // North Wall
     if (isWall(r - 1, c)) {
       const m = new THREE.Mesh(planeGeo, wM);
+      m.receiveShadow = true;
       m.position.set(c * CELL, WALL_H / 2, (r - 0.5) * CELL + 0.01);
       m.rotation.set(0, 0, 0);
       scene.add(m); currentMapMeshes.push(m);
@@ -627,6 +685,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
     // South Wall
     if (isWall(r + 1, c)) {
       const m = new THREE.Mesh(planeGeo, wM);
+      m.receiveShadow = true;
       m.position.set(c * CELL, WALL_H / 2, (r + 0.5) * CELL - 0.01);
       m.rotation.set(0, Math.PI, 0);
       scene.add(m); currentMapMeshes.push(m);
@@ -634,6 +693,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
     // West Wall
     if (isWall(r, c - 1)) {
       const m = new THREE.Mesh(planeGeo, wM);
+      m.receiveShadow = true;
       m.position.set((c - 0.5) * CELL + 0.01, WALL_H / 2, r * CELL);
       m.rotation.set(0, Math.PI / 2, 0);
       scene.add(m); currentMapMeshes.push(m);
@@ -641,6 +701,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
     // East Wall
     if (isWall(r, c + 1)) {
       const m = new THREE.Mesh(planeGeo, wM);
+      m.receiveShadow = true;
       m.position.set((c + 0.5) * CELL - 0.01, WALL_H / 2, r * CELL);
       m.rotation.set(0, -Math.PI / 2, 0);
       scene.add(m); currentMapMeshes.push(m);
