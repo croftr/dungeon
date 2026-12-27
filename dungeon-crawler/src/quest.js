@@ -385,6 +385,7 @@ function _showQuestCompleteModal(itemNames, gold) {
         iconWrap.style.height = '64px';
         iconWrap.style.flexShrink = '0';
         const img = document.createElement('img');
+        img.crossOrigin = 'anonymous';
         img.src = asset('/icons/gold_coins.webp');
         img.alt = 'Gold';
         iconWrap.appendChild(img);

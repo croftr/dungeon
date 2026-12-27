@@ -4156,6 +4156,7 @@ function _renderStancesTab(m, memberIndex, force = false) {
     art.className = 'cd-stance-art';
     if (splash) {
       const img = document.createElement('img');
+      img.crossOrigin = 'anonymous';
       img.src = asset(splash);
       img.alt = def.name;
       art.appendChild(img);
@@ -4204,9 +4205,7 @@ function _setDetailIcon(iconPath, textFallback = '') {
   el.innerHTML = '';
   if (iconPath) {
     const img = document.createElement('img');
-    img.crossOrigin = 'anonymous';
     img.src = asset(iconPath);
-
     img.alt = '';
     el.appendChild(img);
     el.classList.add('has-icon');

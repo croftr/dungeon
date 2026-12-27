@@ -238,6 +238,7 @@ function _addRow(menu, { label, iconPath, isActive, onClick }) {
   row.className = 'skill-sw-item' + (isActive ? ' skill-sw-active' : '');
   if (iconPath) {
     const img = document.createElement('img');
+    img.crossOrigin = 'anonymous';
     img.src = asset(iconPath);
     img.alt = label;
     row.appendChild(img);

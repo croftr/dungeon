@@ -892,7 +892,7 @@ function showCharacterSelection() {
   function miniCardHTML(r) {
     return `
       <div class="cs-mini-card" data-recruit-id="${r.id}">
-        <img class="cs-mini-portrait" src="${asset(r.image)}" alt="${r.name}" />
+        <img class="cs-mini-portrait" crossorigin="anonymous" src="${asset(r.image)}" alt="${r.name}" />
       </div>
     `;
   }
@@ -1076,7 +1076,7 @@ function showCharacterSelection() {
     cornerCards.forEach((card, i) => {
       if (i < selectedArr.length) {
         const r = RECRUITS.find(x => x.id === selectedArr[i]);
-        card.innerHTML = `<img src="${asset(r.image)}" alt="${r.name}" /><span class="cs-corner-name">${r.name}</span>`;
+        card.innerHTML = `<img crossorigin="anonymous" src="${asset(r.image)}" alt="${r.name}" /><span class="cs-corner-name">${r.name}</span>`;
         card.classList.add('cs-slot-filled');
       } else {
         card.innerHTML = '<span class="cs-corner-empty-icon">+</span>';

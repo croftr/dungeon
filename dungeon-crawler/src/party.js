@@ -233,7 +233,7 @@ export function setPartyGold(amount) {
 
 function updateGoldDisplay() {
   const el = document.getElementById('tactics-gold');
-  if (el) el.innerHTML = `<img src="${asset('/icons/gold_coins.webp')}" class="gold-icon-click">${partyGold}`;
+  if (el) el.innerHTML = `<img src="${asset('/icons/gold_coins.webp')}" crossorigin="anonymous" class="gold-icon-click">${partyGold}`;
 }
 
 export const lastAttackTimes = {};
@@ -364,6 +364,7 @@ export function drawPortrait(canvas, member) {
   const portraitPath = getStancePortraitPath(member) ?? member.image;
   if (portraitPath) {
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => {
       ctx.clearRect(0, 0, W, H);
       ctx.drawImage(img, 0, 0, W, H);
