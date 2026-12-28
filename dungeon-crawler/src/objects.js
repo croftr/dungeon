@@ -5,6 +5,7 @@ import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, bui
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
+import { registerMinimapMarker, clearMinimapMarkers } from './minimap-markers.js';
 import { showNpcSubtitle, showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
 import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
@@ -482,6 +483,7 @@ export function clearObjects(scene) {
     _statueGridCells.clear();
     _breakableProps.length = 0;
     interactables.length = 0;
+    clearMinimapMarkers();
     _crystalShrineMesh = null;
 }
 
@@ -1411,7 +1413,7 @@ export function initObjects(scene, camera) {
                     }
 
                     // Relocate quest: If this is the monster npc in the pit trap room (now an isShop entity)
-                    if (window.currentLevel === 1 && obj.userData.gridRow === 26 && obj.userData.gridCol === 2) {
+                    if (window.currentLevel === 1 && (obj.userData.questNpcId === 'monster-npc' || (obj.userData.gridRow === 53 && obj.userData.gridCol === 4))) {
                         _state.monsterNpcSaved = true;
                         console.log("Antigravity: Monster NPC saved via shop interaction!");
                     }
@@ -1494,7 +1496,7 @@ export function initObjects(scene, camera) {
                     }
 
                     // Relocate quest: If this is the monster npc in the pit trap room
-                    if (window.currentLevel === 1 && obj.userData.gridRow === 26 && obj.userData.gridCol === 2) {
+                    if (window.currentLevel === 1 && (obj.userData.questNpcId === 'monster-npc' || (obj.userData.gridRow === 53 && obj.userData.gridCol === 4))) {
                         _state.monsterNpcSaved = true;
                         console.log("Antigravity: Monster NPC saved! _state.monsterNpcSaved is now true.");
                     }
@@ -1998,6 +2000,7 @@ export function initObjects(scene, camera) {
             _activeChestSlots = null;
             _hideChestCtxMenu();
             equip.hideTooltip();
+            drawMinimap();
         };
     }
 
@@ -2224,6 +2227,7 @@ export function initObjects(scene, camera) {
             document.getElementById('weapon-rack-overlay').classList.add('chest-hidden');
             _hideChestCtxMenu();
             equip.hideTooltip();
+            drawMinimap();
         };
     }
 
@@ -2235,6 +2239,7 @@ export function initObjects(scene, camera) {
             document.getElementById('cabinet-overlay').classList.add('chest-hidden');
             _hideChestCtxMenu();
             equip.hideTooltip();
+            drawMinimap();
         };
     }
 
@@ -2549,6 +2554,16 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
         if (!isStarterStash) {
             _containerContentsPersistence[persistenceKey] = contents;
         }
+        const liveContentsRef = contents;
+        registerMinimapMarker({
+            type: isTreasurePile ? 'treasure-pile' : 'chest',
+            row,
+            col,
+            isEmpty: () => {
+                const arr = isStarterStash ? liveContentsRef : (_containerContentsPersistence[persistenceKey] ?? liveContentsRef);
+                return !Array.isArray(arr) || !arr.some(Boolean);
+            },
+        });
     }
     const _spawnGen = _spawnGeneration;
     loader.load(asset(modelPath), (gltf) => {
@@ -2977,6 +2992,7 @@ function _applyCauldronGlow(model, sapCount) {
 }
 
 function addCrystalShrine(scene, loader, col, row, rotY, scale, offsetX, offsetZ, offsetY) {
+    registerMinimapMarker({ type: 'crystal', row, col });
     const modelPath = _state.crystalShrineState === 2
         ? asset('/items/crystal-shrine/crysta-temple-red-and-blue.glb')
         : _state.crystalShrineState === 1
@@ -3101,6 +3117,7 @@ function openShrineLootModal(shrineObj) {
 }
 
 function addHeroDoor(scene, loader, col, row, rotY = Math.PI, targetLevel = 5) {
+    registerMinimapMarker({ type: 'door', row, col });
     loader.load(asset('/items/hero-door.glb'), (gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(0.7);
@@ -3899,6 +3916,7 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false) {
         portcullis.mesh = model;
     });
     objects.push(portcullis);
+    registerMinimapMarker({ type: 'portcullis', row, col });
     return portcullis;
 }
 
@@ -4143,6 +4161,7 @@ function addPlaque(scene, col, row, rotY, offsetX, offsetZ, title) {
 }
 
 export function addPortal(scene, loader, col, row, targetLevel, rotY = 0, offsetX = 0, offsetZ = 0, targetRow = null, targetCol = null, targetFacing = null, isArenaExit = false) {
+    registerMinimapMarker({ type: 'portal', row, col });
     loader.load(asset('/items/Meshy_AI_Blue_Portal_0222102604_texture.glb'), (gltf) => {
         // Clone the scene so each portal instance has its own independent mesh
         // children and userData objects. Without this, the GLTF loader's internal
@@ -4286,6 +4305,7 @@ function addPortalActivatorStatue(scene, loader, col, row, rotY = 0, scale = 0.4
 
 function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, shopType = 'weapons', modelPath = null, options = {}) {
     _shopGridCells.add(`${row},${col}`); // block player movement through this cell
+    registerMinimapMarker({ type: 'merchant', shopType, row, col });
     loader.load(asset(modelPath ?? '/npcs/merchant1/merchant-idle.glb'), (gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(options.scale ?? 0.5);
@@ -4384,6 +4404,15 @@ function addWeaponRack(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, 
         contents = _containerContentsPersistence[persistenceKey];
     }
     _containerContentsPersistence[persistenceKey] = contents;
+    registerMinimapMarker({
+        type: 'rack',
+        row,
+        col,
+        isEmpty: () => {
+            const arr = _containerContentsPersistence[persistenceKey];
+            return !Array.isArray(arr) || !arr.some(Boolean);
+        },
+    });
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/weapon-rack.glb'), (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
@@ -4428,6 +4457,15 @@ function addSpellCabinet(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0
         contents = _containerContentsPersistence[persistenceKey];
     }
     _containerContentsPersistence[persistenceKey] = contents;
+    registerMinimapMarker({
+        type: 'cabinet',
+        row,
+        col,
+        isEmpty: () => {
+            const arr = _containerContentsPersistence[persistenceKey];
+            return !Array.isArray(arr) || !arr.some(Boolean);
+        },
+    });
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/spell-cabinet.glb'), (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
@@ -4468,6 +4506,7 @@ function addSpellCabinet(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0
 
 function addCrystals(scene, loader, col, row, rotY, offsetX = 0) {
     _statueGridCells.add(`${row},${col}`);
+    registerMinimapMarker({ type: 'crystal', row, col });
     loader.load(asset('/items/Meshy_AI_Crystals_0221193313_texture.glb'), (gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(0.7);
@@ -4568,6 +4607,7 @@ function addEtherealEgg(scene, loader, col, row, rotY = 0, isActive = false, tar
 }
 
 function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, interactive = true) {
+    if (interactive) registerMinimapMarker({ type: 'alchemy', row, col });
     loader.load(asset('/items/Alchemy_Workshop.glb'), (gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(0.7);
@@ -4880,6 +4920,7 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
         contents = _containerContentsPersistence[persistenceKey];
     }
     _containerContentsPersistence[persistenceKey] = contents;
+    registerMinimapMarker({ type: 'anvil', row, col });
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/forge.glb'), (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
@@ -4987,6 +5028,7 @@ function addJester(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) 
 function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
     const blockedKey = `${row},${col}`;
     _statueGridCells.add(blockedKey);
+    registerMinimapMarker({ type: 'npc', row, col });
     const path = asset('/npcs/otter/Meshy_AI_Animation_Idle_withSkin.glb');
     loader.load(path, (gltf) => {
         const model = gltf.scene;
@@ -5055,6 +5097,7 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
 }
 
 function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, rotY = 0, offsetX = 0, offsetZ = 0, proximityAudio = null, proximityRange = 2) {
+    registerMinimapMarker({ type: 'npc', row, col });
     // Determine the initial clickAudio: if the party has already spoken to
     // this NPC (tracked in _collections.spokenToNpcs), start with the fallback
     // line so the first-click intro doesn't replay on respawn / save-load.
@@ -5271,6 +5314,7 @@ function _renderChestPartyInv() {
 
                     equip.updateEffectiveStats(m);
                     refreshPartyCards();
+                    playItemSound(item.name, item.slot);
                     _bindChestSlots(equip, _activeChestSlots, _activeChestContents);
                     _renderChestPartyInv();
 
@@ -5352,6 +5396,7 @@ function _renderArmorStandPartyInv() {
                     }
                     contents[slotType] = item.name;
                     m.inventory[invIdx] = null;
+                    playItemSound(item.name, slotType);
                     equip.updateEffectiveStats(m);
                     refreshPartyCards();
                     _bindArmorStandSlots(equip, contents);
