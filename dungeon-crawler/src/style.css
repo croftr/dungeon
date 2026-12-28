@@ -12546,6 +12546,14 @@ body.cursor-interact #renderer-canvas {
   color: #aaa;
 }
 
+.damage-popup--miss {
+  color: #b8c2cf !important;
+  font-size: 16px !important;
+  letter-spacing: 2px;
+  opacity: 0.9;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
 /* ── PARTY CONFIRM MODAL ── */
 #party-confirm-overlay {
   position: fixed;

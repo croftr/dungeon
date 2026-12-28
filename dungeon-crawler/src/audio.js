@@ -349,6 +349,38 @@ export async function playPartyHitSound() {
   }
 }
 
+export function playMissSound(volume = 0.18) {
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    const dur = 0.11;
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      const env = Math.sin((i / data.length) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(950 + Math.random() * 180, now);
+    filter.frequency.exponentialRampToValueAtTime(380, now + dur);
+    filter.Q.value = 2.0;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+  } catch (_) {}
+}
+
 export async function playShieldBlockSound() {
   const buffer = await getBuffer(asset('/sounds/actions/shield-block.mp3'));
   if (!buffer) return;

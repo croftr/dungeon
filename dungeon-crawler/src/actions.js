@@ -276,9 +276,9 @@ export function playAction(attackType, hand = 'left', memberIndex = 0, elementId
     return;
   }
 
-  // Other melee attacks use the diagonal slash trail; tint by primary element if any.
+  // Other melee attacks use the 3D trail with distinct styles for swipe / bash / punch.
   if (attackType === ACTIONS.SWIPE || attackType === ACTIONS.BASH || attackType === ACTIONS.PUNCH) {
-    playSlashTrail(hand, memberIndex, getElementColorHex(elementId));
+    playSlashTrail(hand, memberIndex, getElementColorHex(elementId), attackType);
     return;
   }
 

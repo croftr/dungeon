@@ -22,7 +22,7 @@ import {
   MONSTER_BASE_ATTACK,
   SHIELD_BASH_STUN_CHANCE, SHIELD_BASH_STUN_DURATION_MS,
 } from './combat-rules.js';
-import { setInCombat, clearCombat, playCritSound, playActionSound, playHitSound, playPartyHitSound, playShieldBlockSound, isInCombat, playSoundByUrl, setZoneMusic, setZoneSilence } from './audio.js';
+import { setInCombat, clearCombat, playCritSound, playActionSound, playHitSound, playPartyHitSound, playShieldBlockSound, playMissSound, isInCombat, playSoundByUrl, setZoneMusic, setZoneSilence } from './audio.js';
 import { addLogEntry } from './battle-log.js';
 import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, showBattleStatsIcon } from './battle-stats.js';
 import { getItemDef } from './items.js';
@@ -3145,6 +3145,28 @@ export function showMonsterDamage(monsterId, damage, isCrit, attackType = '', su
   }, 850);
 }
 
+// Float a subtle "MISS" popup above a monster when a player attack misses.
+export function showMonsterMiss(monsterId, subSlot = null) {
+  const m = monsters.find(x => x.id === monsterId);
+  if (!m) return;
+  const anchor = (subSlot != null && m.formation === 'quartet')
+    ? (_quartetSubMesh(m, subSlot) || m.mesh)
+    : m.mesh;
+  if (!anchor) return;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'monster-damage-wrapper';
+  const inner = document.createElement('div');
+  inner.className = 'monster-damage-popup damage-popup--miss';
+  inner.textContent = 'MISS';
+  wrapper.appendChild(inner);
+  const label = new CSS2DObject(wrapper);
+  label.position.set(0, 1.5, 0);
+  anchor.add(label);
+  setTimeout(() => {
+    if (anchor.parent) anchor.remove(label);
+  }, 850);
+}
+
 // Float an element-tinted "+N" above a monster when it absorbs an element.
 // Mirrors showMonsterDamage but renders a heal (green fallback, element colour
 // and symbol when known).
@@ -3665,6 +3687,10 @@ export function attackMonster(monsterId, character, weaponDef, attackType, ammoD
       character.runicScholarActive = false;
       refreshPartyCards();
     }
+    setTimeout(() => {
+      playMissSound(0.18);
+      showMonsterMiss(m.id);
+    }, 200);
     return { hit: false, damage: 0, killed: false, monsterHp: m.hp, crit: false, hitChance, formula: null, monsterName: m.name };
   }
 
@@ -4376,6 +4402,15 @@ function _applyMonsterDamage(monster, opts = {}) {
       specialName: specialName ?? null,
       isAoe: isAoe ?? false,
     });
+    playMissSound(0.12);
+    const memberTop = document.querySelector(`#member-${target.id} .member-main`);
+    if (memberTop) {
+      const popup = document.createElement('span');
+      popup.className = 'damage-popup damage-popup--incoming damage-popup--miss';
+      popup.textContent = 'MISS';
+      memberTop.appendChild(popup);
+      setTimeout(() => popup.remove(), 850);
+    }
     return;
   }
 
