@@ -12833,6 +12833,24 @@ body.cursor-interact #renderer-canvas {
   background: rgba(232, 200, 122, 0.15);
 }
 
+.dramatic-levelup-skilltree {
+  background: linear-gradient(180deg, rgba(84, 58, 22, 0.95) 0%, rgba(38, 24, 8, 0.98) 100%);
+  border-color: #f0d080;
+  color: #fff3cc;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(232, 200, 122, 0.45);
+}
+
+.dramatic-levelup-skilltree:hover {
+  background: linear-gradient(180deg, rgba(118, 82, 30, 0.98) 0%, rgba(56, 36, 12, 1) 100%);
+  box-shadow: 0 0 26px rgba(240, 208, 128, 0.7);
+}
+
+.dramatic-levelup-card {
+  pointer-events: all;
+  cursor: pointer;
+}
+
 .dramatic-levelup-group {
   display: flex;
   flex-direction: column;

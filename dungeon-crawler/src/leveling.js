@@ -67,9 +67,21 @@ function showDramaticLevelUp(levelUps) {
   cardsRow.className = 'dramatic-levelup-cards-row';
   container.appendChild(cardsRow);
 
+  const firstMemberIndex = party.indexOf(levelUps[0]?.member);
+
+  function openSkillTreeFor(member) {
+    const idx = party.indexOf(member);
+    const targetIdx = idx >= 0 ? idx : (firstMemberIndex >= 0 ? firstMemberIndex : 0);
+    dismiss();
+    import('./equipment.js').then(({ openCharDevModal }) => {
+      openCharDevModal(targetIdx);
+    });
+  }
+
   for (const { member, level } of levelUps) {
     const card = document.createElement('div');
     card.className = 'dramatic-levelup-card';
+    card.title = `Open ${member.name}'s Skill Tree`;
 
     const canvas = document.createElement('canvas');
     canvas.width = 120;
@@ -84,19 +96,21 @@ function showDramaticLevelUp(levelUps) {
 
     card.appendChild(canvas);
     card.appendChild(text);
+    card.addEventListener('click', () => openSkillTreeFor(member));
     cardsRow.appendChild(card);
   }
 
-  function makeCloseBtn() {
-    const btn = document.createElement('button');
-    btn.className = 'dramatic-levelup-close';
-    btn.textContent = 'Dismiss';
-    return btn;
-  }
+  const skillTreeBtn = document.createElement('button');
+  skillTreeBtn.className = 'dramatic-levelup-close dramatic-levelup-skilltree';
+  skillTreeBtn.textContent = levelUps.length === 1
+    ? `Open ${levelUps[0].member.name}'s Skill Tree`
+    : 'Open Skill Tree';
 
-  const closeBtnTop = makeCloseBtn();
-  const closeBtnBottom = makeCloseBtn();
-  container.insertBefore(closeBtnTop, cardsRow);
+  const closeBtnBottom = document.createElement('button');
+  closeBtnBottom.className = 'dramatic-levelup-close';
+  closeBtnBottom.textContent = 'Dismiss';
+
+  container.insertBefore(skillTreeBtn, cardsRow);
   container.appendChild(closeBtnBottom);
 
   overlay.appendChild(container);
@@ -107,7 +121,7 @@ function showDramaticLevelUp(levelUps) {
     setTimeout(() => container.remove(), 600);
   }
 
-  closeBtnTop.addEventListener('click', dismiss);
+  skillTreeBtn.addEventListener('click', () => openSkillTreeFor(levelUps[0]?.member));
   closeBtnBottom.addEventListener('click', dismiss);
 
   // Trigger animation
