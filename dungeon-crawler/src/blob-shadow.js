@@ -25,12 +25,16 @@ export function createBlobShadow(radius = 0.55) {
     map: _getBlobTexture(),
     transparent: true,
     depthWrite: false,
-    depthTest: false,
-    opacity: 1,
+    depthTest: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    opacity: 0.85,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = 0.02;
+  mesh.position.y = 0.015;
   mesh.renderOrder = 2;
+  mesh.userData.noAO = true;
   return mesh;
 }

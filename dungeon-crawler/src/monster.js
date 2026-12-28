@@ -1975,8 +1975,9 @@ function _loadMonster(m, scene) {
         if (child.material) {
           child.material.transparent = false;
           child.material.depthWrite = true;
-          if (child.material.metalness !== undefined) child.material.metalness = 0.0;
-          if (child.material.roughness !== undefined) child.material.roughness = 1.0;
+          if (child.material.roughness !== undefined) {
+            child.material.roughness = Math.max(0.28, child.material.roughness);
+          }
 
           if (m.name === 'Goblin' && child.material.color) {
             child.material.color.setHex(0x55aa55);

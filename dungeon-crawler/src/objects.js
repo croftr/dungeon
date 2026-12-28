@@ -2150,8 +2150,11 @@ export function initObjects(scene, camera) {
             const overlay = document.getElementById('party-confirm-overlay');
             if (overlay) overlay.classList.add('chest-hidden');
 
-            // Hide the NPC (and its dedicated blob shadow + warm light)
+            // Hide the NPC (and its dedicated blob shadow + warm light + blocked cell)
             if (_partyConfirmNPCModel) {
+                if (_partyConfirmNPCModel.userData._blockedCellKey) {
+                    _statueGridCells.delete(_partyConfirmNPCModel.userData._blockedCellKey);
+                }
                 if (_partyConfirmNPCModel.userData._pcBlob?.parent) {
                     _partyConfirmNPCModel.userData._pcBlob.parent.remove(_partyConfirmNPCModel.userData._pcBlob);
                 }
@@ -2622,6 +2625,9 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
             }
         });
 
+        const _chestBlob = createBlobShadow(0.6);
+        _chestBlob.position.set(model.position.x, 0.015, model.position.z);
+        scene.add(_chestBlob);
         scene.add(model);
     });
 }
@@ -4433,6 +4439,9 @@ function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offs
             _mixers.push(mixer);
         }
 
+        const _alchBlob = createBlobShadow(0.7);
+        _alchBlob.position.set(model.position.x, 0.015, model.position.z);
+        scene.add(_alchBlob);
         scene.add(model);
 
         // Add a subtle alchemical glow
@@ -4738,7 +4747,15 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
             }
         });
 
+        const _anvilBlob = createBlobShadow(0.65);
+        _anvilBlob.position.set(model.position.x, 0.015, model.position.z);
+        scene.add(_anvilBlob);
         scene.add(model);
+
+        // Subtle warm forge ember glow
+        const forgeLight = new THREE.PointLight(0xff7722, 2.2, 4.5, 1.6);
+        forgeLight.position.set(model.position.x, 1.15, model.position.z);
+        scene.add(forgeLight);
     });
 }
 
@@ -4801,12 +4818,15 @@ function addJester(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) 
 }
 
 function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
+    const blockedKey = `${row},${col}`;
+    _statueGridCells.add(blockedKey);
     const path = asset('/npcs/otter/Meshy_AI_Animation_Idle_withSkin.glb');
     loader.load(path, (gltf) => {
         const model = gltf.scene;
         model.scale.setScalar(0.55);
         model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
         model.rotation.y = rotY;
+        model.userData._blockedCellKey = blockedKey;
 
         model.traverse((child) => {
             if (child.isMesh) {

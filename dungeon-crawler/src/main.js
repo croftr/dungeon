@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
@@ -196,7 +197,16 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050505);
 scene.fog = new THREE.Fog(0x050505, 2, 12);
 
-const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
+// Very subtle procedural IBL so PBR metals (chests, portcullises, anvils, doors) catch
+// specular highlights without flooding matte stone walls with flat ambient light
+const _pmrem = new THREE.PMREMGenerator(renderer);
+const _roomEnv = new RoomEnvironment();
+scene.environment = _pmrem.fromScene(_roomEnv, 0.04).texture;
+scene.environmentIntensity = 0.07;
+_roomEnv.dispose();
+_pmrem.dispose();
+
+const camera = new THREE.PerspectiveCamera(64, 1, 0.1, 100);
 scene.add(camera);  // Camera must be in scene graph so its children (e.g. sword) render
 
 initPostFX(renderer, scene, camera);

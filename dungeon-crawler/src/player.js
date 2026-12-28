@@ -192,15 +192,26 @@ export function moveForward(camera, sign = 1) {
   playMoveSound(newRow, newCol);
 
   const target = cellToWorld(newRow, newCol);
+  const baseY = target.y;
+  const startX = camera.position.x;
+  const startZ = camera.position.z;
+  const progress = { t: 0 };
 
-  new Tween(camera.position, tweenGroup)
-    .to({ x: target.x, z: target.z }, moveMs)
-    .easing(Easing.Quadratic.InOut)
+  new Tween(progress, tweenGroup)
+    .to({ t: 1 }, moveMs)
+    .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
+    .onUpdate(() => {
+      camera.position.x = startX + (target.x - startX) * progress.t;
+      camera.position.z = startZ + (target.z - startZ) * progress.t;
+      camera.position.y = baseY + Math.sin(progress.t * Math.PI) * 0.018;
+    })
     .onComplete(() => {
+      camera.position.set(target.x, baseY, target.z);
       stopMoveSound();
       player.moving = false;
       onMoved();
-      if (dungeonMap[newRow][newCol] === CELL_EXIT) onReached();
+      if (dungeonMap[newRow][newCol] === CELL_EXIT) { onReached(); return; }
+      _drainQueuedOrHeldMove(camera);
     })
     .start();
 
@@ -229,15 +240,21 @@ export function turnPlayer(camera, sign = 1) {
   while (delta > Math.PI) delta -= Math.PI * 2;
   while (delta < -Math.PI) delta += Math.PI * 2;
 
-  const rot = { y: currentY };
-  new Tween(rot, tweenGroup)
-    .to({ y: currentY + delta }, moveMs)
-    .easing(Easing.Quadratic.InOut)
-    .onUpdate(() => { camera.rotation.y = rot.y; })
+  const turnMs = Math.round(moveMs * 0.72);
+  const progress = { t: 0 };
+  new Tween(progress, tweenGroup)
+    .to({ t: 1 }, turnMs)
+    .easing(Easing.Sinusoidal.InOut)
+    .onUpdate(() => {
+      camera.rotation.y = currentY + delta * progress.t;
+      camera.rotation.z = -sign * Math.sin(progress.t * Math.PI) * 0.009;
+    })
     .onComplete(() => {
       camera.rotation.y = targetY; // snap to exact value
+      camera.rotation.z = 0;
       player.moving = false;
       onMoved();
+      _drainQueuedOrHeldMove(camera);
     })
     .start();
 
@@ -273,26 +290,40 @@ export function strafePlayer(camera, sign = 1) {
   playMoveSound(newRow, newCol);
 
   const target = cellToWorld(newRow, newCol);
+  const baseY = target.y;
+  const startX = camera.position.x;
+  const startZ = camera.position.z;
+  const progress = { t: 0 };
 
-  new Tween(camera.position, tweenGroup)
-    .to({ x: target.x, z: target.z }, moveMs)
-    .easing(Easing.Quadratic.InOut)
+  new Tween(progress, tweenGroup)
+    .to({ t: 1 }, moveMs)
+    .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
+    .onUpdate(() => {
+      camera.position.x = startX + (target.x - startX) * progress.t;
+      camera.position.z = startZ + (target.z - startZ) * progress.t;
+      camera.position.y = baseY + Math.sin(progress.t * Math.PI) * 0.015;
+    })
     .onComplete(() => {
+      camera.position.set(target.x, baseY, target.z);
       stopMoveSound();
       player.moving = false;
       onMoved();
-      if (dungeonMap[newRow][newCol] === CELL_EXIT) onReached();
+      if (dungeonMap[newRow][newCol] === CELL_EXIT) { onReached(); return; }
+      _drainQueuedOrHeldMove(camera);
     })
     .start();
 
   onMoved();
 }
 
-// Brief recoil when walking into a wall
+// Brief recoil when walking into a wall — guarded so rapid taps never drift off tile center
+let _bumping = false;
 function bumpFeedback(camera) {
+  if (_bumping) return;
+  _bumping = true;
   const dir = DIR[player.facing];
   const bump = 0.12;
-  const origin = { x: camera.position.x, z: camera.position.z };
+  const origin = cellToWorld(player.gridRow, player.gridCol);
 
   new Tween(camera.position, tweenGroup)
     .to({ x: origin.x + dir.dx * bump, z: origin.z + dir.dz * bump }, 80)
@@ -301,6 +332,11 @@ function bumpFeedback(camera) {
       new Tween(camera.position, tweenGroup)
         .to({ x: origin.x, z: origin.z }, 100)
         .easing(Easing.Quadratic.In)
+        .onComplete(() => {
+          camera.position.x = origin.x;
+          camera.position.z = origin.z;
+          _bumping = false;
+        })
     )
     .start();
 }
@@ -338,23 +374,58 @@ export function isInFrontOfPlayer(targetRow, targetCol, maxSteps = 1) {
 }
 
 // ─────────────────────────────────────────────
-//  INPUT
+//  INPUT (held-key continuous movement + 1-step input buffer)
 // ─────────────────────────────────────────────
+const _heldMoveKeys = new Set();
+let _queuedMoveKey = null;
+let _moveKeyHandlers = null;
+
+function _normalizeKey(key) {
+  return key && key.length === 1 ? key.toLowerCase() : key;
+}
+
+function _isContinuousMoveHeld() {
+  for (const k of _heldMoveKeys) {
+    if (k === 'w' || k === 'ArrowUp' || k === 's' || k === 'ArrowDown' || k === 'a' || k === 'd') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function _drainQueuedOrHeldMove(camera) {
+  if (!_moveKeyHandlers || playerFrozen) return;
+  if (_queuedMoveKey) {
+    const k = _queuedMoveKey;
+    _queuedMoveKey = null;
+    if (_moveKeyHandlers[k]) {
+      _moveKeyHandlers[k]();
+      return;
+    }
+  }
+  for (const k of _heldMoveKeys) {
+    if (_moveKeyHandlers[k]) {
+      _moveKeyHandlers[k]();
+      return;
+    }
+  }
+}
+
 export function initInput(camera) {
-  const keyMap = {
-    // Move forward / back
+  _moveKeyHandlers = {
     'w': () => moveForward(camera, 1),
     'ArrowUp': () => moveForward(camera, 1),
     's': () => moveForward(camera, -1),
     'ArrowDown': () => moveForward(camera, -1),
-    // Turn left / right
     'q': () => turnPlayer(camera, -1),
     'ArrowLeft': () => turnPlayer(camera, -1),
     'e': () => turnPlayer(camera, 1),
     'ArrowRight': () => turnPlayer(camera, 1),
-    // Strafe left / right
     'a': () => strafePlayer(camera, -1),
     'd': () => strafePlayer(camera, 1),
+  };
+
+  const utilityKeyMap = {
     'Tab': () => {
       const wrap = document.getElementById('minimap-wrap');
       const wasHidden = wrap.classList.contains('hud-hidden');
@@ -393,8 +464,29 @@ export function initInput(camera) {
   };
 
   document.addEventListener('keydown', (e) => {
-    const handler = keyMap[e.key];
+    const k = _normalizeKey(e.key);
+    if (_moveKeyHandlers[k]) {
+      e.preventDefault();
+      _heldMoveKeys.add(k);
+      if (player.moving) {
+        if (!e.repeat) _queuedMoveKey = k;
+      } else {
+        _moveKeyHandlers[k]();
+      }
+      return;
+    }
+    const handler = utilityKeyMap[k];
     if (handler) { e.preventDefault(); handler(); }
+  });
+
+  document.addEventListener('keyup', (e) => {
+    const k = _normalizeKey(e.key);
+    _heldMoveKeys.delete(k);
+  });
+
+  window.addEventListener('blur', () => {
+    _heldMoveKeys.clear();
+    _queuedMoveKey = null;
   });
 }
 

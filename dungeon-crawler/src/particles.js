@@ -10,6 +10,56 @@ textureLoader.setCrossOrigin('anonymous');
 
 // A simple circular gradient texture for sparks
 let sparkTexture;
+let _dustPoints = null;
+let _dustTexture = null;
+let _dustVelocities = null;
+const _DUST_COUNT = 45;
+const _DUST_HALF_XZ = 3.2;
+const _DUST_MIN_Y = 0.12;
+const _DUST_MAX_Y = 1.88;
+
+function _createDustTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 32;
+    canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255, 232, 185, 0.85)');
+    g.addColorStop(0.45, 'rgba(255, 208, 140, 0.35)');
+    g.addColorStop(1, 'rgba(255, 180, 100, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(canvas);
+}
+
+function _initAmbientDust(scene) {
+    _dustTexture = _createDustTexture();
+    const positions = new Float32Array(_DUST_COUNT * 3);
+    _dustVelocities = new Float32Array(_DUST_COUNT * 3);
+    for (let i = 0; i < _DUST_COUNT; i++) {
+        positions[i * 3]     = (Math.random() * 2 - 1) * _DUST_HALF_XZ;
+        positions[i * 3 + 1] = _DUST_MIN_Y + Math.random() * (_DUST_MAX_Y - _DUST_MIN_Y);
+        positions[i * 3 + 2] = (Math.random() * 2 - 1) * _DUST_HALF_XZ;
+        _dustVelocities[i * 3]     = (Math.random() - 0.5) * 0.14;
+        _dustVelocities[i * 3 + 1] = 0.03 + Math.random() * 0.06;
+        _dustVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.14;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+        map: _dustTexture,
+        size: 0.022,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+    });
+    _dustPoints = new THREE.Points(geo, mat);
+    _dustPoints.frustumCulled = false;
+    _dustPoints.userData.noAO = true;
+    scene.add(_dustPoints);
+}
 
 function createSparkTexture() {
     const canvas = document.createElement('canvas');
@@ -187,10 +237,12 @@ export function initParticles(scene, camera) {
     greenBloodSplatterTexture = createGreenBloodSplatterTexture();
     waterDropTexture = createWaterDropTexture();
     waterFoamTexture = createWaterFoamTexture();
+    _initAmbientDust(scene);
 }
 
 export function invalidateParticleTextures() {
     if (sparkTexture) sparkTexture.needsUpdate = true;
+    if (_dustTexture) _dustTexture.needsUpdate = true;
     if (bloodSplatterTexture) bloodSplatterTexture.needsUpdate = true;
     if (greenBloodSplatterTexture) greenBloodSplatterTexture.needsUpdate = true;
     if (waterDropTexture) waterDropTexture.needsUpdate = true;
@@ -202,6 +254,47 @@ export function updateParticles(dt) {
         proton.update(); // three.proton handles internal dt or we could pass it if required by specific version.
         // Wait, three.proton's update might take dt or might not depending on version. We'll just call update().
     }
+    if (_dustPoints && cameraRef && dt > 0) {
+        const clampedDt = Math.min(dt, 0.1);
+        const pos = _dustPoints.geometry.attributes.position.array;
+        const cx = cameraRef.position.x;
+        const cz = cameraRef.position.z;
+        const span = _DUST_HALF_XZ * 2;
+        const minCamDistSq = 1.0 * 1.0; // never allow motes near the camera lens (avoids giant blobs)
+        for (let i = 0; i < _DUST_COUNT; i++) {
+            const ix = i * 3;
+            pos[ix]     += _dustVelocities[ix] * clampedDt;
+            pos[ix + 1] += _dustVelocities[ix + 1] * clampedDt;
+            pos[ix + 2] += _dustVelocities[ix + 2] * clampedDt;
+            // Modulo-wrap around camera in XZ and floor-to-ceiling in Y
+            let dx = ((pos[ix] - cx + _DUST_HALF_XZ) % span + span) % span - _DUST_HALF_XZ;
+            let dz = ((pos[ix + 2] - cz + _DUST_HALF_XZ) % span + span) % span - _DUST_HALF_XZ;
+            if (dx * dx + dz * dz < minCamDistSq) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = 1.6 + Math.random() * (_DUST_HALF_XZ - 1.6);
+                dx = Math.cos(angle) * r;
+                dz = Math.sin(angle) * r;
+            }
+            pos[ix] = cx + dx;
+            pos[ix + 2] = cz + dz;
+            if (pos[ix + 1] > _DUST_MAX_Y) pos[ix + 1] = _DUST_MIN_Y;
+            else if (pos[ix + 1] < _DUST_MIN_Y) pos[ix + 1] = _DUST_MAX_Y;
+        }
+        _dustPoints.geometry.attributes.position.needsUpdate = true;
+    }
+}
+
+function _cleanupEmitter(emitter) {
+    if (!emitter) return;
+    if (emitter.particles) {
+        for (const p of emitter.particles) {
+            if (p.body && p.body.parent) p.body.parent.remove(p.body);
+        }
+    }
+    if (typeof emitter.removeAllParticles === 'function') {
+        emitter.removeAllParticles();
+    }
+    if (proton) proton.removeEmitter(emitter);
 }
 
 export function createHitSpark(position) {
@@ -257,7 +350,7 @@ export function createHitSpark(position) {
         emitter.stopEmit();
         // Give particles time to die, then remove the emitter from the engine
         setTimeout(() => {
-            proton.removeEmitter(emitter);
+            _cleanupEmitter(emitter);
         }, 500);
     }, 100);
 }
@@ -302,7 +395,7 @@ export function createElementalBurst(position, colorHex) {
 
   setTimeout(() => {
     emitter.stopEmit();
-    setTimeout(() => { proton.removeEmitter(emitter); }, 400);
+    setTimeout(() => { _cleanupEmitter(emitter); }, 400);
   }, 80);
 }
 
@@ -343,7 +436,7 @@ export function createCritSpark(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 700);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 700);
     }, 100);
 }
 
@@ -455,7 +548,7 @@ export function createIceBurst(position) {
     // Keep emitting the chilled air for half a second
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 2500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 2500);
     }, 500);
 }
 
@@ -501,7 +594,7 @@ export function createNatureBurst(position) {
     // Fade out generation over half a second
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 3000);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 3000);
     }, 500);
 }
 
@@ -544,7 +637,7 @@ export function createOgreSlam(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 1500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 1500);
     }, 200);
 }
 
@@ -587,7 +680,7 @@ export function createTreemanAwakening(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 2500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 2500);
     }, 2000);
 }
 
@@ -630,7 +723,7 @@ export function createMinotaurRage(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 2000);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 2000);
     }, 1500);
 }
 
@@ -673,7 +766,7 @@ export function createDemonCleave(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 1500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 1500);
     }, 300);
 }
 
@@ -747,9 +840,9 @@ export function createTidalWave(position) {
     setTimeout(() => {
         foamEmitter.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(surgeEmitter);
-            proton.removeEmitter(crestEmitter);
-            proton.removeEmitter(foamEmitter);
+            _cleanupEmitter(surgeEmitter);
+            _cleanupEmitter(crestEmitter);
+            _cleanupEmitter(foamEmitter);
         }, 2500);
     }, 650);
 }
@@ -794,7 +887,7 @@ export function createPoisonCloud(position) {
     // Keep emitting for longer to sell the "cloud" feel
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 3500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 3500);
     }, 800);
 }
 
@@ -837,7 +930,7 @@ export function createIceCloud(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 3500);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 3500);
     }, 800);
 }
 
@@ -870,7 +963,7 @@ export function createCrocodileSparkle(position) {
     proton.addEmitter(emitter1);
     setTimeout(() => {
         emitter1.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter1); }, 1000);
+        setTimeout(() => { _cleanupEmitter(emitter1); }, 1000);
     }, 80);
 
     // Wave 2 — slow rising white glints
@@ -896,7 +989,7 @@ export function createCrocodileSparkle(position) {
     proton.addEmitter(emitter2);
     setTimeout(() => {
         emitter2.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter2); }, 2000);
+        setTimeout(() => { _cleanupEmitter(emitter2); }, 2000);
     }, 500);
 }
 
@@ -939,7 +1032,7 @@ export function createLizardVenomSpit(position) {
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { proton.removeEmitter(emitter); }, 2000);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 2000);
     }, 400);
 }
 
@@ -991,8 +1084,8 @@ export function createHellSpawn(position) {
     setTimeout(() => {
         rot.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(flames);
-            proton.removeEmitter(rot);
+            _cleanupEmitter(flames);
+            _cleanupEmitter(rot);
         }, 3000);
     }, 1200);
 }
@@ -1043,8 +1136,8 @@ export function createCrowWizardFireAoe(position) {
     setTimeout(() => {
         embers.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(fireCore);
-            proton.removeEmitter(embers);
+            _cleanupEmitter(fireCore);
+            _cleanupEmitter(embers);
         }, 2000);
     }, 700);
 }
@@ -1099,8 +1192,8 @@ export function createFlameSpawnFireball(position) {
     setTimeout(() => {
         embers.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(ball);
-            proton.removeEmitter(embers);
+            _cleanupEmitter(ball);
+            _cleanupEmitter(embers);
         }, 1600);
     }, 600);
 }
@@ -1152,8 +1245,8 @@ export function createCrowWizardCure(position) {
     setTimeout(() => {
         sparkles.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(aura);
-            proton.removeEmitter(sparkles);
+            _cleanupEmitter(aura);
+            _cleanupEmitter(sparkles);
         }, 3500);
     }, 1400);
 }
@@ -1204,8 +1297,8 @@ export function createCrowWizardFear(position) {
     setTimeout(() => {
         shadows.stopEmit();
         setTimeout(() => {
-            proton.removeEmitter(shadows);
-            proton.removeEmitter(crackle);
+            _cleanupEmitter(shadows);
+            _cleanupEmitter(crackle);
         }, 2500);
     }, 700);
 }
