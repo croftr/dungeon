@@ -3149,23 +3149,61 @@ label.mm-setting-label {
 }
 
 /* Slot inactive/cooldown state */
+.slot-cooling-down {
+  opacity: 0.65 !important;
+  filter: grayscale(55%);
+  pointer-events: none;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
 .slot-inactive,
-.slot-cooling-down,
-.slot-no-mp {
+.slot-no-mp,
+.slot-no-sp {
   opacity: 0.4 !important;
   filter: grayscale(80%);
   pointer-events: none;
   transition: all 0.3s ease;
 }
 
+.slot-cooling-down::after {
+  display: none;
+}
+
 .slot-inactive::after,
-.slot-cooling-down::after,
-.slot-no-mp::after {
+.slot-no-mp::after,
+.slot-no-sp::after {
   content: '';
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, 0.4);
   z-index: 1;
+}
+
+.slot-cd-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--cd-start, 100%);
+  background: rgba(6, 4, 2, 0.72);
+  border-top: 1px solid rgba(232, 200, 122, 0.55);
+  pointer-events: none;
+  z-index: 2;
+  animation: slotCdDrain var(--cd-dur, 1000ms) linear forwards;
+}
+
+@keyframes slotCdDrain {
+  from { height: var(--cd-start, 100%); }
+  to   { height: 0%; }
+}
+
+.slot-ready-glint {
+  animation: slotReadyGlint 0.42s ease-out;
+}
+
+@keyframes slotReadyGlint {
+  0%   { box-shadow: inset 0 0 12px rgba(255, 224, 120, 0.9), 0 0 10px rgba(255, 210, 90, 0.85); border-color: #ffe28a; }
+  100% { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6); }
 }
 
 /* Action slots (the 6 small skill/spell slots) stay clickable on cooldown so
@@ -3174,13 +3212,15 @@ label.mm-setting-label {
    overlay also passes events through. */
 [id^="slot-sk"].slot-inactive,
 [id^="slot-sk"].slot-cooling-down,
-[id^="slot-sk"].slot-no-mp {
+[id^="slot-sk"].slot-no-mp,
+[id^="slot-sk"].slot-no-sp {
   pointer-events: auto;
 }
 
 [id^="slot-sk"].slot-inactive::after,
 [id^="slot-sk"].slot-cooling-down::after,
-[id^="slot-sk"].slot-no-mp::after {
+[id^="slot-sk"].slot-no-mp::after,
+[id^="slot-sk"].slot-no-sp::after {
   pointer-events: none;
 }
 
@@ -12552,6 +12592,41 @@ body.cursor-interact #renderer-canvas {
   letter-spacing: 2px;
   opacity: 0.9;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+/* ── INCOMING DAMAGE / DIRECTIONAL FLANK VIGNETTE ── */
+#damage-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 500;
+  opacity: 0;
+  transition: opacity 0.24s ease-out;
+}
+
+#damage-vignette.dv-active {
+  opacity: 1;
+  transition: opacity 0.05s ease-in;
+}
+
+#damage-vignette.dv-front {
+  box-shadow: inset 0 0 90px 18px rgba(175, 18, 18, 0.48);
+}
+
+#damage-vignette.dv-left {
+  background: linear-gradient(90deg, rgba(190, 18, 18, 0.52) 0%, rgba(190, 18, 18, 0) 28%);
+}
+
+#damage-vignette.dv-right {
+  background: linear-gradient(270deg, rgba(190, 18, 18, 0.52) 0%, rgba(190, 18, 18, 0) 28%);
+}
+
+#damage-vignette.dv-back {
+  background: linear-gradient(0deg, rgba(195, 18, 18, 0.58) 0%, rgba(195, 18, 18, 0) 30%);
+}
+
+#damage-vignette.dv-crit {
+  box-shadow: inset 0 0 130px 32px rgba(215, 22, 22, 0.68);
 }
 
 /* ── PARTY CONFIRM MODAL ── */

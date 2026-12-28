@@ -791,6 +791,7 @@ function _spawnFrostboltImpact(pos, tex) {
         new Vector4(0.05, 0.3, 0.8, 0),   // fades to deep ice-blue
     )));
     shatter.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.8, 0), 0]])));
+    _spawn(shatter, pos, 1.5);
 }
 
 // ══════════════════════════════════════════════════════════════════════════

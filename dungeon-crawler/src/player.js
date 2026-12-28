@@ -155,7 +155,39 @@ export function restorePlayerState(data, camera) {
 // ─────────────────────────────────────────────
 //  MOVEMENT
 // ─────────────────────────────────────────────
+let _cameraRef = null;
+let _flinchOutTween = null;
+let _flinchBackTween = null;
+
+export function triggerCameraFlinch(intensity = 1) {
+  if (!_cameraRef) return;
+  if (_flinchOutTween) { _flinchOutTween.stop(); _flinchOutTween = null; }
+  if (_flinchBackTween) { _flinchBackTween.stop(); _flinchBackTween = null; }
+
+  const kickPitch = -0.018 * intensity;
+  const kickRoll = (Math.random() < 0.5 ? -1 : 1) * 0.014 * intensity;
+  const cam = _cameraRef;
+
+  _flinchBackTween = new Tween(cam.rotation, tweenGroup)
+    .to({ x: 0, z: 0 }, 130)
+    .easing(Easing.Quadratic.Out)
+    .onComplete(() => {
+      cam.rotation.x = 0;
+      cam.rotation.z = 0;
+      _flinchOutTween = null;
+      _flinchBackTween = null;
+    });
+
+  _flinchOutTween = new Tween(cam.rotation, tweenGroup)
+    .to({ x: kickPitch, z: kickRoll }, 55)
+    .easing(Easing.Quadratic.Out)
+    .chain(_flinchBackTween);
+
+  _flinchOutTween.start();
+}
+
 export function initPlayer(startRow, startCol, camera, facing = 0) {
+  _cameraRef = camera;
   player.gridRow = startRow;
   player.gridCol = startCol;
   player.facing = facing;

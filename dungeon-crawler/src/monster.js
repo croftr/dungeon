@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
-import { tweenGroup, player, facingDir } from './player.js';
-import { createHitSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
+import { tweenGroup, player, facingDir, triggerCameraFlinch } from './player.js';
+import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
 import { CELL, isPassable, elementFloorCellId, spawnElementFloorAt } from './map.js';
 import { gltfLoader as _gltfLoader } from './gltf-loader.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { party, setHp, addGold, flashPortraitHit, showMemberDamage, showMemberHeal, refreshPartyCards, applyStatusEffect, getEffectiveStats, getEffectiveStatusResistances, getEffectiveElementalResistances, getDefenceModifier, describeEffect, isPartyInvincible, isPartyUnseen } from './party.js';
+import { party, setHp, addGold, flashPortraitHit, flashPortraitCrit, showMemberDamage, showMemberHeal, refreshPartyCards, applyStatusEffect, getEffectiveStats, getEffectiveStatusResistances, getEffectiveElementalResistances, getDefenceModifier, describeEffect, isPartyInvincible, isPartyUnseen } from './party.js';
 import { STATUS_EFFECT_DEFS } from './status-effects.js';
 import { showMessage } from './minimap.js';
 import { getPoisonTickBonus, getReflectDamage, getCritChanceBonus, getStanceBerserkMultiplier, getStanceLifestealAmount } from './stance.js';
@@ -3007,8 +3007,8 @@ export function updateMonsters(dt, playerCamera, scene) {
         }
       }
     } else {
-      // Ready to attack immediately when player steps close
-      m.attackCooldown = 0;
+      // Brief first-contact windup grace so stepping adjacent never deals frame-0 damage
+      m.attackCooldown = 0.45;
     }
   });
 }
@@ -3324,6 +3324,28 @@ function _categorizeDamageOut(damage, attackType, elementalBreakdown, isWeaponSk
   return cats;
 }
 
+// Projectile travel speeds (world-units/sec) matching quarks-intro.js so
+// hit flashes, knockback, damage popups, and sounds land right when the orb arrives.
+const _SPELL_PROJECTILE_SPEED = {
+  fireball: 12,
+  frostbolt: 12,
+  waterbolt: 12,
+  banishment: 12,
+  lightningbolt: 16,
+  holybolt: 13,
+  darkbolt: 11,
+};
+
+function _getImpactDelayMs(attackType, m) {
+  if (attackType === 'poison-dot') return 0;
+  const speed = _SPELL_PROJECTILE_SPEED[attackType];
+  if (speed && m) {
+    const cells = Math.max(1, Math.abs(m.gridRow - player.gridRow) + Math.abs(m.gridCol - player.gridCol));
+    return Math.round((cells * CELL / speed) * 1000);
+  }
+  return 250;
+}
+
 export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, killer = null, elementalBreakdown = null, spellElement = null, subSlot = null, aoe = false, isWeaponSkill = false) {
   const m = monsters.find((x) => x.id === monsterId && x.alive);
   if (!m) return { hit: false, damage: 0, killed: false, monsterHp: 0 };
@@ -3462,8 +3484,8 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
     recordDamageDealt(killer, damage, _categorizeDamageOut(damage, attackType, elementalBreakdown, isWeaponSkill));
   }
 
-  // Sync visual/audio feedback with the action animation
-  const delay = (attackType === 'poison-dot') ? 0 : 250;
+  // Sync visual/audio feedback with the action/projectile arrival time
+  const delay = _getImpactDelayMs(attackType, m);
 
   setTimeout(() => {
     if (!m.mesh) return; // Safeguard if level changed or monster destroyed
@@ -3487,10 +3509,11 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
 
     if (isCrit) {
       playCritSound(attackType);
-      showCritIndicator(monsterId, finalDamage);
+      createCritSpark(m.mesh.position);
+      showCritIndicator(monsterId, damage);
+    } else {
+      showMonsterDamage(monsterId, damage, false, attackType, member?.subSlot ?? null);
     }
-
-    showMonsterDamage(monsterId, damage, isCrit, attackType, member?.subSlot ?? null);
 
     // ── Sub-death ─────────────────────────────────────────────────────────
     // Each quartet sub awards XP and rolls drops independently so killing
@@ -3687,10 +3710,11 @@ export function attackMonster(monsterId, character, weaponDef, attackType, ammoD
       character.runicScholarActive = false;
       refreshPartyCards();
     }
+    const missDelay = _getImpactDelayMs(attackType, m);
     setTimeout(() => {
       playMissSound(0.18);
       showMonsterMiss(m.id);
-    }, 200);
+    }, missDelay);
     return { hit: false, damage: 0, killed: false, monsterHp: m.hp, crit: false, hitChance, formula: null, monsterName: m.name };
   }
 
@@ -4264,6 +4288,39 @@ export function triggerMonsterAttack(monsterId) {
   }
 }
 
+let _lastPartyHitSoundAt = 0;
+let _damageVignetteTimer = null;
+
+function _flashDamageVignette(monster, isCrit = false) {
+  let el = document.getElementById('damage-vignette');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'damage-vignette';
+    document.body.appendChild(el);
+  }
+
+  // Determine directional face relative to player.facing (0:N, 1:E, 2:S, 3:W)
+  let side = 'front';
+  if (monster) {
+    const dr = monster.gridRow - player.gridRow;
+    const dc = monster.gridCol - player.gridCol;
+    const fwd = facingDir(); // { dx, dz } where dz is row delta, dx is col delta
+    const dotFwd = dc * fwd.dx + dr * fwd.dz;
+    const dotRight = dc * (-fwd.dz) + dr * fwd.dx;
+    if (dotFwd < 0 && Math.abs(dotFwd) >= Math.abs(dotRight)) side = 'back';
+    else if (dotRight < 0 && Math.abs(dotRight) > Math.abs(dotFwd)) side = 'left';
+    else if (dotRight > 0 && Math.abs(dotRight) > Math.abs(dotFwd)) side = 'right';
+  }
+
+  el.className = `dv-active dv-${side}${isCrit ? ' dv-crit' : ''}`;
+  void el.offsetWidth;
+  if (_damageVignetteTimer) clearTimeout(_damageVignetteTimer);
+  _damageVignetteTimer = setTimeout(() => {
+    el.className = '';
+    _damageVignetteTimer = null;
+  }, isCrit ? 420 : 280);
+}
+
 // Applies a monster's special attack.
 // Default (AoE): hits all alive party members simultaneously.
 // 'randomAny': picks one random alive member (ignoring formation).
@@ -4572,9 +4629,18 @@ function _applyMonsterDamage(monster, opts = {}) {
   // Net HP change: damage out, absorbed elemental damage healed back in. The
   // same flash + hit sound play either way (no separate heal cue).
   setHp(target.id, target.hp - damage + absorbHeal, monster.name);
-  flashPortraitHit(target.id);
-  playPartyHitSound();
-  if (isCrit) playCritSound('bash');
+  if (isCrit) {
+    flashPortraitCrit(target.id);
+  } else {
+    flashPortraitHit(target.id);
+  }
+  const _nowHitSfx = performance.now();
+  if (_nowHitSfx - _lastPartyHitSoundAt >= 80) {
+    _lastPartyHitSoundAt = _nowHitSfx;
+    playPartyHitSound();
+    triggerCameraFlinch(isCrit ? 1.5 : 0.9);
+    _flashDamageVignette(monster, isCrit);
+  }
 
   // Retribution stance: reflect a portion of the damage back onto the attacker.
   const reflected = getReflectDamage(target, damage);

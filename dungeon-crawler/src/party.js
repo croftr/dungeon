@@ -665,6 +665,34 @@ function refreshMember(m) {
 
   if (!m.cooldownTimers) m.cooldownTimers = {};
 
+  function _updateCooldownSweep(slotEl, isCooling, totalMs, remainingMs) {
+    if (!slotEl) return;
+    let sweep = slotEl.querySelector('.slot-cd-sweep');
+    if (!isCooling || remainingMs <= 0 || totalMs <= 0) {
+      if (sweep) sweep.remove();
+      return;
+    }
+    if (!sweep) {
+      sweep = document.createElement('span');
+      sweep.className = 'slot-cd-sweep';
+      slotEl.appendChild(sweep);
+    }
+    const pct = Math.min(100, Math.max(0, (remainingMs / totalMs) * 100));
+    sweep.style.animation = 'none';
+    sweep.style.setProperty('--cd-start', `${pct.toFixed(1)}%`);
+    sweep.style.setProperty('--cd-dur', `${Math.max(50, Math.round(remainingMs))}ms`);
+    void sweep.offsetWidth;
+    sweep.style.animation = '';
+  }
+
+  function _flashSlotReady(slotEl) {
+    if (!slotEl) return;
+    slotEl.classList.remove('slot-ready-glint');
+    void slotEl.offsetWidth;
+    slotEl.classList.add('slot-ready-glint');
+    setTimeout(() => slotEl.classList.remove('slot-ready-glint'), 420);
+  }
+
   if (lhSlot) {
     lhSlot.classList.toggle('slot-empty', !lhName);
     lhSlot.classList.toggle('slot-no-action', lhNoAction);
@@ -679,16 +707,22 @@ function refreshMember(m) {
 
     const lhTimeKey = (lhDef?.slot === 'spell' && lhName) ? `${i}-spell-${lhName}` : `${i}-left`;
     const lastUsed = lastAttackTimes[lhTimeKey];
-    const lhCanAttack = lastUsed === undefined || (performance.now() - lastUsed) >= (lhDelaySec * 1000);
+    const lhTotalMs = lhDelaySec * 1000;
+    const lhRemaining = lastUsed === undefined ? 0 : Math.max(0, lhTotalMs - (performance.now() - lastUsed));
+    const lhCanAttack = lhRemaining <= 0;
     lhSlot.classList.toggle('slot-cooling-down', !lhCanAttack);
+    _updateCooldownSweep(lhSlot, !lhCanAttack, lhTotalMs, lhRemaining);
     const lhNoMp = (lhDef?.mpCost ?? 0) > 0 && m.mp < lhDef.mpCost;
+    const lhNoSp = (lhDef?.spCost ?? 0) > 0 && m.sp < lhDef.spCost;
     lhSlot.classList.toggle('slot-no-mp', lhNoMp);
+    lhSlot.classList.toggle('slot-no-sp', lhNoSp);
     // Auto-refresh when cooldown expires if it's currently on cooldown
     if (!lhCanAttack && !m.cooldownTimers['left']) {
       m.cooldownTimers['left'] = setTimeout(() => {
         m.cooldownTimers['left'] = null;
         refreshMember(m);
-      }, (lhDelaySec * 1000) - (performance.now() - lastUsed));
+        _flashSlotReady(document.getElementById(`slot-lh-${i}`));
+      }, lhRemaining);
     }
   }
   if (rhSlot) {
@@ -710,17 +744,22 @@ function refreshMember(m) {
     const rhTimeKey = (!lhBothHands && rhCurDef?.slot === 'spell' && rhCurName)
       ? `${i}-spell-${rhCurName}` : (lhBothHands ? `${i}-left` : `${i}-right`);
     const lastUsed = lastAttackTimes[rhTimeKey];
-    const rhCanAttack = lastUsed === undefined || (performance.now() - lastUsed) >= (rhDelaySec * 1000);
+    const rhTotalMs = rhDelaySec * 1000;
+    const rhRemaining = lastUsed === undefined ? 0 : Math.max(0, rhTotalMs - (performance.now() - lastUsed));
+    const rhCanAttack = rhRemaining <= 0;
 
     rhSlot.classList.toggle('slot-cooling-down', !rhCanAttack);
+    _updateCooldownSweep(rhSlot, !rhCanAttack, rhTotalMs, rhRemaining);
     const rhNoMp = (rhActualDef?.mpCost ?? 0) > 0 && m.mp < rhActualDef.mpCost;
+    const rhNoSp = (rhActualDef?.spCost ?? 0) > 0 && m.sp < rhActualDef.spCost;
     rhSlot.classList.toggle('slot-no-mp', rhNoMp);
+    rhSlot.classList.toggle('slot-no-sp', rhNoSp);
     if (!rhCanAttack && !m.cooldownTimers['right']) {
-      const remaining = (rhDelaySec * 1000) - (performance.now() - lastUsed);
       m.cooldownTimers['right'] = setTimeout(() => {
         m.cooldownTimers['right'] = null;
         refreshMember(m);
-      }, remaining);
+        _flashSlotReady(document.getElementById(`slot-rh-${i}`));
+      }, rhRemaining);
     }
   }
 
