@@ -2684,7 +2684,7 @@ export function addDecoration(scene, loader, col, row, rotY = 0, modelPath, scal
     });
 }
 
-function _loadBreakablePropMesh(entry, modelPath, scale, offsetY) {
+function _loadBreakablePropMesh(entry, modelPath, scale, offsetY, { hidden = false, onReady = null } = {}) {
     const _spawnGen = _spawnGeneration;
     entry.loader.load(asset(modelPath), (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
@@ -2692,13 +2692,14 @@ function _loadBreakablePropMesh(entry, modelPath, scale, offsetY) {
         model.scale.setScalar(scale);
         model.position.set(entry.col * CELL + entry.offsetX, offsetY, entry.row * CELL + entry.offsetZ);
         model.rotation.y = entry.rotY;
+        model.visible = !hidden;
         model.traverse((child) => {
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
                 child.userData.isBreakableProp = true;
                 child.userData.breakableProp = entry;
-                interactables.push(child);
+                if (!hidden) interactables.push(child);
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     mats.forEach(mat => {
@@ -2713,14 +2714,52 @@ function _loadBreakablePropMesh(entry, modelPath, scale, offsetY) {
                 }
             }
         });
-        entry.mesh = model;
         entry.scene.add(model);
+        if (hidden) {
+            entry.smashedMesh = model;
+        } else {
+            entry.mesh = model;
+        }
+        if (onReady) onReady(model);
     });
+}
+
+function _completeBreakableSwap(entry) {
+    // Remove intact mesh and its interactables in the exact same frame the smashed mesh appears.
+    if (entry.mesh) {
+        entry.mesh.traverse((child) => {
+            const idx = interactables.indexOf(child);
+            if (idx !== -1) interactables.splice(idx, 1);
+        });
+        if (entry.mesh.parent) entry.mesh.parent.remove(entry.mesh);
+        entry.mesh = null;
+    }
+
+    const smashed = entry.smashedMesh;
+    if (!smashed) return;
+    entry.mesh = smashed;
+    entry.smashedMesh = null;
+
+    smashed.visible = true;
+    smashed.traverse((child) => {
+        if (child.isMesh && !interactables.includes(child)) {
+            interactables.push(child);
+        }
+    });
+
+    // Quick settle pop-in: starts slightly squashed/wide and springs into resting scale
+    const s = entry.smashedScale;
+    smashed.scale.set(s * 1.12, s * 0.62, s * 1.12);
+    new Tween(smashed.scale, tweenGroup)
+        .to({ x: s, y: s, z: s }, 180)
+        .easing(Easing.Back.Out)
+        .start();
 }
 
 /**
  * Spawns a breakable dungeon prop (e.g. barrels/crates) that can be inspected
  * by clicking and smashed by a normal weapon attack when facing it.
+ * Preloads the smashed model hidden so the swap on hit is instant with zero gap.
  * Smashed state persists in `_collections.smashedProps` keyed by "level,col,row".
  */
 export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, smashedPath, opts = {}) {
@@ -2765,22 +2804,34 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         smashSound: opts.smashSound ?? '/sounds/barrel-smash.mp3',
         smashed: alreadySmashed,
         mesh: null,
+        smashedMesh: null,
+        _pendingSwap: false,
     };
 
     _breakableProps.push(entry);
-    _loadBreakablePropMesh(
-        entry,
-        alreadySmashed ? smashedPath : intactPath,
-        alreadySmashed ? smashedScale : scale,
-        alreadySmashed ? smashedOffsetY : offsetY
-    );
+    if (alreadySmashed) {
+        _loadBreakablePropMesh(entry, smashedPath, smashedScale, smashedOffsetY);
+    } else {
+        _loadBreakablePropMesh(entry, intactPath, scale, offsetY);
+        // Preload smashed variant hidden so smashing swaps seamlessly on the exact frame
+        _loadBreakablePropMesh(entry, smashedPath, smashedScale, smashedOffsetY, {
+            hidden: true,
+            onReady: () => {
+                if (entry._pendingSwap) {
+                    entry._pendingSwap = false;
+                    _completeBreakableSwap(entry);
+                }
+            },
+        });
+    }
     return entry;
 }
 
 /**
  * Called on a normal weapon attack when no monster is targeted.
- * If an intact breakable prop occupies the cell directly in front of the player,
- * smashes it, plays the smash SFX, swaps to the smashed model, and persists state.
+ * If an intact breakable prop occupies a cell in front of the player within maxRange,
+ * plays a quick impact squash + particle burst, swaps seamlessly to the preloaded
+ * smashed model, plays the smash SFX, and persists state.
  */
 export function trySmashPropInFront(maxRange = 1) {
     const inFront = _breakableProps.filter(p => !p.smashed && isInFrontOfPlayer(p.row, p.col, maxRange));
@@ -2798,23 +2849,31 @@ export function trySmashPropInFront(maxRange = 1) {
         _statueGridCells.delete(`${entry.row},${entry.col}`);
     }
 
-    if (entry.mesh) {
-        entry.mesh.traverse((child) => {
-            const idx = interactables.indexOf(child);
-            if (idx !== -1) interactables.splice(idx, 1);
-        });
-        if (entry.mesh.parent) entry.mesh.parent.remove(entry.mesh);
-        entry.mesh = null;
-    }
-
     if (entry.smashSound) {
         playSoundByUrl(asset(entry.smashSound), 0.9);
     }
-    if (entry.smashMessage) {
-        showMessage(entry.smashMessage);
+
+    const finishSwap = () => {
+        if (entry.smashedMesh) {
+            _completeBreakableSwap(entry);
+        } else {
+            // Still preloading (rare: hit right after load) — keep intact mesh until ready
+            entry._pendingSwap = true;
+        }
+    };
+
+    // Quick 85ms impact recoil + squash on the intact mesh before the instant swap
+    if (entry.mesh) {
+        const s = entry.scale;
+        new Tween(entry.mesh.scale, tweenGroup)
+            .to({ x: s * 1.14, y: s * 0.72, z: s * 1.14 }, 85)
+            .easing(Easing.Quadratic.In)
+            .onComplete(finishSwap)
+            .start();
+    } else {
+        finishSwap();
     }
 
-    _loadBreakablePropMesh(entry, entry.smashedPath, entry.smashedScale, entry.smashedOffsetY);
     return true;
 }
 
