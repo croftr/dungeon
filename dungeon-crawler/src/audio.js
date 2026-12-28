@@ -454,6 +454,8 @@ const ARENA_LEVEL = 99;
 
 let musicSource = null;
 let musicGainNode = null;
+let _musicBaseGain = 0.3;
+let _musicDuckFactor = 1;
 let isCombatMusicPlaying = false;
 let combatTimer = 0; // seconds
 
@@ -1168,7 +1170,8 @@ async function _playTrack(url, loop, gen) {
   source.loop = loop;
 
   const gainNode = ctx.createGain();
-  gainNode.gain.value = TRACK_VOLUME[url] ?? 0.3;
+  _musicBaseGain = TRACK_VOLUME[url] ?? 0.3;
+  gainNode.gain.value = _musicBaseGain * _musicDuckFactor;
 
   source.connect(gainNode);
   gainNode.connect(ctx.destination);
@@ -1192,6 +1195,22 @@ async function _playTrack(url, loop, gen) {
   const delaySec = url.includes('level-2-start.mp3') ? 2 : 0;
   const offsetSec = url.includes('level4.mp3') ? 3 : 0;
   source.start(ctx.currentTime + delaySec, offsetSec);
+}
+
+/**
+ * Smoothly ducks or restores background music (e.g. during video cutscenes).
+ */
+export function setMusicDucking(ducked, fadeSec = 0.5, factor = 0.12) {
+  _musicDuckFactor = ducked ? factor : 1;
+  if (!musicGainNode) return;
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    const target = _musicBaseGain * _musicDuckFactor;
+    musicGainNode.gain.cancelScheduledValues(now);
+    musicGainNode.gain.setValueAtTime(musicGainNode.gain.value, now);
+    musicGainNode.gain.linearRampToValueAtTime(target, now + fadeSec);
+  } catch (_) {}
 }
 
 // ── Title screen theme tune ──────────────────────────────────────────────────

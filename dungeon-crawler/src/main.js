@@ -14,7 +14,7 @@ import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAtta
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
 import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, cancelPartyConfirmDialogueIfFar } from './objects.js';
-import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
+import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
 import { initMainMenu } from './main-menu.js';
@@ -1400,13 +1400,36 @@ const battlePrepOverlay = document.getElementById('battle-prep-video-overlay');
 const battlePrepVideo = document.getElementById('battle-prep-video');
 const skipBattlePrepBtn = document.getElementById('skip-battle-prep-btn');
 let _battlePrepCallback = null;
+let _battlePrepActive = false;
+
+function _onBattlePrepKeydown(e) {
+  if (!_battlePrepActive) return;
+  if (e.key === 'Escape' || e.key === ' ') {
+    e.preventDefault();
+    e.stopPropagation();
+    finishBattlePrepVideo();
+  }
+}
 
 window.playBattlePrepVideo = function (onComplete) {
   _battlePrepCallback = onComplete;
   if (!battlePrepOverlay || !battlePrepVideo) {
-    if (_battlePrepCallback) _battlePrepCallback();
+    if (_battlePrepCallback) {
+      const cb = _battlePrepCallback;
+      _battlePrepCallback = null;
+      cb();
+    }
     return;
   }
+  _battlePrepActive = true;
+  setPlayerFrozen(true);
+  window._cutscenePlaying = true;
+  setMusicDucking(true, 0.4, 0.1);
+  document.addEventListener('keydown', _onBattlePrepKeydown, true);
+
+  battlePrepVideo.currentTime = 0;
+  battlePrepVideo.volume = 1;
+  battlePrepOverlay.style.transition = 'opacity 1.2s ease';
   battlePrepOverlay.classList.remove('hidden');
 
   setTimeout(() => {
@@ -1419,22 +1442,42 @@ window.playBattlePrepVideo = function (onComplete) {
 };
 
 function finishBattlePrepVideo() {
+  if (!_battlePrepActive) return;
+  _battlePrepActive = false;
+  document.removeEventListener('keydown', _onBattlePrepKeydown, true);
+
+  // Hand off directly into the callback (loads Level 1 & shows #level-load-overlay
+  // right behind the video overlay so there is zero flash of Level 0).
+  const cb = _battlePrepCallback;
+  _battlePrepCallback = null;
+  if (cb) cb();
+
   if (!battlePrepOverlay) {
-    if (_battlePrepCallback) _battlePrepCallback();
+    setMusicDucking(false, 0.8);
     return;
   }
+
+  // Smoothly fade video audio if skipped mid-playback
+  if (battlePrepVideo && !battlePrepVideo.paused && !battlePrepVideo.ended) {
+    const startVol = battlePrepVideo.volume;
+    const steps = 8;
+    let step = 0;
+    const fadeIv = setInterval(() => {
+      step++;
+      battlePrepVideo.volume = Math.max(0, startVol * (1 - step / steps));
+      if (step >= steps) clearInterval(fadeIv);
+    }, 50);
+  }
+
+  battlePrepOverlay.style.transition = 'opacity 0.5s ease';
   battlePrepOverlay.style.opacity = '0';
+  setMusicDucking(false, 1.0);
 
   setTimeout(() => {
     battlePrepVideo.pause();
+    battlePrepVideo.volume = 1;
     battlePrepOverlay.classList.add('hidden');
-    if (_battlePrepCallback) {
-      _battlePrepCallback();
-      _battlePrepCallback = null;
-    }
-    // Remove the option to drop party members after this dramatic event
-
-  }, 1500);
+  }, 550);
 }
 
 if (skipBattlePrepBtn) skipBattlePrepBtn.addEventListener('click', (e) => { e.stopPropagation(); finishBattlePrepVideo(); });
@@ -2724,7 +2767,8 @@ window.loadLevel = function (levelNum) {
   camera.position.set(w.x, w.y, w.z);
 
   if (levelNum === 1 && oldLevel === 0) {
-    // Preserve facing direction from level 0
+    // Face West down the Western Dungeon corridor (matches the end of the gate cutscene)
+    player.facing = 3;
     camera.rotation.order = 'YXZ';
     camera.rotation.y = FACING_ANGLES[player.facing];
   } else if (levelNum === 0 && oldLevel === 1) {

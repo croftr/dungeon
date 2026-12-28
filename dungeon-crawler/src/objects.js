@@ -2169,10 +2169,16 @@ export function initObjects(scene, camera) {
             _state.starterGateOpened = true;
             if (window.playBattlePrepVideo) {
                 window.playBattlePrepVideo(() => {
-                    if (_starterGate) openPortcullis(_starterGate);
+                    if (window.loadLevel) {
+                        window.loadLevel(1);
+                    } else if (_starterGate) {
+                        openPortcullis(_starterGate);
+                    }
                 });
-            } else {
-                if (_starterGate) openPortcullis(_starterGate);
+            } else if (window.loadLevel) {
+                window.loadLevel(1);
+            } else if (_starterGate) {
+                openPortcullis(_starterGate);
             }
             
         };
