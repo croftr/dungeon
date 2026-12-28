@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import Proton from 'three.proton.js';
 
 let proton;
+let _spriteRender = null;
 let sceneRef;
 let cameraRef;
 let textureLoader = new THREE.TextureLoader();
@@ -230,7 +231,8 @@ export function initParticles(scene, camera) {
     cameraRef = camera;
 
     // Use SpriteRender which is best for simple glowing particles
-    proton.addRender(new Proton.SpriteRender(scene));
+    _spriteRender = new Proton.SpriteRender(scene);
+    proton.addRender(_spriteRender);
 
     sparkTexture = createSparkTexture();
     bloodSplatterTexture = createBloodSplatterTexture();
@@ -288,7 +290,12 @@ function _cleanupEmitter(emitter) {
     if (!emitter) return;
     if (emitter.particles) {
         for (const p of emitter.particles) {
-            if (p.body && p.body.parent) p.body.parent.remove(p.body);
+            if (_spriteRender && p.target) {
+                _spriteRender.onParticleDead(p);
+            } else if (p.target && p.target.parent) {
+                p.target.parent.remove(p.target);
+                p.target = null;
+            }
         }
     }
     if (typeof emitter.removeAllParticles === 'function') {
