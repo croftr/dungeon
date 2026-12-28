@@ -735,6 +735,17 @@ body {
   text-transform: uppercase;
 }
 
+.cs-detail-bio {
+  margin: -4px 0 0;
+  padding: 0 6px;
+  color: rgba(232, 216, 184, 0.82);
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  line-height: 1.48;
+  text-align: center;
+}
+
 .cs-detail-divider {
   width: 50px;
   height: 1px;

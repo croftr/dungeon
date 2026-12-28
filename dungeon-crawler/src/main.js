@@ -918,6 +918,8 @@ function showCharacterSelection() {
         <div class="cs-detail-class">${r.race} - ${r.job}</div>
       </div>
 
+      ${r.bio ? `<p class="cs-detail-bio">${r.bio}</p>` : ''}
+
       <div class="cs-detail-stats">
         ${stats.map(s => `
           <div class="cs-detail-stat-col">
@@ -931,18 +933,18 @@ function showCharacterSelection() {
       <div class="cs-highlight-row">
         <div class="cs-highlight-badge">
           <img class="cs-highlight-icon-img" src="${jobIcon}" alt="${r.job}" />
-          <div class="cs-highlight-badge-value">Job:<br>${r.job}</div>
+          <div class="cs-highlight-badge-value">${r.job}</div>
         </div>
         <div class="cs-highlight-badge">
           <img class="cs-highlight-icon-img" src="${raceIcon}" alt="${r.race}" />
-          <div class="cs-highlight-badge-value">Race:<br>${r.race}</div>
+          <div class="cs-highlight-badge-value">${r.race}</div>
         </div>
         ${expertise.entries.length === 1 ? `
         <div class="cs-highlight-badge">
           ${expertise.entries[0].icon
           ? `<img class="cs-highlight-icon-img" src="${asset(expertise.entries[0].icon)}" alt="" />`
           : `<div class="cs-highlight-icon">&#10022;</div>`}
-          <div class="cs-highlight-badge-value">Weapon Skills:<br>${expertise.entries[0].name}</div>
+          <div class="cs-highlight-badge-value">${expertise.entries[0].name}</div>
         </div>` : ''}
       </div>
       ${expertise.entries.length > 1 ? `
