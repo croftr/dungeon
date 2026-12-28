@@ -26,7 +26,8 @@ import { getQuestLog, setQuestLog } from './quest.js';
 import { captureRecruits, restoreRecruits, RECRUITS } from './recruits.js';
 import { captureEssentiary, restoreEssentiary } from './essentiary.js';
 import { captureHelpState, restoreHelpState } from './help.js';
-import { LEVEL_NAMES } from './minimap.js';
+import { captureExploredState, restoreExploredState } from './explored.js';
+import { LEVEL_NAMES, drawMinimap } from './minimap.js';
 import { setAmbientLevel, isInCombat } from './audio.js';
 
 export const SAVE_VERSION = 1;
@@ -71,6 +72,7 @@ export function captureSave() {
     recruits: captureRecruits(),
     essentiary: captureEssentiary(),
     help: captureHelpState(),
+    explored: captureExploredState(),
     videoFlags: { ...(window.videoFlags ?? {}) },
     session: {
       currentLevel,
@@ -279,6 +281,7 @@ export function applySavePostInit(save, ctx = {}) {
     restoreEssentiary(save.essentiary);
     restoreMonsterState(save.monsters);
     restoreHelpState(save.help);
+    restoreExploredState(save.explored);
 
     // videoFlags — restore in place rather than reassigning, so any module
     // that captured a reference to window.videoFlags keeps reading the same
@@ -299,6 +302,10 @@ export function applySavePostInit(save, ctx = {}) {
   } finally {
     window._isRestoring = false;
   }
+
+  // Redraw minimap after restoring player position & clearing _isRestoring so
+  // it centers on the restored position (and reveals around it for older saves).
+  drawMinimap();
 
   // Loading a save fires `loadLevel(save.level)` from a cold start — every
   // GLB on that level is fetched for the first time, which makes the first

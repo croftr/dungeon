@@ -43,6 +43,7 @@ describe('captureSave() — bundle shape', () => {
     expect(bundle).toHaveProperty('recruits');
     expect(bundle).toHaveProperty('essentiary');
     expect(bundle).toHaveProperty('help');
+    expect(bundle).toHaveProperty('explored');
     expect(bundle).toHaveProperty('videoFlags');
     expect(bundle).toHaveProperty('session');
   });
