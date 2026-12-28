@@ -5,6 +5,7 @@ import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, bui
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
+import { showNpcSubtitle, showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
 import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
@@ -154,33 +155,6 @@ let _npcIdleAction = null;
 let _npcTalkAction = null;
 let _partyConfirmModalTimer = null;
 let _partyConfirmOrigin = null;
-let _npcSubtitleTimer = null;
-
-function _showNpcSubtitle(speaker, text, durationMs = 6000) {
-    let bar = document.getElementById('npc-subtitle-bar');
-    if (!bar) {
-        bar = document.createElement('div');
-        bar.id = 'npc-subtitle-bar';
-        bar.innerHTML = `<div class="npc-sub-speaker"></div><div class="npc-sub-text"></div>`;
-        document.body.appendChild(bar);
-    }
-    bar.querySelector('.npc-sub-speaker').textContent = speaker;
-    bar.querySelector('.npc-sub-text').textContent = `“${text}”`;
-    bar.classList.add('visible');
-    if (_npcSubtitleTimer) clearTimeout(_npcSubtitleTimer);
-    _npcSubtitleTimer = setTimeout(() => {
-        _hideNpcSubtitle();
-    }, durationMs);
-}
-
-function _hideNpcSubtitle() {
-    if (_npcSubtitleTimer) {
-        clearTimeout(_npcSubtitleTimer);
-        _npcSubtitleTimer = null;
-    }
-    const bar = document.getElementById('npc-subtitle-bar');
-    if (bar) bar.classList.remove('visible');
-}
 
 function _returnOtterToIdle() {
     if (_npcTalkAction && _npcIdleAction) {
@@ -195,7 +169,7 @@ function _cancelPartyConfirmPending() {
         _partyConfirmModalTimer = null;
     }
     _partyConfirmOrigin = null;
-    _hideNpcSubtitle();
+    hideNpcSubtitle();
 }
 
 export function cancelPartyConfirmDialogueIfFar(playerRow, playerCol, maxDist = 4) {
@@ -364,7 +338,11 @@ const _collections = {
   eggEmptied: new Set(),           // "level,row,col" keys of emptied ethereal eggs
   openedTrialGates: new Set(),     // "col,row" keys of opened schematic-trial portcullises (level 50)
   spokenToNpcs: new Set(),         // "level,col,row" keys of dialogue NPCs whose first-click line has already played
+  smashedProps: new Set(),         // "level,col,row" keys of breakable props that have been smashed
 };
+
+// Active breakable props in the current level (ephemeral scene refs — cleared on level change).
+const _breakableProps = [];
 
 const ALCHEMY_SLOTS = 9; // 8 ingredients + 1 result
 const _alchemyContents = Array(ALCHEMY_SLOTS).fill(null);
@@ -502,6 +480,7 @@ export function clearObjects(scene) {
     }
     _shopGridCells.clear();
     _statueGridCells.clear();
+    _breakableProps.length = 0;
     interactables.length = 0;
     _crystalShrineMesh = null;
 }
@@ -1445,7 +1424,7 @@ export function initObjects(scene, camera) {
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
                 if (distRow <= 3 && distCol <= 3) {
                     if (obj.userData.dialogue) {
-                        showMessage(obj.userData.dialogue);
+                        showNpcSubtitle(obj.userData.speaker || 'Traveller', obj.userData.dialogue);
                     }
                     
                     if (obj.userData.clickAudio) {
@@ -1564,6 +1543,18 @@ export function initObjects(scene, camera) {
                     showMessage("You climb back up the ladder.");
                 } else {
                     showMessage("You are too far from the ladder.");
+                }
+                break;
+            } else if (obj.userData.isBreakableProp) {
+                const entry = obj.userData.breakableProp;
+                if (entry) {
+                    const distRow = Math.abs(player.gridRow - entry.row);
+                    const distCol = Math.abs(player.gridCol - entry.col);
+                    if (distRow <= 2 && distCol <= 2) {
+                        showMessage(entry.smashed ? entry.smashedInspectText : entry.inspectText);
+                    } else {
+                        showMessage("You are too far away to inspect that.");
+                    }
                 }
                 break;
             } else if (obj.userData.isTrainingConsole) {
@@ -1906,7 +1897,6 @@ export function initObjects(scene, camera) {
                     if (!isNpcDialoguePlaying(obj.userData.gridRow, obj.userData.gridCol)) {
                         playNpcDialogue(obj.userData.gridRow, obj.userData.gridCol, '/sounds/npcs/welcome-adventure.mp3', 0.7);
                     }
-                    showMessage("The Jester greets you with a cackle!");
 
                     // Walk up to the root model (which holds mixer / animations)
                     let root = obj;
@@ -1967,19 +1957,8 @@ export function initObjects(scene, camera) {
                         if (partyFull) {
                             _cancelPartyConfirmPending();
                             _partyConfirmOrigin = { row: data.gridRow, col: data.gridCol };
-                            _showNpcSubtitle(
-                                'The Gatekeeper',
-                                'So this is the lot of you. A bold choice, or a desperate one.',
-                                6200
-                            );
                             playNpcDialogue(data.gridRow, data.gridCol, '/sounds/npcs/party-chosen.mp3').then(source => {
                                 if (source?.buffer && _partyConfirmOrigin) {
-                                    const durMs = source.buffer.duration * 1000;
-                                    _showNpcSubtitle(
-                                        'The Gatekeeper',
-                                        'So this is the lot of you. A bold choice, or a desperate one.',
-                                        durMs + 200
-                                    );
                                     const delay = Math.max(0, (source.buffer.duration - 0.8) * 1000);
                                     _partyConfirmModalTimer = setTimeout(() => {
                                         _openPartyConfirmModal();
@@ -1987,11 +1966,6 @@ export function initObjects(scene, camera) {
                                 }
                             });
                         } else {
-                            _showNpcSubtitle(
-                                'The Gatekeeper',
-                                'A brave lot, certainly. But perhaps a bit thin? The darkness ahead demands four souls to balance the scales.',
-                                7000
-                            );
                             playNpcDialogue(data.gridRow, data.gridCol, '/sounds/npcs/incomplete-party.mp3');
                         }
                     }
@@ -2708,6 +2682,140 @@ export function addDecoration(scene, loader, col, row, rotY = 0, modelPath, scal
         });
         scene.add(model);
     });
+}
+
+function _loadBreakablePropMesh(entry, modelPath, scale, offsetY) {
+    const _spawnGen = _spawnGeneration;
+    entry.loader.load(asset(modelPath), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
+        const model = gltf.scene;
+        model.scale.setScalar(scale);
+        model.position.set(entry.col * CELL + entry.offsetX, offsetY, entry.row * CELL + entry.offsetZ);
+        model.rotation.y = entry.rotY;
+        model.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                child.userData.isBreakableProp = true;
+                child.userData.breakableProp = entry;
+                interactables.push(child);
+                if (child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
+                            if (mat[mapName]) {
+                                mat[mapName].magFilter = THREE.LinearFilter;
+                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
+                                mat[mapName].anisotropy = 16;
+                            }
+                        });
+                    });
+                }
+            }
+        });
+        entry.mesh = model;
+        entry.scene.add(model);
+    });
+}
+
+/**
+ * Spawns a breakable dungeon prop (e.g. barrels/crates) that can be inspected
+ * by clicking and smashed by a normal weapon attack when facing it.
+ * Smashed state persists in `_collections.smashedProps` keyed by "level,col,row".
+ */
+export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, smashedPath, opts = {}) {
+    const level = window.currentLevel ?? 0;
+    const key = `${level},${col},${row}`;
+    const alreadySmashed = _collections.smashedProps.has(key);
+    const blockCell = opts.blockCell ?? true;
+    const unblockOnSmash = opts.unblockOnSmash ?? true;
+
+    if (blockCell && !(alreadySmashed && unblockOnSmash)) {
+        _statueGridCells.add(`${row},${col}`);
+    }
+
+    const scale = opts.scale ?? 0.72;
+    const smashedScale = opts.smashedScale ?? scale;
+    const offsetX = opts.offsetX ?? 0;
+    const offsetZ = opts.offsetZ ?? 0;
+    const offsetY = opts.offsetY ?? 0.40;
+    const smashedOffsetY = opts.smashedOffsetY ?? offsetY;
+
+    const entry = {
+        key,
+        level,
+        col,
+        row,
+        rotY,
+        scene,
+        loader,
+        intactPath,
+        smashedPath,
+        scale,
+        smashedScale,
+        offsetX,
+        offsetZ,
+        offsetY,
+        smashedOffsetY,
+        blockCell,
+        unblockOnSmash,
+        inspectText: opts.inspectText ?? 'Empty wooden barrels.',
+        smashedInspectText: opts.smashedInspectText ?? 'Smashed-up barrels and splintered rubble.',
+        smashMessage: opts.smashMessage ?? 'You smash the barrels to splinters!',
+        smashSound: opts.smashSound ?? '/sounds/barrel-smash.mp3',
+        smashed: alreadySmashed,
+        mesh: null,
+    };
+
+    _breakableProps.push(entry);
+    _loadBreakablePropMesh(
+        entry,
+        alreadySmashed ? smashedPath : intactPath,
+        alreadySmashed ? smashedScale : scale,
+        alreadySmashed ? smashedOffsetY : offsetY
+    );
+    return entry;
+}
+
+/**
+ * Called on a normal weapon attack when no monster is targeted.
+ * If an intact breakable prop occupies the cell directly in front of the player,
+ * smashes it, plays the smash SFX, swaps to the smashed model, and persists state.
+ */
+export function trySmashPropInFront(maxRange = 1) {
+    const inFront = _breakableProps.filter(p => !p.smashed && isInFrontOfPlayer(p.row, p.col, maxRange));
+    if (inFront.length === 0) return false;
+    const entry = inFront.reduce((best, p) => {
+        const pd = Math.abs(p.row - player.gridRow) + Math.abs(p.col - player.gridCol);
+        const bd = Math.abs(best.row - player.gridRow) + Math.abs(best.col - player.gridCol);
+        return pd < bd ? p : best;
+    });
+
+    entry.smashed = true;
+    _collections.smashedProps.add(entry.key);
+
+    if (entry.unblockOnSmash) {
+        _statueGridCells.delete(`${entry.row},${entry.col}`);
+    }
+
+    if (entry.mesh) {
+        entry.mesh.traverse((child) => {
+            const idx = interactables.indexOf(child);
+            if (idx !== -1) interactables.splice(idx, 1);
+        });
+        if (entry.mesh.parent) entry.mesh.parent.remove(entry.mesh);
+        entry.mesh = null;
+    }
+
+    if (entry.smashSound) {
+        playSoundByUrl(asset(entry.smashSound), 0.9);
+    }
+    if (entry.smashMessage) {
+        showMessage(entry.smashMessage);
+    }
+
+    _loadBreakablePropMesh(entry, entry.smashedPath, entry.smashedScale, entry.smashedOffsetY);
+    return true;
 }
 
 // Interactive cauldron (Level 2 west annex). Behaves like a decoration but is
@@ -3577,7 +3685,7 @@ export function spawnObjectsForLevel() {
         loader: _gltfLoader,
         // Spawn helpers
         addChest, addTreasurePile, addWeaponRack, addSpellCabinet, addShop,
-        addCrystals, addBonePile, addDecoration, addInteractiveCauldron, addCrystalShrine, addHeroDoor,
+        addCrystals, addBonePile, addDecoration, addBreakableProp, addInteractiveCauldron, addCrystalShrine, addHeroDoor,
         addPortal, addDisabledPortal, addPortcullis, addKeyhole,
         addStatue, addPortalActivatorStatue, addPartyConfirmNPC, addDialogueNPC, addCustomNPC,
         addAnvil, addAlchemyWorkshop, addDroppedTorch, addEtherealEgg, addStairs,
@@ -5893,6 +6001,7 @@ export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
                 playSuccessSound();
                 setTimeout(() => {
                     playSoundByUrl(asset('/npcs/monster-npc/new-essence.mp3'), 1.0);
+                    showNpcSubtitleForAudio('/npcs/monster-npc/new-essence.mp3');
                 }, 1000);
             }
         }
@@ -7797,6 +7906,7 @@ export function captureWorldState() {
         eggEmptied: Array.from(_collections.eggEmptied),
         openedTrialGates: Array.from(_collections.openedTrialGates),
         spokenToNpcs: Array.from(_collections.spokenToNpcs),
+        smashedProps: Array.from(_collections.smashedProps),
         laidTraps: _collections.laidTraps.map(t => ({ ...t })),
         containerContents: _containerContentsPersistence,
         starterStashItems: _persistedStarterStashItems,
@@ -7816,6 +7926,7 @@ export function restoreWorldState(data) {
     _collections.eggEmptied = new Set(data.eggEmptied ?? []);
     _collections.openedTrialGates = new Set(data.openedTrialGates ?? []);
     _collections.spokenToNpcs = new Set(data.spokenToNpcs ?? []);
+    _collections.smashedProps = new Set(data.smashedProps ?? []);
     _collections.laidTraps = (data.laidTraps ?? []).map(t => ({ ...t }));
     _containerContentsPersistence = data.containerContents ?? {};
     // Only apply starterStashItems if the field is explicitly present in the

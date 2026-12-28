@@ -2,6 +2,7 @@ import { CELL } from '../../map.js';
 import { asset } from '../../assets.js';
 import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addSwirlPortal } from '../swirl-portal.js';
+import { addBreakablePropPreset } from '../breakable-props.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  LEVEL 1 – The Western Dungeon (Expanded 56×54 layout)
@@ -14,7 +15,7 @@ export function spawnLevel1Objects(ctx) {
     const {
         group, loader,
         addChest, addTreasurePile, addWeaponRack, addSpellCabinet,
-        addBonePile, addDecoration,
+        addBonePile, addDecoration, addBreakableProp,
         addPortal, addPortcullis, addKeyhole,
         addStatue, addPortalActivatorStatue,
         addTrap1, addCustomNPC, addDialogueNPC, addPitLadder, addShop,
@@ -188,6 +189,27 @@ export function spawnLevel1Objects(ctx) {
 
     // ── Traps ─────────────────────────────────────────────────────────────────
     addTrap1(group, loader, 46, 24);  // grand southern corridor
+
+    // ── Breakable Decorative Props (2 of each spread across padded rooms) ────
+    // Wooden Barrels
+    addBreakablePropPreset(ctx, 'barrels', 19, 28, -Math.PI / 4, { offsetX: 0.2, offsetZ: 0.25 });   // Entry South Antechamber
+    addBreakablePropPreset(ctx, 'barrels', 26, 15, -Math.PI / 6, { offsetX: 0.2, offsetZ: -0.2 });   // North Spine East Chamber
+
+    // Monster Head on a Spike
+    addBreakablePropPreset(ctx, 'headOnSpike', 15, 20, Math.PI / 6, { offsetX: -0.2, offsetZ: -0.2 }); // Entry North Guardroom
+    addBreakablePropPreset(ctx, 'headOnSpike', 9, 17, -Math.PI * 0.75, { offsetX: 0.2, offsetZ: 0.2 }); // West Corridor Side Chamber
+
+    // Bloated Slime Sac
+    addBreakablePropPreset(ctx, 'slimeBlob', 25, 27, 0.4, { offsetX: 0.15, offsetZ: -0.2 });          // Central-South North Chamber
+    addBreakablePropPreset(ctx, 'slimeBlob', 35, 27, -0.5, { offsetX: 0.15, offsetZ: -0.2 });         // Fungal-Goblin Guard Chamber
+
+    // Rusty Iron Bone Cage
+    addBreakablePropPreset(ctx, 'rustyCage', 16, 15, Math.PI / 4, { offsetX: -0.2, offsetZ: -0.25 }); // North Spine West Vault
+    addBreakablePropPreset(ctx, 'rustyCage', 20, 34, -Math.PI / 4, { offsetX: 0.2, offsetZ: -0.25 }); // Central-South Big Room
+
+    // Wooden Crates & Clay Urns
+    addBreakablePropPreset(ctx, 'cratesAndUrns', 5, 20, Math.PI / 5, { offsetX: -0.2, offsetZ: -0.2 }); // West Hall
+    addBreakablePropPreset(ctx, 'cratesAndUrns', 11, 38, -Math.PI * 0.8, { offsetX: 0.2, offsetZ: 0.2 }); // SW Pillared Hall
 
     // ── Ogre Room Portcullis & Button ────────────────────────────────────────
     // Portcullis at col 3, row 8 — blocks passage into NW ogre room.

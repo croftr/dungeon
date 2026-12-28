@@ -1,0 +1,93 @@
+// ─────────────────────────────────────────────────────────────────────────────
+//  BREAKABLE DUNGEON PROPS CATALOG
+//  Reusable decorative dungeon props that can be clicked to inspect and
+//  smashed with a normal weapon attack into a persistent altered state.
+//  Usage in any level's objects.js:
+//    import { addBreakablePropPreset } from '../breakable-props.js';
+//    addBreakablePropPreset(ctx, 'barrels', col, row, rotY, { offsetX: 0.2 });
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const BREAKABLE_PROPS = {
+    barrels: {
+        intactPath: '/items/props/dungeon-barrels.glb',
+        smashedPath: '/items/props/dungeon-barrels-smashed.glb',
+        scale: 0.72,
+        smashedScale: 0.72,
+        offsetY: 0.40,
+        smashedOffsetY: 0.36,
+        inspectText: 'Empty wooden barrels.',
+        smashedInspectText: 'Smashed-up barrels and splintered rubble.',
+        smashMessage: 'You smash the barrels to splinters!',
+        smashSound: '/sounds/barrel-smash.mp3',
+    },
+    headOnSpike: {
+        intactPath: '/items/props/head-on-spike.glb',
+        smashedPath: '/items/props/head-on-spike-smashed.glb',
+        scale: 0.78,
+        smashedScale: 0.78,
+        offsetY: 0.74,
+        smashedOffsetY: 0.74,
+        inspectText: 'A grotesque severed monster head impaled on a rusty iron spike.',
+        smashedInspectText: 'A bent iron spike. The severed head lies in a dark puddle on the stones.',
+        smashMessage: 'You knock the monster head clean off the spike!',
+        smashSound: '/sounds/head-spike-hit.mp3',
+    },
+    slimeBlob: {
+        intactPath: '/items/props/slime-blob.glb',
+        smashedPath: '/items/props/slime-blob-popped.glb',
+        scale: 0.62,
+        smashedScale: 0.62,
+        offsetY: 0.49,
+        smashedOffsetY: 0.36,
+        inspectText: 'A bloated, quivering sac of toxic green slime with bones suspended inside.',
+        smashedInspectText: 'A popped puddle of foul green ooze and ruptured membrane.',
+        smashMessage: 'The slime sac bursts in a spray of foul ooze!',
+        smashSound: '/sounds/slime-pop.mp3',
+    },
+    rustyCage: {
+        intactPath: '/items/props/rusty-cage.glb',
+        smashedPath: '/items/props/rusty-cage-smashed.glb',
+        scale: 0.88,
+        smashedScale: 0.65,
+        offsetY: 0.84,
+        smashedOffsetY: 0.48,
+        inspectText: 'A corroded iron cage holding the grim remains of a forgotten prisoner.',
+        smashedInspectText: 'Collapsed rusty iron bars and scattered bones.',
+        smashMessage: 'The rusty cage collapses in a clatter of iron and bone!',
+        smashSound: '/sounds/cage-smash.mp3',
+    },
+    cratesAndUrns: {
+        intactPath: '/items/props/dungeon-crates.glb',
+        smashedPath: '/items/props/dungeon-crates-smashed.glb',
+        scale: 0.68,
+        smashedScale: 0.72,
+        offsetY: 0.50,
+        smashedOffsetY: 0.29,
+        inspectText: 'Old wooden supply crates and cracked clay urns. They appear empty.',
+        smashedInspectText: 'Shattered crate planks and broken clay shards.',
+        smashMessage: 'You smash the crates and urns into rubble!',
+        smashSound: '/sounds/crate-urn-smash.mp3',
+    },
+};
+
+/**
+ * Spawns a breakable prop from `BREAKABLE_PROPS` using a level's spawn context.
+ */
+export function addBreakablePropPreset(ctx, presetId, col, row, rotY = 0, overrides = {}) {
+    const preset = BREAKABLE_PROPS[presetId];
+    if (!preset) {
+        console.warn(`[breakable-props] Unknown preset "${presetId}"`);
+        return null;
+    }
+    const { intactPath, smashedPath, ...defaults } = preset;
+    return ctx.addBreakableProp(
+        ctx.group,
+        ctx.loader,
+        col,
+        row,
+        rotY,
+        intactPath,
+        smashedPath,
+        { ...defaults, ...overrides }
+    );
+}

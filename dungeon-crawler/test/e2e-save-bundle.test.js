@@ -410,6 +410,7 @@ describe('e2e: full save bundle round-trip', () => {
       eggEmptied: ['1,5,10'],
       openedTrialGates: ['3,7'],
       spokenToNpcs: ['0,2,4'],
+      smashedProps: ['0,9,9'],
       merchantStock: [],
       potionMerchantStock: [],
       stanceMerchantStock: [],
@@ -447,6 +448,7 @@ describe('e2e: full save bundle round-trip', () => {
     expect(bundle2.world.eggEmptied).toContain('1,5,10');
     expect(bundle2.world.openedTrialGates).toContain('3,7');
     expect(bundle2.world.spokenToNpcs).toContain('0,2,4');
+    expect(bundle2.world.smashedProps).toContain('0,9,9');
     expect(bundle2.world.starterStashItems[0]).toBe('Minor Healing Potion');
     expect(bundle2.world.starterStashItems[3]).toBe('Torch');
 
@@ -456,6 +458,7 @@ describe('e2e: full save bundle round-trip', () => {
     expect(bundle3.world.eggEmptied.sort()).toEqual(bundle2.world.eggEmptied.sort());
     expect(bundle3.world.openedTrialGates.sort()).toEqual(bundle2.world.openedTrialGates.sort());
     expect(bundle3.world.spokenToNpcs.sort()).toEqual(bundle2.world.spokenToNpcs.sort());
+    expect(bundle3.world.smashedProps.sort()).toEqual(bundle2.world.smashedProps.sort());
     expect(bundle3.world.starterStashItems).toEqual(bundle2.world.starterStashItems);
   });
 });

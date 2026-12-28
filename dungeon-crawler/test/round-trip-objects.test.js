@@ -64,6 +64,7 @@ function buildWorldPayload(overrides = {}) {
     eggEmptied: overrides.eggEmptied ?? [],
     openedTrialGates: overrides.openedTrialGates ?? [],
     spokenToNpcs: overrides.spokenToNpcs ?? [],
+    smashedProps: overrides.smashedProps ?? [],
     containerContents: overrides.containerContents ?? {},
     starterStashItems: overrides.starterStashItems ?? null,
   };
@@ -133,6 +134,7 @@ describe('round-trip: objects.js', () => {
       eggEmptied: ['1,5,10', '2,8,3'],
       openedTrialGates: ['12,4', '7,9'],
       spokenToNpcs: ['0,3,5', '1,10,12'],
+      smashedProps: ['0,9,9', '1,19,28'],
       flags: {
         disarmedTraps: ['5,10', '12,3', '8,7'],
         seenEssences: ['Minotaur Essence', 'Ogre Essence'],
@@ -153,6 +155,7 @@ describe('round-trip: objects.js', () => {
     expect(snap2.eggEmptied.sort()).toEqual(snap1.eggEmptied.sort());
     expect(snap2.openedTrialGates.sort()).toEqual(snap1.openedTrialGates.sort());
     expect(snap2.spokenToNpcs.sort()).toEqual(snap1.spokenToNpcs.sort());
+    expect(snap2.smashedProps.sort()).toEqual(snap1.smashedProps.sort());
     expect(snap2.flags.disarmedTraps.sort()).toEqual(snap1.flags.disarmedTraps.sort());
     expect(snap2.flags.seenEssences.sort()).toEqual(snap1.flags.seenEssences.sort());
     expect(snap2.flags.unlockedRecipes.sort()).toEqual(snap1.flags.unlockedRecipes.sort());

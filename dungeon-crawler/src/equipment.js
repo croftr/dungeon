@@ -19,7 +19,7 @@ import RECRUITS_DATA from './data/recruits.json';
 import SETS_DATA from './data/sets.json';
 import SPELL_TYPE_ICONS from './data/spell-type-icons.json';
 import { isInFrontOfPlayer, player, facingDir } from './player.js';
-import { isAlchemyModalOpen, addItemToAlchemy, placeTrap } from './objects.js';
+import { isAlchemyModalOpen, addItemToAlchemy, placeTrap, trySmashPropInFront } from './objects.js';
 import { canMelee, resolveSkillMagnitude, resolveSpellMagnitude, calcOnHitChance, calcControlSpellLandChance, CRIT_CHANCE, CRIT_MULTIPLIER, getDexCritChanceBonus, getSpellCritChanceBonus, getPlayerDodgeChance } from './combat-rules.js';
 import { showStanceMenu, getAvailableStances, getEligibleStances, getSpellCooldownMultiplier, getStanceCureHealBonus, hasStanceDoubleAttack, getStanceDef, setStance, getCritChanceBonus } from './stance.js';
 import { playStanceVideo, RECRUITS } from './recruits.js';
@@ -5120,7 +5120,12 @@ function _showDamagePopup(slotEl, damage, isCrit) {
 
 /** Returns the alive monster closest to the player along the forward ray, up to maxRange cells. */
 function _closestMonsterInFront(maxRange) {
-  const inFront = monsters.filter(t => t.alive && !t._frozen && isInFrontOfPlayer(t.gridRow, t.gridCol, maxRange));
+  const currentLevel = window.currentLevel ?? 0;
+  const inFront = monsters.filter(t =>
+    t.alive && !t._frozen &&
+    (t.level ?? 1) === currentLevel &&
+    isInFrontOfPlayer(t.gridRow, t.gridCol, maxRange)
+  );
   if (inFront.length === 0) return null;
   return inFront.reduce((best, t) => {
     const td = Math.abs(t.gridRow - player.gridRow) + Math.abs(t.gridCol - player.gridCol);
@@ -5353,6 +5358,7 @@ export function useHand(memberIndex, hand, silent = false) {
   }
 
   if (!target) {
+    if (!isSpell) trySmashPropInFront(maxRange);
     return;
   }
 
