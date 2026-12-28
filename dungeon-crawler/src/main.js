@@ -289,8 +289,8 @@ setCallbacks({
       window.loadLevel(1);
       return;
     }
-    // Level 1 → Level 0: stepping east to (row 13, col 8) — the return threshold
-    if (window.currentLevel === 1 && player.gridRow === 13 && player.gridCol === 8) {
+    // Level 1 → Level 0: stepping east to (row 24, col 22) — the return threshold
+    if (window.currentLevel === 1 && player.gridRow === 24 && player.gridCol === 22) {
       window.loadLevel(0);
       return;
     }
@@ -310,10 +310,10 @@ setCallbacks({
         fadeOutQuestAudio();
       }
     } else if (window.currentLevel === 1) {
-      const inOgreRoom = player.gridCol >= 1 && player.gridCol <= 6
-        && player.gridRow >= 1 && player.gridRow <= 9;
-      const inMummyRoom = player.gridCol >= 11 && player.gridCol <= 15
-        && player.gridRow >= 1 && player.gridRow <= 5;
+      const inOgreRoom = player.gridCol >= 3 && player.gridCol <= 8
+        && player.gridRow >= 3 && player.gridRow <= 10;
+      const inMummyRoom = player.gridCol >= 35 && player.gridCol <= 44
+        && player.gridRow >= 3 && player.gridRow <= 7;
 
       if (inOgreRoom && videoFlags.hasSeenOgreVideo) {
         setZoneMusic(asset('/sounds/backing/ogre-room.mp3'));
@@ -436,7 +436,7 @@ setCallbacks({
       return;
     }
 
-    if (window.currentLevel === 1 && player.gridRow === 1 && player.gridCol === 15) {
+    if (window.currentLevel === 1 && player.gridRow === 3 && player.gridCol === 39) {
       tweenGroup.removeAll();
       player.moving = false;
 
@@ -466,9 +466,9 @@ setCallbacks({
         // Spawn the secret room now that we've fallen
         setLevel1HoleRoomSpawned(true);
 
-        // Transform the walls into a room
-        for (let r = 24; r <= 26; r++) {
-          for (let c = 1; c <= 3; c++) {
+        // Transform the walls into the hidden basement room (rows 51–53, cols 3–5)
+        for (let r = 51; r <= 53; r++) {
+          for (let c = 3; c <= 5; c++) {
             level1Map[r][c] = 0;
           }
         }
@@ -479,10 +479,10 @@ setCallbacks({
         buildLevel(scene);
         spawnObjectsForLevel();
 
-        // Teleport to the secret room (row 25, col 2)
-        player.gridRow = 25;
-        player.gridCol = 2;
-        const w = cellToWorld(25, 2);
+        // Teleport to the secret room (row 52, col 4)
+        player.gridRow = 52;
+        player.gridCol = 4;
+        const w = cellToWorld(52, 4);
         camera.position.set(w.x, w.y, w.z);
         // Face South (2)
         player.facing = 2;
@@ -2714,18 +2714,18 @@ window.loadLevel = function (levelNum) {
   // 2. Rebuild map meshes for walls/floors
   buildLevel(scene);
 
-  // Level 1: ogre room (rows 0–6, cols 0–6, NW corner) uses ogre-wall texture
+  // Level 1: ogre room (rows 2–8, cols 2–8, NW corner) uses ogre-wall texture
   if (levelNum === 1) {
     buildTextureZone(
       scene,
       [
-        [0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6],
-        [1, 0], [1, 6],
-        [2, 0], [2, 6],
-        [3, 0], [3, 6],
-        [4, 0], [4, 6],
-        [5, 0], [5, 6],
-        [6, 0], [6, 2], [6, 3], [6, 4], [6, 5], [6, 6],
+        [2, 2], [2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [2, 8],
+        [3, 2], [3, 8],
+        [4, 2], [4, 8],
+        [5, 2], [5, 8],
+        [6, 2], [6, 8],
+        [7, 2], [7, 8],
+        [8, 2], [8, 4], [8, 5], [8, 6], [8, 7], [8, 8],
       ],
       [],
       asset('/textures/ogre-wall.webp'),
@@ -2733,18 +2733,16 @@ window.loadLevel = function (levelNum) {
     );
 
     // Level 1: Mushroom area (inner walls only)
-    // Spell Cab Room sits at rows 9–10 cols 11–13 (cabinet at row 9 col 12,
-    // flanked by mushrooms at (9,11) and (9,13)). A long thin one-cell-wide
-    // corridor at col 12 spans rows 11–14, gated by the mushroom quartet.
-    // The wider east–west corridor at row 15 and the southern mushroom alcoves
-    // continue to share the fungal texture set.
+    // Spell Cab Room sits at rows 22–23 cols 28–30 (cabinet at row 22 col 29,
+    // flanked by mushrooms at (22,28) and (22,30)). Long thin corridor at col 29
+    // spans rows 24–30, gated by the mushroom quartet at (28,29).
     const mFloors = [
-      [9, 11], [9, 12], [9, 13],
-      [10, 11], [10, 12], [10, 13],
-      [11, 12], [12, 12], [13, 12], [14, 12],
-      [15, 9], [15, 10], [15, 11], [15, 12], [15, 13], [15, 14],
-      [16, 9], [17, 9], [18, 9], [19, 9],
-      [16, 13], [17, 11], [17, 12], [17, 13], [18, 11], [19, 11], [19, 12], [19, 13]
+      [22, 28], [22, 29], [22, 30],
+      [23, 28], [23, 29], [23, 30],
+      [24, 29], [25, 29], [26, 29], [27, 29], [28, 29], [29, 29], [30, 29],
+      [31, 25], [31, 26], [31, 27], [31, 28], [31, 29], [31, 30], [31, 31],
+      [32, 25], [33, 25], [34, 25], [35, 25], [36, 25],
+      [32, 30], [33, 30], [34, 28], [34, 29], [34, 30], [35, 28], [36, 28], [36, 29], [36, 30]
     ];
     buildFloorZone(
       scene,

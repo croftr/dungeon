@@ -1045,12 +1045,12 @@ export function initObjects(scene, camera) {
             let obj = hit.object;
             if (obj.userData.isButton) {
                 if (obj.userData.target === 'escape_mummy_room') {
-                    // Check if player is facing the wall at (3, 21) from (3, 20)
-                    if (isInFrontOfPlayer(3, 21, 1)) {
+                    // Check if player is facing the wall at (5, 45) from (5, 44)
+                    if (isInFrontOfPlayer(5, 45, 1)) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
                         _state.mummyEscapeGateOpened = true;
-                        const trapDoor = objects.find(o => o.name === 'Portcullis' && o.gridRow === 1 && o.gridCol === 10);
+                        const trapDoor = objects.find(o => o.name === 'Portcullis' && o.gridRow === 3 && o.gridCol === 34);
                         if (trapDoor) openPortcullis(trapDoor);
                     } else {
                         showMessage("You can't reach that from here.");
@@ -1189,11 +1189,11 @@ export function initObjects(scene, camera) {
                         showMessage("You can't reach that from here.");
                     }
                 } else if (obj.userData.target === 'portcullis_ogre_room') {
-                    // Button on east face of col-2 wall at row 7 — player at (7,1) facing east
-                    if (isInFrontOfPlayer(7, 2, 1)) {
+                    // Button on east face of col-4 wall at row 9 — player at (9,3) facing east
+                    if (isInFrontOfPlayer(9, 4, 1)) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
-                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 6 && o.gridCol === 1);
+                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 3);
                         if (p && !_state.level1OgrePortcullisOpened) {
                             openPortcullis(p);
                             _state.level1OgrePortcullisOpened = true;
@@ -1204,11 +1204,11 @@ export function initObjects(scene, camera) {
                         showMessage("You can't reach that from here.");
                     }
                 } else if (obj.userData.target === 'sarcophagus_room_gate') {
-                    // Player at (4, 12) facing south presses button on north face of col-12 row-5 wall
-                    if (isInFrontOfPlayer(5, 12, 1)) {
+                    // Player at (7, 36) facing south presses button on north face of col-36 row-8 wall
+                    if (isInFrontOfPlayer(8, 36, 1)) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
-                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 5 && o.gridCol === 13);
+                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 37);
                         if (p && !_state.level1SarcophagusRoomGateOpened) {
                             openPortcullis(p);
                             _state.level1SarcophagusRoomGateOpened = true;
@@ -1217,12 +1217,12 @@ export function initObjects(scene, camera) {
                         showMessage("You can't reach that from here.");
                     }
                 } else {
-                    // Check if player is facing the wall at (8, 8) from (8, 7)
-                    if (isInFrontOfPlayer(8, 8, 1)) {
+                    // Check if player is facing the wall at (14, 22) from (14, 21)
+                    if (isInFrontOfPlayer(14, 22, 1)) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
                         // Hardcoded portcullis open
-                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 7 && o.gridCol === 7);
+                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 13 && o.gridCol === 21);
                         if (p) {
                             openPortcullis(p);
                             _state.level1BtnPortcullisOpened = true;
@@ -1550,11 +1550,11 @@ export function initObjects(scene, camera) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
                 if (distRow <= 1 && distCol <= 1) {
-                    // Teleport back up – near the hole (1, 15)
-                    player.gridRow = 1;
-                    player.gridCol = 14;
-                    player.facing = 3; // West – facing away from the hole at (1, 15)
-                    const w = cellToWorld(1, 14);
+                    // Teleport back up – near the hole (3, 39)
+                    player.gridRow = 3;
+                    player.gridCol = 38;
+                    player.facing = 3; // West – facing away from the hole at (3, 39)
+                    const w = cellToWorld(3, 38);
                     camera.position.set(w.x, w.y, w.z);
                     camera.rotation.order = 'YXZ';
                     camera.rotation.y = FACING_ANGLES[player.facing];
@@ -1686,7 +1686,7 @@ export function initObjects(scene, camera) {
                                     if (window.currentLevel === 2 && p.gridRow === 23 && p.gridCol === 17) {
                                         _state.level2PortcullisOpened = true;
                                     }
-                                    if (window.currentLevel === 1 && p.gridRow === 10 && p.gridCol === 17) {
+                                    if (window.currentLevel === 1 && p.gridRow === 23 && p.gridCol === 41) {
                                         _state.level1ShrineGateOpened = true;
                                     }
                                     if (window.currentLevel === CROW_REALM_LEVEL && p.gridRow === 4 && p.gridCol === 34) {
@@ -2101,11 +2101,11 @@ export function initObjects(scene, camera) {
 
             // Open the three-wide portcullis 
             objects
-                .filter(o => o.name === 'Portcullis' && o.gridCol === 16 && o.gridRow >= 2 && o.gridRow <= 4)
+                .filter(o => o.name === 'Portcullis' && o.gridCol === 40 && o.gridRow >= 4 && o.gridRow <= 6)
                 .forEach(p => openPortcullis(p, true));
 
             // Close the entrance portcullis to trap the players
-            const trapDoor = objects.find(o => o.name === 'Portcullis' && o.gridRow === 1 && o.gridCol === 10);
+            const trapDoor = objects.find(o => o.name === 'Portcullis' && o.gridRow === 3 && o.gridCol === 34);
             if (trapDoor) closePortcullis(trapDoor);
 
             if (window.playMummyVideo) {
@@ -7201,8 +7201,8 @@ export function setWorldFlags(flags) {
     // the rear-wall grid at (11,30). Re-apply on restore so it stays walkable.
     if (_state.level4CauldronWallOpened) level4Map[11][30] = CELL_FLOOR;
     if (_state.level1HoleRoomSpawned) {
-        for (let r = 24; r <= 26; r++) {
-            for (let c = 1; c <= 3; c++) {
+        for (let r = 51; r <= 53; r++) {
+            for (let c = 3; c <= 5; c++) {
                 level1Map[r][c] = CELL_FLOOR;
             }
         }

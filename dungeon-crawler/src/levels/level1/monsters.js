@@ -3,20 +3,20 @@ import { MONSTER_DEFS as D } from '../../monster-defs.js';
 import { asset } from '../../assets.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  LEVEL 1 – The Western Dungeon
+//  LEVEL 1 – The Western Dungeon (Expanded 56×54 layout)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const level1Monsters = [
-  // North dead-end passage (behind the portcullis — opens when the wall button is pressed)
-  inst(D.treekin, 0, 3, 7,
+  // North passage (behind the portcullis at row 13, col 21)
+  inst(D.treekin, 0, 8, 21,
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
     asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 1, null,
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
 
-  // Upper maze
-  inst(D.goblin, 1, 9, 6,
+  // West-north loop corridor
+  inst(D.goblin, 1, 20, 12,
     asset('/monsters/goblin-animation/goblin-alert.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -24,8 +24,8 @@ export const level1Monsters = [
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Southern section
-  inst(D.night_goblin, 2, 15, 5,
+  // Central-south corridor
+  inst(D.night_goblin, 2, 31, 14,
     asset('/monsters/night-goblin/idle.glb'),
     asset('/monsters/night-goblin/single-attack.glb'),
     asset('/monsters/night-goblin/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -35,8 +35,8 @@ export const level1Monsters = [
     null,
     asset('/monsters/night-goblin/cobat-idle.glb')),
 
-  // Lower maze — zombie lurks in the far lower-right section, well past the row-14 barrier
-  inst(D.mushroom, 3, 17, 12,
+  // Fungal southern alcoves
+  inst(D.mushroom, 3, 34, 29,
     asset('/monsters/mushroom/idle.glb'),
     asset('/monsters/mushroom/attack.glb'),
     null, 0.45, 0, 0, 1, null,
@@ -46,8 +46,7 @@ export const level1Monsters = [
     null,
     asset('/monsters/mushroom/combat-idle.glb')),
 
-  // Lower maze
-  inst(D.mushroom, 4, 17, 11,
+  inst(D.mushroom, 4, 34, 28,
     asset('/monsters/mushroom/idle.glb'),
     asset('/monsters/mushroom/attack.glb'),
     null, 0.45, 0, 0, 1, null,
@@ -57,8 +56,8 @@ export const level1Monsters = [
     null,
     asset('/monsters/mushroom/combat-idle.glb')),
 
-  // Deeper south passage
-  inst(D.orc_warrior, 7, 19, 8,
+  // Deeper south hallway
+  inst(D.orc_warrior, 7, 41, 20,
     asset('/monsters/orc-warrior/idle-normal.glb'),
     asset('/monsters/orc-warrior/attack1.glb'),
     asset('/monsters/orc-warrior/attack1.mp3'),
@@ -69,28 +68,28 @@ export const level1Monsters = [
     null,
     asset('/monsters/orc-warrior/idle-combat.glb')),
 
-  // Bottom long corridor
-  inst(D.iceman, 5, 21, 5,
+  // Grand southern corridor (ice tile at row 46, col 15)
+  inst(D.iceman, 5, 46, 15,
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/iceMan-animation/iceman-attack.mp3'), 0.6, 0, 0, 1, null,
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
 
-  // Ogre in the north-west room — on patrol
-  inst(D.ogre, 21, 2, 2,
+  // Ogre in the north-west room (rows 3–7, cols 3–7) — on patrol
+  inst(D.ogre, 21, 5, 5,
     asset('/monsters/ogre/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/ogre/Meshy_AI_Animation_Punch_Combo_withSkin.glb'),
     asset('/monsters/ogre/ogre.mp3'), 0.7, 0, 0, 1,
-    { bounds: { minRow: 1, maxRow: 5, minCol: 1, maxCol: 5 }, speed: 0.5, waitTime: 2.0 },
+    { bounds: { minRow: 3, maxRow: 7, minCol: 3, maxCol: 7 }, speed: 0.5, waitTime: 2.0 },
     asset('/monsters/ogre/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/ogre/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/ogre/Meshy_AI_Animation_Walking_withSkin.glb'),
     asset('/monsters/ogre/Meshy_AI_Animation_Idle_03_withSkin.glb'),
     asset('/monsters/ogre/combat-idle.glb')),
 
-  // Goblin guard in the vertical passage leading to the Northwest room
-  inst(D.goblin, 23, 8, 1,
+  // Goblin guard in the vertical passage leading north to the Ogre room
+  inst(D.goblin, 23, 12, 3,
     asset('/monsters/goblin-animation/goblin-alert.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -98,20 +97,17 @@ export const level1Monsters = [
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  inst(D.treekin, 61, 7, 5,
+  // Treekin along the long north corridor toward the Sarcophagus chamber
+  inst(D.treekin, 61, 3, 28,
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
     asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 1, null,
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
 
-  // (single mushroom previously at row 15 col 10 removed — replaced by the
-  // quartet that gates the spell cabinet room from the south corridor.)
-
   // Mummy quartet guarding the small chest room south of the Sarcophagus
-  // chamber. Player drops through the portcullis at (5, 13) and lands
-  // face-to-face with them at (6, 13), with the chest at (7, 13) beyond.
-  instQuartet(D.mummy, 110, 6, 13,
+  // chamber (portcullis at (8, 37), quartet at (9, 37), chest at (10, 37)).
+  instQuartet(D.mummy, 110, 9, 37,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/mummy-annimation/mummy-attack.mp3'), 0.45, 0, 0, 1, null,
@@ -119,10 +115,9 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Mushroom quartet sitting in the long thin corridor (col 12, rows 11–14)
-  // that leads north to the Spell Cabinet room. Player must defeat all four
-  // here, then the two mushrooms flanking the cabinet inside the room.
-  instQuartet(D.mushroom, 75, 13, 12,
+  // Mushroom quartet gating the long thin corridor (col 29, rows 24–30)
+  // leading north to the Fungal Spell Cabinet room.
+  instQuartet(D.mushroom, 75, 28, 29,
     asset('/monsters/mushroom/idle.glb'),
     asset('/monsters/mushroom/attack.glb'),
     null, 0.45, 0, 0, 1, null,
@@ -132,8 +127,8 @@ export const level1Monsters = [
     null,
     asset('/monsters/mushroom/combat-idle.glb')),
 
-  // Additional Goblins spread through Level 1 corridors (avoiding big rooms)
-  inst(D.goblin, 25, 13, 1,
+  // Goblins spread across the expanded west & south corridors
+  inst(D.goblin, 25, 30, 3,
     asset('/monsters/goblin-animation/goblin-alert.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -141,7 +136,7 @@ export const level1Monsters = [
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  inst(D.goblin, 26, 18, 3,
+  inst(D.goblin, 26, 37, 8,
     asset('/monsters/goblin-animation/goblin-alert.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -149,7 +144,7 @@ export const level1Monsters = [
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  inst(D.goblin, 27, 19, 4,
+  inst(D.goblin, 27, 41, 32,
     asset('/monsters/goblin-animation/goblin-alert.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -157,8 +152,8 @@ export const level1Monsters = [
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Mummies in the secret room (Rows 1-4, Cols 17-20)
-  inst(D.mummy, 101, 2, 18,
+  // Mummies in the secret room (Rows 3–6, Cols 41–44)
+  inst(D.mummy, 101, 4, 42,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/mummy-annimation/mummy-attack.mp3'), 0.45, 0, 0, 1, null,
@@ -166,7 +161,7 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  inst(D.mummy, 102, 3, 18,
+  inst(D.mummy, 102, 5, 42,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/mummy-annimation/mummy-attack.mp3'), 0.45, 0, 0, 1, null,
@@ -174,7 +169,7 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  inst(D.mummy, 103, 4, 18,
+  inst(D.mummy, 103, 6, 42,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/mummy-annimation/mummy-attack.mp3'), 0.45, 0, 0, 1, null,
@@ -182,8 +177,8 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Night Goblins in the secret room north of the zombie room (Rows 11-13, Cols 15-19)
-  inst(D.night_goblin, 108, 12, 16,
+  // Night Goblins in the Goblin room (Rows 24–26, Cols 39–43)
+  inst(D.night_goblin, 108, 25, 40,
     asset('/monsters/night-goblin/idle.glb'),
     asset('/monsters/night-goblin/single-attack.glb'),
     asset('/monsters/night-goblin/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -193,7 +188,7 @@ export const level1Monsters = [
     null,
     asset('/monsters/night-goblin/cobat-idle.glb')),
 
-  inst(D.night_goblin, 109, 12, 18,
+  inst(D.night_goblin, 109, 25, 42,
     asset('/monsters/night-goblin/idle.glb'),
     asset('/monsters/night-goblin/single-attack.glb'),
     asset('/monsters/night-goblin/goblin-attack.wav'), 0.45, 0, 0, 1, null,
@@ -203,43 +198,43 @@ export const level1Monsters = [
     null,
     asset('/monsters/night-goblin/cobat-idle.glb')),
 
-  // Zombies in the hidden room (Rows 17-20, Cols 16-19)
-  inst(D.zombie, 105, 18, 17,
+  // Zombies in the Zombie room (Rows 34–37, Cols 40–43)
+  inst(D.zombie, 105, 35, 41,
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Idle_3_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/zombie-animation/zombie-attack.mp3'), 0.45, 0, 0, 1,
-    { bounds: { minRow: 17, maxRow: 20, minCol: 16, maxCol: 19 }, speed: 0.4, waitTime: 2.0 },
+    { bounds: { minRow: 34, maxRow: 37, minCol: 40, maxCol: 43 }, speed: 0.4, waitTime: 2.0 },
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     null,
     asset('/monsters/zombie-animation/zombie-combat-idle.glb')),
 
-  inst(D.zombie, 106, 18, 18,
+  inst(D.zombie, 106, 35, 42,
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Idle_3_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/zombie-animation/zombie-attack.mp3'), 0.45, 0, 0, 1,
-    { bounds: { minRow: 17, maxRow: 20, minCol: 16, maxCol: 19 }, speed: 0.4, waitTime: 2.0 },
+    { bounds: { minRow: 34, maxRow: 37, minCol: 40, maxCol: 43 }, speed: 0.4, waitTime: 2.0 },
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     null,
     asset('/monsters/zombie-animation/zombie-combat-idle.glb')),
 
-  inst(D.zombie, 107, 19, 18,
+  inst(D.zombie, 107, 36, 42,
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Idle_3_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/zombie-animation/zombie-attack.mp3'), 0.45, 0, 0, 1,
-    { bounds: { minRow: 17, maxRow: 20, minCol: 16, maxCol: 19 }, speed: 0.4, waitTime: 2.0 },
+    { bounds: { minRow: 34, maxRow: 37, minCol: 40, maxCol: 43 }, speed: 0.4, waitTime: 2.0 },
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/zombie-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
     null,
     asset('/monsters/zombie-animation/zombie-combat-idle.glb')),
 
-  // Mushrooms flanking the Spell Cabinet at the north end of the room
-  // (row 9, cols 11 & 13 — cabinet sits between them at row 9 col 12).
-  inst(D.mushroom, 72, 9, 11,
+  // Mushrooms flanking the Spell Cabinet at the north end of the Fungal room
+  // (row 22, cols 28 & 30 — cabinet sits between them at row 22, col 29).
+  inst(D.mushroom, 72, 22, 28,
     asset('/monsters/mushroom/idle.glb'),
     asset('/monsters/mushroom/attack.glb'),
     null, 0.45, 0, 0, 1, null,
@@ -249,7 +244,7 @@ export const level1Monsters = [
     null,
     asset('/monsters/mushroom/combat-idle.glb')),
 
-  inst(D.mushroom, 73, 9, 13,
+  inst(D.mushroom, 73, 22, 30,
     asset('/monsters/mushroom/idle.glb'),
     asset('/monsters/mushroom/attack.glb'),
     null, 0.45, 0, 0, 1, null,
@@ -259,8 +254,8 @@ export const level1Monsters = [
     null,
     asset('/monsters/mushroom/combat-idle.glb')),
 
-  // Mummy in the Level 1 pit arrival room (24, 1)
-  inst(D.mummy, 104, 24, 1,
+  // Mummy in the Level 1 hidden pit arrival room (row 51, col 3)
+  inst(D.mummy, 104, 51, 3,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
     asset('/monsters/mummy-annimation/mummy-attack.mp3'), 0.45, 0, 0, 1, null,

@@ -15,7 +15,7 @@ import { addSwirlPortal } from '../swirl-portal.js';
 
 // Where the party lands when they leave the trials — the cell just north of
 // the Level 1 entry swirl, facing south so the portal is visible.
-export const SCHEMATIC_TRIALS_RETURN = { level: 1, row: 21, col: 1, facing: 2 };
+export const SCHEMATIC_TRIALS_RETURN = { level: 1, row: 46, col: 3, facing: 2 };
 
 export function spawnSchematicTrialsObjects(ctx) {
     const { group, loader, addChest, addPortcullis, addKeyhole, addPlaque, interactables, openedTrialGates } = ctx;

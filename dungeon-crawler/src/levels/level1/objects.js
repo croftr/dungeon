@@ -4,9 +4,10 @@ import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addSwirlPortal } from '../swirl-portal.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  LEVEL 1 – The Western Dungeon
+//  LEVEL 1 – The Western Dungeon (Expanded 56×54 layout)
 //  The starter room and east merchant room have moved to Level 0.
-//  This file covers the north passage, NW room, mummy area, and south section.
+//  Loot is redistributed across smaller 1–2 item containers spread throughout
+//  the expanded corridors and wings, while preserving all Level 1 set-pieces.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function spawnLevel1Objects(ctx) {
@@ -30,17 +31,16 @@ export function spawnLevel1Objects(ctx) {
         interactables,
     } = ctx;
 
-    // ── Schematic Trials entry swirl (SW corner alcove at col 1, row 22) ─────
+    // ── Schematic Trials entry swirl (SW corner alcove at col 3, row 47) ─────
     // Flat floor portal — teleports the party to the trials hub at (col 7,
     // row 6) facing north into the N corridor.
-    addSwirlPortal(group, interactables, 1, 22, 50, 6, 7, 0);
+    addSwirlPortal(group, interactables, 3, 47, 50, 6, 7, 0);
 
     // ── Monster NPC ──────────────────────────────────────────────────────────
-    // In the hidden basement arrival room at (26, 2).
+    // In the hidden basement arrival room at (row 53, col 4).
     if (level1HoleRoomSpawned && !monsterNpcSaved) {
-        // Monster here - col 2, row 26, face South (Math.PI)
-        // Using addShop (questType: 'none') to support model swapping and greeting audio
-        addShop(group, loader, 2, 26, Math.PI, 0, 0, 'barnaby', '/npcs/monster-npc/idle.glb', {
+        // Monster here - col 4, row 53, face South (Math.PI)
+        addShop(group, loader, 4, 53, Math.PI, 0, 0, 'barnaby', '/npcs/monster-npc/idle.glb', {
             questNpcId: 'monster-npc',
             scale: 0.6,
             greetingModel: '/npcs/monster-npc/agree-gesture.glb',
@@ -59,154 +59,191 @@ export function spawnLevel1Objects(ctx) {
 
     // ── Pit Ladder ───────────────────────────────────────────────────────────
     if (level1HoleRoomSpawned) {
-        // Place ladder against the north wall – where the player fell from
-        // Rotated Math.PI / 2 to be flat on the wall, and more north (offsetZ -0.8)
-        addPitLadder(group, loader, 2, 24, Math.PI / 2, 0, -0.8, 1.3);
+        // Place ladder against the north wall of the basement room (col 4, row 51)
+        addPitLadder(group, loader, 4, 51, Math.PI / 2, 0, -0.8, 1.3);
     }
 
-
-    // ── Chests ───────────────────────────────────────────────────────────────
-    // Chest at the end of the long north passage
-    addChest(group, loader, 7, 1, 0, -0.7, [
+    // ── Chests (spread across wings, 1–2 items each) ─────────────────────────
+    // 1. North passage corner (col 21, row 3)
+    addChest(group, loader, 21, 3, 0, -0.7, [
         { name: 'Gold Coins', quantity: 10 },
-        'Leather Gloves', 'Cloth Trousers', 'Worn Boots',
+        'Leather Gloves',
     ], asset('/items/containers/dark-red-chest.glb'));
 
-    // Chest in the Northwest room — far northeast corner
-    addChest(group, loader, 5, 1, 0, -0.65, [
-        "Leather Belt", "Adventurer's Belt",
-        "Dwarf Crossbow", "Steel Arrows",
-    ], undefined, true, -0.35);
+    // 2. North-central side chamber beyond the portcullis (col 25, row 6)
+    addChest(group, loader, 25, 6, 0, -0.7, [
+        'Cloth Trousers', 'Worn Boots',
+    ]);
 
-    // 2nd Chest in the Northwest room
-    addChest(group, loader, 5, 1, 0, -0.65, [
-        "Trapper's Manual", "Elven Dagger"
-    ], undefined, true, 0.35);
+    // 3. NW Ogre room — boss reward chest (col 7, row 3)
+    addChest(group, loader, 7, 3, 0, -0.65, [
+        'Dwarf Crossbow', 'Steel Arrows',
+    ]);
 
-    // Treasure Pile beside the two Northwest-room chests (north wall)
-    addTreasurePile(group, loader, 4, 1, 0, -0.65, [
+    // 4. NW Ogre room — Treasure Pile beside north wall (col 5, row 3)
+    addTreasurePile(group, loader, 5, 3, 0, -0.65, [
         { name: 'Gold Coins', quantity: 50 },
-        "Ring of Vigour",
-        "Ring of Dexterity"
+        'Ring of Vigour',
     ]);
 
-    // Chest in the mummy room (secret east chamber)
-    addChest(group, loader, 19, 1, 0, -0.7, [
-        'Chain Shirt', 'Iron Gauntlets', 'Chainmail Leggings', 'Iron-Shod Boots'
+    // 5. NW loop north chamber (col 13, row 6)
+    addChest(group, loader, 13, 6, 0, -0.7, [
+        'Leather Belt', "Adventurer's Belt",
     ]);
 
-    // Chest at the end of the new passage in the southwest
-    addChest(group, loader, 2, 17, 0, -0.7, [
-        "Shawl", "Leather Cap", "Iron Helm"
+    // 6. West corridor side chamber (col 7, row 14)
+    addChest(group, loader, 7, 14, 0, -0.7, [
+        "Trapper's Manual", 'Elven Dagger',
     ]);
 
-    // Chest in the alcove east of (row 15, col 13)
-    addChest(group, loader, 14, 15, -Math.PI / 2, 0, [
-        "Travelling Cloak", "Ashen Shroud", "Cloth Trousers"
-    ], undefined, true, 0.7);
+    // 7. West-mid chamber (col 7, row 27)
+    addChest(group, loader, 7, 27, 0, -0.7, [
+        'Ring of Dexterity',
+    ]);
+
+    // 8. Secret Mummy room chest (col 43, row 3)
+    addChest(group, loader, 43, 3, 0, -0.7, [
+        'Chain Shirt', 'Iron Gauntlets',
+    ]);
+
+    // 9. North crypt alcove south of north corridor (col 31, row 7)
+    addChest(group, loader, 31, 7, Math.PI, 0.7, [
+        'Chainmail Leggings', 'Iron-Shod Boots',
+    ]);
+
+    // 10. Sarcophagus southern extension chest (col 37, row 10)
+    addChest(group, loader, 37, 10, Math.PI, 0.7, [
+        'Mummified Hand', 'Ring of Wisdom',
+    ]);
+
+    // 11. Far-east north hall (col 44, row 13)
+    addChest(group, loader, 44, 13, 0, -0.7, [
+        'Healers Vest',
+    ]);
+
+    // 12. SW pillared hall (col 8, row 34)
+    addChest(group, loader, 8, 34, 0, -0.7, [
+        'Shawl', 'Leather Cap',
+    ]);
+
+    // 13. SW quiet room north of grand southern corridor (col 7, row 43)
+    addChest(group, loader, 7, 43, 0, -0.7, [
+        'Iron Helm',
+    ]);
+
+    // 14. South-east chamber north of row 41 hallway (col 32, row 37)
+    addChest(group, loader, 32, 37, 0, -0.7, [
+        'Travelling Cloak', 'Ashen Shroud',
+    ]);
+
+    // 15. South alcove off grand southern corridor (col 20, row 49)
+    addChest(group, loader, 20, 49, Math.PI, 0.7, [
+        'Cloth Trousers',
+    ]);
 
     // ── Bone pile ────────────────────────────────────────────────────────────
-    addBonePile(group, loader, 1, 27);
+    addBonePile(group, loader, 3, 53);
 
-    // ── Weapon Racks ─────────────────────────────────────────────────────────
-    // Mummy room dead-end passage
-    addWeaponRack(group, loader, 22, 4, Math.PI / 2, 0.65, 0, [
-        'Goblin Shiv', 'Mace', 'Dwarven Axe', 'Spiked Shield'
+    // ── Weapon Racks (1–2 items each) ────────────────────────────────────────
+    // Mummy room dead-end east passage (col 49, row 6)
+    addWeaponRack(group, loader, 49, 6, Math.PI / 2, 0.65, 0, [
+        'Dwarven Axe', 'Spiked Shield',
     ]);
 
-    // South corridor
-    addWeaponRack(group, loader, 21, 21, Math.PI / 2, 0.65, 0, [
-        'War Hammer', 'Longbow', 'Steel Bolts'
+    // Far-east chamber (col 51, row 20)
+    addWeaponRack(group, loader, 51, 20, Math.PI / 2, 0.65, 0, [
+        'Goblin Shiv', 'Mace',
     ]);
 
-    // ── Spell Cabinet ────────────────────────────────────────────────────────
-    // Goblin room — moved west away from the passage at col 17
-    addSpellCabinet(group, loader, 15, 11, 0, 0, -0.7, [
-        "Scroll of Resist Poison", "Scroll of Cure Poison", "Potions Parchment"
+    // Grand southern corridor east end (col 49, row 46)
+    addWeaponRack(group, loader, 49, 46, Math.PI / 2, 0.65, 0, [
+        'War Hammer',
     ]);
 
-    // Dead-end passage near the zombie room
-    addSpellCabinet(group, loader, 21, 16, -Math.PI / 2, 0.7, 0, [
-        'Scroll of Regeneration',
-        'Scroll of Rejuvenate',
-        'Minor Potions Parchment'
+    // Southeast hall (col 50, row 39)
+    addWeaponRack(group, loader, 50, 39, Math.PI / 2, 0.65, 0, [
+        'Longbow', 'Steel Bolts',
     ]);
 
-    // Spell Cabinet at the far north of the room, reached via a long thin
-    // corridor (row 11–14 col 12) gated by the mushroom quartet. Two flanking
-    // mushrooms (ids 72/73) sit either side of the cabinet at (9, 11)/(9, 13).
-    addSpellCabinet(group, loader, 12, 9, 0, 0, -0.7, [
-        'Scroll of Resist Fear', 'Scroll of Frostbolt'
+    // ── Spell Cabinets (2 items each) ────────────────────────────────────────
+    // Goblin room (col 39, row 24)
+    addSpellCabinet(group, loader, 39, 24, 0, 0, -0.7, [
+        'Scroll of Resist Poison', 'Scroll of Cure Poison',
+    ]);
+
+    // Dead-end passage east of zombie room (col 48, row 33)
+    addSpellCabinet(group, loader, 48, 33, -Math.PI / 2, 0.7, 0, [
+        'Scroll of Regeneration', 'Scroll of Rejuvenate',
+    ]);
+
+    // Fungal Spell Cabinet room at north end of thin corridor (col 29, row 22)
+    addSpellCabinet(group, loader, 29, 22, 0, 0, -0.7, [
+        'Scroll of Resist Fear', 'Scroll of Frostbolt',
+    ]);
+
+    // Southeast alcove off grand southern corridor (col 34, row 49)
+    addSpellCabinet(group, loader, 34, 49, Math.PI, 0, 0.7, [
+        'Potions Parchment', 'Minor Potions Parchment',
     ]);
 
     // ── Traps ─────────────────────────────────────────────────────────────────
-    addTrap1(group, loader, 21, 10);  // long south corridor
+    addTrap1(group, loader, 46, 24);  // grand southern corridor
 
     // ── Ogre Room Portcullis & Button ────────────────────────────────────────
-    // Portcullis at col 1, row 6 — blocks the passage leading into the NW ogre room.
-    // Opened by a wall button; the ogre encounter video plays when it opens.
-    addPortcullis(group, loader, 1, 6, 0, level1OgrePortcullisOpened);
+    // Portcullis at col 3, row 8 — blocks passage into NW ogre room.
+    addPortcullis(group, loader, 3, 8, 0, level1OgrePortcullisOpened);
 
-    // Button on east face of col-2 wall at row 7 — player at (7,1) faces east to press it
+    // Button on east face of col-4 wall at row 9 — player at (9, 3) faces east
     const { group: ogrePortcullisBtn } = createWallButton(-1, { target: 'portcullis_ogre_room' });
-    ogrePortcullisBtn.position.set(2 * CELL - 1.0, 1.25, 7 * CELL);
+    ogrePortcullisBtn.position.set(4 * CELL - 1.0, 1.25, 9 * CELL);
     group.add(ogrePortcullisBtn);
 
-    // Portcullis at col 7, row 7 (opened by wall button). Persists via level1BtnPortcullisOpened.
-    addPortcullis(group, loader, 7, 7, 0, level1BtnPortcullisOpened);
+    // ── North Passage Portcullis & Button ────────────────────────────────────
+    // Portcullis at col 21, row 13 (opened by wall button). Persists via level1BtnPortcullisOpened.
+    addPortcullis(group, loader, 21, 13, 0, level1BtnPortcullisOpened);
 
-    // Button for that portcullis
+    // Button on east face of col-22 wall at row 14 — player at (14, 21) faces east
     const { group: portcullisBtn } = createWallButton(-1, { target: 'portcullis' });
-    portcullisBtn.position.set(8 * CELL - 1.0, 1.25, 8 * CELL);
+    portcullisBtn.position.set(22 * CELL - 1.0, 1.25, 14 * CELL);
     group.add(portcullisBtn);
 
-    // Mummy area entrance portcullis (starts open; closes on ambush; reopens once escape button pressed)
-    addPortcullis(group, loader, 10, 1, Math.PI / 2, !mummyGateOpened || mummyEscapeGateOpened);
+    // ── Mummy Ambush Portcullises & Escape Button ────────────────────────────
+    // Sarcophagus entrance portcullis (starts open; closes on ambush; reopens once escape button pressed)
+    addPortcullis(group, loader, 34, 3, Math.PI / 2, !mummyGateOpened || mummyEscapeGateOpened);
 
-    // Three-wide portcullis on far side of the 5x5 room — stays open once triggered
-    addPortcullis(group, loader, 16, 2, Math.PI / 2, mummyGateOpened);
-    addPortcullis(group, loader, 16, 3, Math.PI / 2, mummyGateOpened);
-    addPortcullis(group, loader, 16, 4, Math.PI / 2, mummyGateOpened);
+    // Three-wide portcullis on east side of the 5x5 sarcophagus room — stays open once triggered
+    addPortcullis(group, loader, 40, 4, Math.PI / 2, mummyGateOpened);
+    addPortcullis(group, loader, 40, 5, Math.PI / 2, mummyGateOpened);
+    addPortcullis(group, loader, 40, 6, Math.PI / 2, mummyGateOpened);
 
-    // Button to escape mummy room
-    const { group: mummyBtn } = createWallButton(-1, { target: 'escape_mummy_room', targetRow: 3, targetCol: 21 });
-    mummyBtn.position.set(21 * CELL - 1.0, 1.25, 3 * CELL);
+    // Escape button on east face of col-45 wall at row 5 — player at (5, 44) faces east
+    const { group: mummyBtn } = createWallButton(-1, { target: 'escape_mummy_room', targetRow: 5, targetCol: 45 });
+    mummyBtn.position.set(45 * CELL - 1.0, 1.25, 5 * CELL);
     group.add(mummyBtn);
 
-    // ── Goblin room passage portcullis (Bronze Key) ────────────────────────────
-    // Blocks the passage at col 17, row 10 leading north to the goblin room area.
-    // Opened by inserting a Bronze Key into the keyhole on the east wall.
-    addPortcullis(group, loader, 17, 10, 0, level1ShrineGateOpened);
+    // ── Goblin Room Shrine Passage Portcullis (Bronze Key) ───────────────────
+    // Portcullis at col 41, row 23 leading north to shrine alcove
+    addPortcullis(group, loader, 41, 23, 0, level1ShrineGateOpened);
 
-    // Keyhole on south face of north wall at col 18, row 11 — visible from inside the goblin room
-    addKeyhole(group, loader, 18, 11, 0, 0, -0.85, 10, 17, 'Bronze Key');
+    // Keyhole on south face of north wall at col 42, row 24 — visible from inside goblin room
+    addKeyhole(group, loader, 42, 24, 0, 0, -0.85, 23, 41, 'Bronze Key');
 
     // ── Statues ───────────────────────────────────────────────────────────────
-    // Statue in the center of the 5x5 room
-    addStatue(group, loader, 13, 3);
+    // Statue in center of the 5x5 sarcophagus room (col 37, row 5)
+    addStatue(group, loader, 37, 5);
 
     // ── Sarcophagus Room Southern Extension ────────────────────────────────────
-    // Portcullis on the south wall at col 13, row 5
-    addPortcullis(group, loader, 13, 5, 0, level1SarcophagusRoomGateOpened);
+    // Portcullis on south wall at col 37, row 8
+    addPortcullis(group, loader, 37, 8, 0, level1SarcophagusRoomGateOpened);
 
-    // Wall button on the north face of the wall at col 12, row 5
-    // Player stands at (row 4, col 12) facing south to press it.
-    // The wall at (5, 12) faces north, so protrusionDir = -1, axis = 'z'.
+    // Wall button on north face of wall at col 36, row 8 — player at (7, 36) faces south
     const { group: sarcophagusGateBtn } = createWallButton(-1, { target: 'sarcophagus_room_gate' }, 'z');
-    sarcophagusGateBtn.position.set(12 * CELL, 1.25, 5 * CELL - 1.0);
+    sarcophagusGateBtn.position.set(36 * CELL, 1.25, 8 * CELL - 1.0);
     group.add(sarcophagusGateBtn);
 
-    // Chest at the back of the small room at col 13, row 7 (offset south by 0.7 to sit near the south wall)
-    addChest(group, loader, 13, 7, Math.PI, 0.7, [
-        "Mummified Hand",
-        'Healers Vest',
-        'Ring of Wisdom'
-    ]);
+    // Portal Activator Statue in secret mummy room (col 43, row 4) — contains Red Crystal
+    addPortalActivatorStatue(group, loader, 43, 4, 0);
 
-    // Portal Activator Statue in the mummy room — contains Red Crystal
-    addPortalActivatorStatue(group, loader, 19, 2, 0);
-
-    // Portal Activator Statue in the alcove north of the goblin room — contains Blue Crystal
-    addPortalActivatorStatue(group, loader, 17, 7, 1.5 * Math.PI, 0.45, ['Blue Crystal']);
-
+    // Portal Activator Statue in shrine alcove north of goblin room (col 41, row 20) — contains Blue Crystal
+    addPortalActivatorStatue(group, loader, 41, 20, 1.5 * Math.PI, 0.45, ['Blue Crystal']);
 }
