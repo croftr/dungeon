@@ -62,4 +62,5 @@ export const updateStatus  = () => {};
 export const changeZoom    = () => {};
 export const changeSize    = () => {};
 export const toggleFullscreen = () => {};
+export const toggleMinimap = () => {};
 export const resetPan      = () => {};

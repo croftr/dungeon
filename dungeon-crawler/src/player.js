@@ -1,5 +1,5 @@
 import { Tween, Easing, Group } from '@tweenjs/tween.js';
-import { changeZoom, changeSize, toggleFullscreen, resetPan } from './minimap.js';
+import { changeZoom, changeSize, toggleFullscreen, resetPan, toggleMinimap } from './minimap.js';
 import { getPartyMoveMs } from './equipment.js';
 
 export const tweenGroup = new Group();
@@ -480,18 +480,8 @@ export function initInput(camera) {
   };
 
   const utilityKeyMap = {
-    'Tab': () => {
-      const wrap = document.getElementById('minimap-wrap');
-      const wasHidden = wrap.classList.contains('hud-hidden');
-      wrap.classList.toggle('hud-hidden');
-      if (wasHidden) resetPan();
-    },
-    'm': () => {
-      const wrap = document.getElementById('minimap-wrap');
-      const wasHidden = wrap.classList.contains('hud-hidden');
-      wrap.classList.toggle('hud-hidden');
-      if (wasHidden) resetPan();
-    },
+    'Tab': () => toggleMinimap(),
+    'm': () => toggleMinimap(),
     '=': () => {
       const wrap = document.getElementById('minimap-wrap');
       if (!wrap.classList.contains('hud-hidden')) changeZoom(0.25);

@@ -180,8 +180,21 @@ export function initMinimap() {
   document.getElementById('mm-size-up')?.addEventListener('click', () => changeSize(SIZE_STEP));
   document.getElementById('mm-size-down')?.addEventListener('click', () => changeSize(-SIZE_STEP));
   document.getElementById('mm-fullscreen')?.addEventListener('click', () => toggleFullscreen());
+  document.getElementById('mm-icon-toggle')?.addEventListener('click', () => toggleMinimap());
+  document.getElementById('minimap-btn')?.addEventListener('click', () => toggleMinimap());
 
   _initPanDrag();
+}
+
+export function toggleMinimap() {
+  const wrap = document.getElementById('minimap-wrap');
+  const btn = document.getElementById('minimap-btn');
+  if (!wrap) return;
+  const wasHidden = wrap.classList.contains('hud-hidden');
+  wrap.classList.toggle('hud-hidden');
+  const isNowHidden = wrap.classList.contains('hud-hidden');
+  if (btn) btn.classList.toggle('mm-btn--hidden', !isNowHidden);
+  if (wasHidden) resetPan();
 }
 
 function _initPanDrag() {

@@ -137,17 +137,22 @@ function _closePanel() {
   _panelVisible = false;
   const panel = document.getElementById('battle-stats-panel');
   if (panel) panel.classList.remove('bsp--visible');
+  const btn = document.getElementById('battle-stats-btn');
+  if (btn) btn.classList.remove('bsp-btn--hidden');
 }
 
 function _togglePanel() {
   _panelVisible = !_panelVisible;
   const panel = document.getElementById('battle-stats-panel');
+  const btn = document.getElementById('battle-stats-btn');
   if (!panel) return;
   if (_panelVisible) {
     _renderPanel(panel);
     panel.classList.add('bsp--visible');
+    if (btn) btn.classList.add('bsp-btn--hidden');
   } else {
     panel.classList.remove('bsp--visible');
+    if (btn) btn.classList.remove('bsp-btn--hidden');
   }
 }
 
@@ -268,7 +273,7 @@ export function initBattleStats() {
   panel.id = 'battle-stats-panel';
   panel.innerHTML = `
     <div class="bsp-titlebar">
-      <span class="bsp-title">Battle Stats</span>
+      <span class="bsp-title"><button class="bsp-icon-toggle" title="Hide battle stats">⚔</button> Battle Stats</span>
       <div class="bsp-titlebar-actions">
         <button class="bsp-csv" title="Download as CSV">CSV</button>
         <button class="bsp-reset" title="Reset all stats">Reset</button>
@@ -277,6 +282,7 @@ export function initBattleStats() {
     </div>
     <div class="bsp-body"></div>
   `;
+  panel.querySelector('.bsp-icon-toggle').addEventListener('click', _closePanel);
   panel.querySelector('.bsp-close').addEventListener('click', _closePanel);
   panel.querySelector('.bsp-reset').addEventListener('click', resetBattleStats);
   panel.querySelector('.bsp-csv').addEventListener('click', _downloadCsv);

@@ -67,11 +67,19 @@ export function initBattleLog() {
 // ── DOM ───────────────────────────────────────────────────────────────────────
 
 function _buildPanel() {
+  // Compact reopen button (visible whenever the battle log panel is closed)
+  const toggleBtn = document.createElement('button');
+  toggleBtn.id = 'battle-log-btn';
+  toggleBtn.title = 'Battle log (B)';
+  toggleBtn.innerHTML = '⚔';
+  toggleBtn.addEventListener('click', _togglePanel);
+  document.body.appendChild(toggleBtn);
+
   const panel = document.createElement('div');
   panel.id = 'battle-log-panel';
   panel.innerHTML = `
     <div class="bl-header">
-      <span class="bl-title">⚔ Battle Log <span class="bl-count" id="bl-count"></span></span>
+      <span class="bl-title"><button class="bl-icon-toggle" id="bl-icon-toggle" title="Hide battle log (B)">⚔</button> Battle Log <span class="bl-count" id="bl-count"></span></span>
       <div class="bl-header-btns">
         <button class="bl-csv-btn" id="bl-csv-btn" title="Download log as CSV">CSV</button>
         <button class="bl-icon-btn" id="bl-clear-btn" title="Clear log">✕</button>
@@ -92,6 +100,7 @@ function _buildPanel() {
   `;
   document.body.appendChild(panel);
 
+  document.getElementById('bl-icon-toggle').addEventListener('click', _togglePanel);
   document.getElementById('bl-expand-btn').addEventListener('click', _toggleExpand);
 
   document.getElementById('bl-clear-btn').addEventListener('click', () => {
@@ -116,14 +125,19 @@ function _buildPanel() {
 
 function _togglePanel() {
   const panel = document.getElementById('battle-log-panel');
+  const btn = document.getElementById('battle-log-btn');
   if (!panel) return;
-  panel.classList.toggle('bl--visible');
+  const isVisible = panel.classList.toggle('bl--visible');
+  if (!isVisible) panel.classList.remove('bl--expanded');
+  if (btn) btn.classList.toggle('bl-btn--hidden', isVisible);
 }
 
 /** Force the battle log panel closed (e.g. on resurrect / load). */
 export function closeBattleLogReview() {
   const panel = document.getElementById('battle-log-panel');
   if (panel) panel.classList.remove('bl--visible', 'bl--expanded');
+  const btn = document.getElementById('battle-log-btn');
+  if (btn) btn.classList.remove('bl-btn--hidden');
 }
 
 function _toggleExpand() {
