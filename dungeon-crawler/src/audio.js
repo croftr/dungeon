@@ -123,6 +123,9 @@ export async function playActionSound(attackType) {
     const ctx = getCtx();
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    if (attackType === 'swipe' || attackType === 'bash' || attackType === 'punch' || attackType === 'shoot' || attackType === 'shield-bash') {
+      source.playbackRate.value = 0.92 + Math.random() * 0.16;
+    }
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.6; // Default Volume
@@ -311,6 +314,7 @@ export async function playHitSound() {
     const ctx = getCtx();
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = 0.92 + Math.random() * 0.16;
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.7;
@@ -336,6 +340,7 @@ export async function playPartyHitSound() {
     }
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = 0.92 + Math.random() * 0.16;
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.85; // Slightly louder to be audible over arena music
@@ -381,14 +386,22 @@ export function playMissSound(volume = 0.18) {
   } catch (_) {}
 }
 
+const _SHIELD_BLOCK_SOUNDS = [
+  '/sounds/actions/shield-block.mp3',
+  '/sounds/actions/shield-block1.mp3',
+  '/sounds/actions/shield-block 3.mp3',
+];
+
 export async function playShieldBlockSound() {
-  const buffer = await getBuffer(asset('/sounds/actions/shield-block.mp3'));
+  const url = _SHIELD_BLOCK_SOUNDS[Math.floor(Math.random() * _SHIELD_BLOCK_SOUNDS.length)];
+  const buffer = await getBuffer(asset(url));
   if (!buffer) return;
 
   try {
     const ctx = getCtx();
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = 0.93 + Math.random() * 0.14;
 
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;

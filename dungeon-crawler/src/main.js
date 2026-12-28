@@ -81,7 +81,7 @@ const _VIDEO_LEVELS = {
   0: ['battle-prep-video', 'hero-door-video', 'nectar-quest-video', 'crystal-shrine-red-video', 'crystal-shrine-red-blue-video', 'portal-video'],
   1: ['ogre-video', 'mummy-video'],
   2: ['treeman-video', 'demon-video', 'giant-video', 'aqua-man-video', 'stairs-video', 'statue-knights-video'],
-  3: ['minotaur-video', 'minotaur-death-video', 'statue-portal-video', 'egg-video'],
+  3: ['minotaur-video', 'minotaur-death-video'],
   4: ['stairs-video', 'demon-ogre-video', 'lizard-man-video'],
   [CROW_REALM_LEVEL]: ['crow-realm-video'],
 };
@@ -1365,6 +1365,7 @@ const mummyOverlay = document.getElementById('mummy-video-overlay');
 const mummyVideo = document.getElementById('mummy-video');
 const skipMummyBtn = document.getElementById('skip-mummy-btn');
 let _mummyCallback = null;
+let _mummyAudio = null;
 
 window.playMummyVideo = function (onComplete) {
   _mummyCallback = onComplete;
@@ -1376,6 +1377,12 @@ window.playMummyVideo = function (onComplete) {
 
   setTimeout(() => {
     mummyOverlay.style.opacity = '1';
+    try {
+      if (_mummyAudio) { _mummyAudio.pause(); _mummyAudio = null; }
+      _mummyAudio = new Audio(asset('/monsters/mummy-annimation/mummy.mp3'));
+      _mummyAudio.volume = 0.75;
+      _mummyAudio.play().catch(() => {});
+    } catch (_) {}
     mummyVideo.play().catch(e => {
       console.warn("Mummy video play failed:", e);
       finishMummyVideo();
@@ -1389,6 +1396,10 @@ function finishMummyVideo() {
     return;
   }
   mummyOverlay.style.opacity = '0';
+  if (_mummyAudio) {
+    try { _mummyAudio.pause(); } catch (_) {}
+    _mummyAudio = null;
+  }
 
   setTimeout(() => {
     mummyVideo.pause();
@@ -2013,8 +2024,13 @@ let _eggVideoCallback = null;
 
 window.playEggVideo = function (onComplete) {
   _eggVideoCallback = onComplete;
-  if (!eggVideoOverlay || !eggVideoElement) {
-    if (_eggVideoCallback) _eggVideoCallback();
+  const eggSrc = eggVideoElement?.querySelector('source')?.getAttribute('src');
+  if (!eggVideoOverlay || !eggVideoElement || !eggSrc) {
+    if (_eggVideoCallback) {
+      const cb = _eggVideoCallback;
+      _eggVideoCallback = null;
+      cb();
+    }
     return;
   }
   eggVideoOverlay.classList.remove('hidden');

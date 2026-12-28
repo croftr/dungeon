@@ -1224,7 +1224,7 @@ export function setHp(index, value, killer = null) {
     addLogEntry({ type: 'death', target: m.name, killer: killer || null, damage: prevHp, time: Date.now() });
     const canvas = document.getElementById(`portrait-${m.id}`);
     if (canvas) drawPortrait(canvas, m);
-    const deathAudio = new Audio('sounds/actions/death.mp3');
+    const deathAudio = new Audio(asset('/sounds/actions/death.mp3'));
     deathAudio.volume = 1.0;
     deathAudio.play().catch(e => console.warn('Death audio play prevented:', e));
 

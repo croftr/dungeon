@@ -1039,7 +1039,15 @@ _applyMultiAttacks('Summoned Skeleton', [
   {
     name: 'skeletonSlash',
     glb: asset('/monsters/summoned-skeleton/attack.glb'),
-    sound: asset('/monsters/summoned-skeleton/skeleton-attack.mp3'),
+    sound: asset('/monsters/summoned-skeleton/attack.mp3'),
+    soundTimings: [0.45],
+    damageTimings: [0.45],
+    weight: 1,
+  },
+  {
+    name: 'skeletonSlashAlt',
+    glb: asset('/monsters/summoned-skeleton/attack.glb'),
+    sound: asset('/monsters/summoned-skeleton/attack1.mp3'),
     soundTimings: [0.45],
     damageTimings: [0.45],
     weight: 1,
@@ -4255,6 +4263,8 @@ export function triggerMonsterAttack(monsterId) {
       const _playAttackSound = () => {
         const audio = new Audio(attackSound);
         audio.volume = 0.8;
+        audio.preservesPitch = false;
+        audio.playbackRate = 0.92 + Math.random() * 0.16;
         audio.play().catch(e => console.warn('Audio play prevented:', e));
       };
       if (soundTimings && soundTimings.length > 0) {
