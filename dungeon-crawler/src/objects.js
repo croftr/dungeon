@@ -6,7 +6,7 @@ import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
 import { getItemDef, ITEMS } from './items.js';
-import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit } from './party.js';
+import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
 import { setPortalIdleLoop, playHealSound, playBoneSound, playPortalSound, playFloorPortalSound, playShopkeeperSound, playAlchemySound, playAlchemyFailSound, playAnvilSound, playKeyLockSound, playGateOpeningSound, playItemSound, playChestOpenSound, playTreasurePileOpenSound, playWeaponRackSound, playSpellCabinetSound, playButtonClickSound, playTrapSound, playSuccessSound, playLearntSound, playSoundByUrl, playQuestAudio, fadeOutQuestAudio, playPartyHitSound, playInventorySortSound, playCraftFailSound, playCraftHqSound, playNpcDialogue, isNpcDialoguePlaying } from './audio.js';
 import MERCHANT_DATA from './data/merchant.json';
@@ -152,6 +152,105 @@ let _starterGate = null; // portcullis behind the party-confirm NPC; opens only 
 let _npcMixer = null;
 let _npcIdleAction = null;
 let _npcTalkAction = null;
+let _partyConfirmModalTimer = null;
+let _partyConfirmOrigin = null;
+let _npcSubtitleTimer = null;
+
+function _showNpcSubtitle(speaker, text, durationMs = 6000) {
+    let bar = document.getElementById('npc-subtitle-bar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'npc-subtitle-bar';
+        bar.innerHTML = `<div class="npc-sub-speaker"></div><div class="npc-sub-text"></div>`;
+        document.body.appendChild(bar);
+    }
+    bar.querySelector('.npc-sub-speaker').textContent = speaker;
+    bar.querySelector('.npc-sub-text').textContent = `“${text}”`;
+    bar.classList.add('visible');
+    if (_npcSubtitleTimer) clearTimeout(_npcSubtitleTimer);
+    _npcSubtitleTimer = setTimeout(() => {
+        _hideNpcSubtitle();
+    }, durationMs);
+}
+
+function _hideNpcSubtitle() {
+    if (_npcSubtitleTimer) {
+        clearTimeout(_npcSubtitleTimer);
+        _npcSubtitleTimer = null;
+    }
+    const bar = document.getElementById('npc-subtitle-bar');
+    if (bar) bar.classList.remove('visible');
+}
+
+function _returnOtterToIdle() {
+    if (_npcTalkAction && _npcIdleAction) {
+        _npcTalkAction.fadeOut(0.3);
+        _npcIdleAction.reset().fadeIn(0.3).play();
+    }
+}
+
+function _cancelPartyConfirmPending() {
+    if (_partyConfirmModalTimer) {
+        clearTimeout(_partyConfirmModalTimer);
+        _partyConfirmModalTimer = null;
+    }
+    _partyConfirmOrigin = null;
+    _hideNpcSubtitle();
+}
+
+export function cancelPartyConfirmDialogueIfFar(playerRow, playerCol, maxDist = 4) {
+    if (!_partyConfirmOrigin) return;
+    const dist = Math.max(
+        Math.abs(playerRow - _partyConfirmOrigin.row),
+        Math.abs(playerCol - _partyConfirmOrigin.col)
+    );
+    if (dist > maxDist) {
+        _cancelPartyConfirmPending();
+        _returnOtterToIdle();
+    }
+}
+
+function _renderPartyConfirmFormation() {
+    const formationEl = document.getElementById('party-confirm-formation');
+    if (!formationEl) return;
+    const renderRow = (label, members) => `
+        <div class="pcf-row">
+            <div class="pcf-row-label">${label}</div>
+            <div class="pcf-row-cards">
+                ${members.map(m => m && !m.isEmpty ? `
+                    <div class="pcf-member">
+                        <img class="pcf-portrait" src="${asset(m.image)}" alt="${m.name}" />
+                        <div class="pcf-meta">
+                            <div class="pcf-name">${m.name}</div>
+                            <div class="pcf-job">${m.job || ''}</div>
+                        </div>
+                    </div>
+                ` : `<div class="pcf-member pcf-member--empty">Empty</div>`).join('')}
+            </div>
+        </div>
+    `;
+    formationEl.innerHTML =
+        renderRow('Front Row', [party[0], party[1]]) +
+        renderRow('Back Row', [party[2], party[3]]);
+}
+
+function _openPartyConfirmModal() {
+    _cancelPartyConfirmPending();
+    const overlay = document.getElementById('party-confirm-overlay');
+    if (!overlay) return;
+
+    const modal = document.getElementById('party-confirm-modal');
+    if (modal) modal.classList.remove('pcf-plain-bg');
+
+    const banner = document.getElementById('party-confirm-image-banner');
+    if (banner && !banner.style.backgroundImage) {
+        banner.style.backgroundImage = `url('${asset('/images/party_confirm_bg.png')}')`;
+    }
+
+    _renderPartyConfirmFormation();
+
+    overlay.classList.remove('chest-hidden');
+}
 
 // Track NPCs with proximity-based audio triggers
 const _proximityAudios = [];
@@ -1866,16 +1965,33 @@ export function initObjects(scene, camera) {
                     const partyFull = party.every(m => !m.isEmpty);
                     if (!isNpcDialoguePlaying(data.gridRow, data.gridCol)) {
                         if (partyFull) {
+                            _cancelPartyConfirmPending();
+                            _partyConfirmOrigin = { row: data.gridRow, col: data.gridCol };
+                            _showNpcSubtitle(
+                                'The Gatekeeper',
+                                'So this is the lot of you. A bold choice, or a desperate one.',
+                                6200
+                            );
                             playNpcDialogue(data.gridRow, data.gridCol, '/sounds/npcs/party-chosen.mp3').then(source => {
-                                if (source?.buffer) {
+                                if (source?.buffer && _partyConfirmOrigin) {
+                                    const durMs = source.buffer.duration * 1000;
+                                    _showNpcSubtitle(
+                                        'The Gatekeeper',
+                                        'So this is the lot of you. A bold choice, or a desperate one.',
+                                        durMs + 200
+                                    );
                                     const delay = Math.max(0, (source.buffer.duration - 0.8) * 1000);
-                                    setTimeout(() => {
-                                        const overlay = document.getElementById('party-confirm-overlay');
-                                        if (overlay) overlay.classList.remove('chest-hidden');
+                                    _partyConfirmModalTimer = setTimeout(() => {
+                                        _openPartyConfirmModal();
                                     }, delay);
                                 }
                             });
                         } else {
+                            _showNpcSubtitle(
+                                'The Gatekeeper',
+                                'A brave lot, certainly. But perhaps a bit thin? The darkness ahead demands four souls to balance the scales.',
+                                7000
+                            );
                             playNpcDialogue(data.gridRow, data.gridCol, '/sounds/npcs/incomplete-party.mp3');
                         }
                     }
@@ -2002,13 +2118,27 @@ export function initObjects(scene, camera) {
     if (partyConfirmNo) {
         partyConfirmNo.onclick = (e) => {
             e.stopPropagation();
+            _cancelPartyConfirmPending();
             const overlay = document.getElementById('party-confirm-overlay');
             if (overlay) overlay.classList.add('chest-hidden');
-            // Return to idle animation
-            if (_npcTalkAction && _npcIdleAction) {
-                _npcTalkAction.fadeOut(0.3);
-                _npcIdleAction.reset().fadeIn(0.3).play();
-            }
+            _returnOtterToIdle();
+        };
+    }
+
+    const partyConfirmTactics = document.getElementById('party-confirm-tactics');
+    if (partyConfirmTactics) {
+        partyConfirmTactics.onclick = (e) => {
+            e.stopPropagation();
+            const modal = document.getElementById('party-confirm-modal');
+            if (modal) modal.classList.add('pcf-plain-bg');
+            openTacticsModal({
+                centered: true,
+                hint: 'Adjust your formation and monitor gold with Party Tactics (shortcut: P)',
+                onClose: () => {
+                    if (modal) modal.classList.remove('pcf-plain-bg');
+                    _renderPartyConfirmFormation();
+                },
+            });
         };
     }
 
@@ -2016,11 +2146,18 @@ export function initObjects(scene, camera) {
     if (partyConfirmYes) {
         partyConfirmYes.onclick = (e) => {
             e.stopPropagation();
+            _cancelPartyConfirmPending();
             const overlay = document.getElementById('party-confirm-overlay');
             if (overlay) overlay.classList.add('chest-hidden');
 
-            // Hide the NPC
+            // Hide the NPC (and its dedicated blob shadow + warm light)
             if (_partyConfirmNPCModel) {
+                if (_partyConfirmNPCModel.userData._pcBlob?.parent) {
+                    _partyConfirmNPCModel.userData._pcBlob.parent.remove(_partyConfirmNPCModel.userData._pcBlob);
+                }
+                if (_partyConfirmNPCModel.userData._pcLight?.parent) {
+                    _partyConfirmNPCModel.userData._pcLight.parent.remove(_partyConfirmNPCModel.userData._pcLight);
+                }
                 if (_partyConfirmNPCModel.parent) _partyConfirmNPCModel.parent.remove(_partyConfirmNPCModel);
                 _partyConfirmNPCModel.traverse((child) => {
                     const idx = interactables.indexOf(child);
@@ -4711,7 +4848,15 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         _partyConfirmNPCModel = model;
         const _pcBlob = createBlobShadow(0.5);
         _pcBlob.position.set(model.position.x, 0.05, model.position.z);
+        model.userData._pcBlob = _pcBlob;
         scene.add(_pcBlob);
+
+        // Warm focal lantern light slightly in front of the Otter so he stands out in the corner
+        const _pcLight = new THREE.PointLight(0xffb866, 3.2, 7, 1.5);
+        _pcLight.position.set(model.position.x + 0.45, 1.45, model.position.z);
+        model.userData._pcLight = _pcLight;
+        scene.add(_pcLight);
+
         scene.add(model);
     });
 }

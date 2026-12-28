@@ -2489,6 +2489,35 @@ label.mm-setting-label {
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
+#tactics-overlay.tactics-centered {
+  inset: 0;
+  bottom: 0;
+  right: 0;
+  width: auto;
+  z-index: 10003;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+#tactics-overlay.tactics-centered #tactics-modal {
+  width: 290px;
+}
+
+.tactics-centered-hint {
+  display: none;
+  max-width: 540px;
+  padding: 0 20px;
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #f0d8a0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
 #tactics-modal {
   pointer-events: auto;
   background: rgba(10, 7, 4, 0.95);
@@ -2550,6 +2579,43 @@ label.mm-setting-label {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+
+.tactics-row-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 3px 4px 1px;
+  border-bottom: 1px solid rgba(200, 168, 74, 0.2);
+}
+
+.tactics-row-header:not(:first-child) {
+  margin-top: 4px;
+}
+
+.tactics-row-label {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #e8c87a;
+}
+
+.tactics-row-sub {
+  font-family: Georgia, serif;
+  font-size: 9.5px;
+  font-style: italic;
+  color: rgba(232, 200, 122, 0.58);
+}
+
+.tactics-swap-hint {
+  font-family: Georgia, serif;
+  font-size: 10px;
+  font-style: italic;
+  color: rgba(232, 200, 122, 0.5);
+  text-align: center;
 }
 
 .tactics-slot {
@@ -12493,6 +12559,141 @@ body.cursor-interact #renderer-canvas {
 
 #party-confirm-overlay.chest-hidden {
   display: none !important;
+}
+
+#party-confirm-modal.pcf-plain-bg {
+  min-height: 540px;
+  background: #14100c;
+}
+
+#party-confirm-modal.pcf-plain-bg > * {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ── NPC DIALOGUE SUBTITLE BAR ── */
+#npc-subtitle-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%) translateY(8px);
+  max-width: min(640px, 86vw);
+  padding: 12px 24px 14px;
+  background: linear-gradient(180deg, rgba(16, 12, 8, 0.92) 0%, rgba(8, 6, 4, 0.96) 100%);
+  border: 1px solid rgba(200, 168, 74, 0.55);
+  border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.85), inset 0 0 18px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  pointer-events: none;
+  z-index: 9000;
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#npc-subtitle-bar.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.npc-sub-speaker {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #e8c87a;
+  margin-bottom: 5px;
+}
+
+.npc-sub-text {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #f3e6cc;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+/* ── PARTY CONFIRM FORMATION PREVIEW ── */
+#party-confirm-formation {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 6px;
+  text-align: left;
+}
+
+.pcf-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(200, 168, 74, 0.22);
+  border-radius: 5px;
+  padding: 8px 12px;
+}
+
+.pcf-row-label {
+  width: 78px;
+  flex-shrink: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(232, 200, 122, 0.72);
+}
+
+.pcf-row-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  flex: 1;
+}
+
+.pcf-member {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: rgba(24, 18, 12, 0.85);
+  border: 1px solid rgba(122, 96, 48, 0.45);
+  border-radius: 4px;
+  padding: 5px 8px;
+}
+
+.pcf-member--empty {
+  justify-content: center;
+  color: rgba(232, 200, 122, 0.35);
+  font-size: 12px;
+  font-style: italic;
+}
+
+.pcf-portrait {
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+  object-fit: cover;
+  border: 1px solid rgba(200, 168, 74, 0.5);
+  flex-shrink: 0;
+}
+
+.pcf-meta {
+  min-width: 0;
+}
+
+.pcf-name {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f0d8a0;
+  line-height: 1.2;
+}
+
+.pcf-job {
+  font-family: Georgia, serif;
+  font-size: 11px;
+  color: rgba(232, 214, 178, 0.7);
+  line-height: 1.2;
 }
 
 

@@ -949,12 +949,14 @@ function refreshAll() {
 
 let tacticsOverlay = null;
 let tacticsSel = null; // currently selected slot index (null = none)
+let _tacticsOnClose = null;
 
 function buildTacticsOverlay() {
   tacticsOverlay = document.createElement('div');
   tacticsOverlay.id = 'tactics-overlay';
   tacticsOverlay.style.display = 'none';
   tacticsOverlay.innerHTML = `
+    <div id="tactics-centered-hint" class="tactics-centered-hint"></div>
     <div id="tactics-modal">
       <div id="tactics-header">
         <span>Party Tactics</span>
@@ -962,6 +964,7 @@ function buildTacticsOverlay() {
       </div>
       <div id="tactics-body">
         <div id="tactics-slots-grid"></div>
+        <div class="tactics-swap-hint">Click two heroes to swap positions</div>
         <div id="tactics-controls">
           <div class="tactics-gold-row">
             <div id="tactics-gold-wrap">
@@ -987,37 +990,50 @@ function renderTacticsSlots() {
   if (!gridEl) return;
   gridEl.innerHTML = '';
 
-  party.forEach((m, i) => {
-    const cell = document.createElement('div');
-    cell.className = 'tactics-slot' +
-      (m.isEmpty ? ' empty-slot' : '') +
-      (i === tacticsSel ? ' selected' : '');
+  const rows = [
+    { label: 'Front Row', sub: 'Melee', indices: [0, 1] },
+    { label: 'Back Row', sub: 'Ranged / Magic', indices: [2, 3] },
+  ];
 
-    if (m.isEmpty) {
-      cell.innerHTML = '<span class="tactics-empty">Empty</span>';
-    } else {
-      const canvas = document.createElement('canvas');
-      canvas.className = 'tactics-portrait';
-      canvas.width = 76;
-      canvas.height = 76;
-      cell.appendChild(canvas);
-      drawPortrait(canvas, m);
+  rows.forEach(({ label, sub, indices }) => {
+    const rowHdr = document.createElement('div');
+    rowHdr.className = 'tactics-row-header';
+    rowHdr.innerHTML = `<span class="tactics-row-label">${label}</span><span class="tactics-row-sub">${sub}</span>`;
+    gridEl.appendChild(rowHdr);
 
-      const nameEl = document.createElement('span');
-      nameEl.className = 'tactics-name';
-      nameEl.textContent = m.name;
-      cell.appendChild(nameEl);
+    indices.forEach((i) => {
+      const m = party[i];
+      const cell = document.createElement('div');
+      cell.className = 'tactics-slot' +
+        (m.isEmpty ? ' empty-slot' : '') +
+        (i === tacticsSel ? ' selected' : '');
 
-      if (m.job) {
-        const jobEl = document.createElement('span');
-        jobEl.className = 'tactics-job';
-        jobEl.textContent = m.job;
-        cell.appendChild(jobEl);
+      if (m.isEmpty) {
+        cell.innerHTML = '<span class="tactics-empty">Empty</span>';
+      } else {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'tactics-portrait';
+        canvas.width = 76;
+        canvas.height = 76;
+        cell.appendChild(canvas);
+        drawPortrait(canvas, m);
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'tactics-name';
+        nameEl.textContent = m.name;
+        cell.appendChild(nameEl);
+
+        if (m.job) {
+          const jobEl = document.createElement('span');
+          jobEl.className = 'tactics-job';
+          jobEl.textContent = m.job;
+          cell.appendChild(jobEl);
+        }
       }
-    }
 
-    cell.addEventListener('click', () => handleTacticsSlotClick(i));
-    gridEl.appendChild(cell);
+      cell.addEventListener('click', () => handleTacticsSlotClick(i));
+      gridEl.appendChild(cell);
+    });
   });
 }
 
@@ -1037,16 +1053,29 @@ function handleTacticsSlotClick(index) {
   }
 }
 
-export function openTacticsModal() {
+export function openTacticsModal({ centered = false, hint = '', onClose = null } = {}) {
   tacticsSel = null;
+  _tacticsOnClose = onClose;
   renderTacticsSlots();
   updateGoldDisplay();
-  tacticsOverlay.style.display = 'block';
+  tacticsOverlay.classList.toggle('tactics-centered', !!centered);
+  const hintEl = document.getElementById('tactics-centered-hint');
+  if (hintEl) {
+    hintEl.textContent = hint || '';
+    hintEl.style.display = centered && hint ? 'block' : 'none';
+  }
+  tacticsOverlay.style.display = centered ? 'flex' : 'block';
 }
 
 function closeTacticsModal() {
   tacticsSel = null;
   tacticsOverlay.style.display = 'none';
+  tacticsOverlay.classList.remove('tactics-centered');
+  const hintEl = document.getElementById('tactics-centered-hint');
+  if (hintEl) hintEl.style.display = 'none';
+  const cb = _tacticsOnClose;
+  _tacticsOnClose = null;
+  if (cb) cb();
 }
 
 // ─────────────────────────────────────────────
@@ -1099,6 +1128,7 @@ export function initParty() {
       }
     }
     if (e.key === 'Escape' && tacticsOverlay.style.display !== 'none') {
+      e.stopPropagation();
       closeTacticsModal();
     }
 

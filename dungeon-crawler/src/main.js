@@ -4,7 +4,7 @@ import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { resolveElementalAmount } from './elements.js';
-import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES, isInFrontOfPlayer } from './player.js';
+import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES, isInFrontOfPlayer, setPlayerFrozen } from './player.js';
 import { initLighting, updateLighting, applyLevelTheme } from './lighting.js';
 import { initParticles, updateParticles, invalidateParticleTextures } from './particles.js';
 import { initMinimap, drawMinimap, updateStatus, showMessage, LEVEL_NAMES } from './minimap.js';
@@ -13,7 +13,7 @@ import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
-import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep } from './objects.js';
+import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, cancelPartyConfirmDialogueIfFar } from './objects.js';
 import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
@@ -270,6 +270,7 @@ setCallbacks({
     drawMinimap();
     updateStatus();
     checkNpcDialogueProximity(player.gridRow, player.gridCol);
+    cancelPartyConfirmDialogueIfFar(player.gridRow, player.gridCol);
     checkFloorPortalStep();
     checkMistPortalStep();
     // ── Level 0/1 walk-through transitions ───────────────────────────────────
@@ -2480,31 +2481,79 @@ window.loadLevel = function (levelNum) {
   // Lazily load videos needed for this level
   loadVideosForLevel(levelNum);
 
-  // First-ever entry into level 1: show a black loading screen for 10 seconds
-  // so the GLB assets have time to stream in before the player sees anything.
+  // First-ever entry into level 1: show the loading overlay until GLB/texture
+  // assets finish streaming in (with a short min-hold and safety timeout),
+  // freezing player movement and monster updates while the overlay is up.
+  let _finishL1LoadOverlay = null;
   if (levelNum === 1 && !videoFlags.hasSeenL1Intro) {
     videoFlags.hasSeenL1Intro = true;
     const overlay = document.getElementById('level-load-overlay');
     const fill = document.getElementById('level-load-bar-fill');
-    // Show overlay immediately
+    setPlayerFrozen(true);
+    window._cutscenePlaying = true;
     if (overlay) overlay.classList.add('visible');
-    // Kick off progress bar on next frame so the transition triggers properly
-    requestAnimationFrame(() => {
+    if (fill) {
+      fill.style.transition = 'width 0.25s ease';
+      fill.style.width = '15%';
+    }
+
+    const startedAt = performance.now();
+    const MIN_HOLD_MS = 600;
+    const MAX_WAIT_MS = 10000;
+    let done = false;
+    let sawAsset = false;
+
+    const prevOnProgress = THREE.DefaultLoadingManager.onProgress;
+    const prevOnLoad = THREE.DefaultLoadingManager.onLoad;
+
+    const complete = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(fallbackTimer);
+      THREE.DefaultLoadingManager.onProgress = prevOnProgress;
+      THREE.DefaultLoadingManager.onLoad = prevOnLoad;
       if (fill) {
-        fill.style.transition = 'width 10s linear';
+        fill.style.transition = 'width 0.2s ease';
         fill.style.width = '100%';
       }
-    });
-    // After 10 s, hide the overlay
-    setTimeout(() => {
-      if (overlay) overlay.classList.remove('visible');
+      const remaining = Math.max(0, MIN_HOLD_MS - (performance.now() - startedAt));
       setTimeout(() => {
-        if (fill) {
-          fill.style.transition = 'none';
-          fill.style.width = '0%';
-        }
-      }, 400);
-    }, 10000);
+        if (overlay) overlay.classList.remove('visible');
+        setPlayerFrozen(false);
+        window._cutscenePlaying = false;
+        _showLevelTitle(1);
+        setTimeout(() => {
+          if (fill) {
+            fill.style.transition = 'none';
+            fill.style.width = '0%';
+          }
+        }, 400);
+      }, remaining + 150);
+    };
+
+    const fallbackTimer = setTimeout(complete, MAX_WAIT_MS);
+
+    THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
+      sawAsset = true;
+      if (fill && total > 0) {
+        const pct = Math.min(95, Math.max(15, Math.round((loaded / total) * 100)));
+        fill.style.width = `${pct}%`;
+      }
+      if (prevOnProgress) prevOnProgress(url, loaded, total);
+    };
+
+    THREE.DefaultLoadingManager.onLoad = () => {
+      if (prevOnLoad) prevOnLoad();
+      complete();
+    };
+
+    _finishL1LoadOverlay = () => {
+      // If all assets were already cached and nothing triggered onProgress/onLoad,
+      // finish cleanly after the short minimum hold.
+      setTimeout(() => {
+        if (!done && !sawAsset) complete();
+      }, 250);
+    };
   }
 
   const oldLevel = window.currentLevel;
@@ -2664,6 +2713,8 @@ window.loadLevel = function (levelNum) {
 
   // 5. Load monster models for this level (skips dead monsters)
   loadMonstersForLevel(scene, levelNum);
+
+  if (_finishL1LoadOverlay) _finishL1LoadOverlay();
 
   // 4. Move player to start of new map
   const start = findCell(CELL_START);

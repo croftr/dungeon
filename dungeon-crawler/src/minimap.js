@@ -301,7 +301,7 @@ const elLevel = document.getElementById('st-level');
 
 export const LEVEL_NAMES = {
   0: 'Crystal Vault',
-  1: 'Level 1',
+  1: 'The Western Dungeon',
   2: 'Level 2',
   3: 'Level 3',
   4: 'Level 4',

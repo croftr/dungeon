@@ -68,7 +68,7 @@ export function spawnLevel0Objects(ctx) {
 
     // ── Party Confirm NPC — skip if gate was already opened ───────────────────
     if (!starterGateOpened) {
-        addPartyConfirmNPC(group, loader, 9, 13, Math.PI, -1, 0);
+        addPartyConfirmNPC(group, loader, 9, 13, Math.PI / 2, -1, 0);
     }
 
     // ── Weapons & Armour merchant (east wall, centre) ─────────────────────────
