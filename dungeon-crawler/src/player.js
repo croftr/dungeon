@@ -229,7 +229,7 @@ export function moveForward(camera, sign = 1) {
   const startZ = camera.position.z;
   const progress = { t: 0 };
 
-  new Tween(progress, tweenGroup)
+  const moveTween = new Tween(progress, tweenGroup)
     .to({ t: 1 }, moveMs)
     .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
     .onUpdate(() => {
@@ -238,16 +238,27 @@ export function moveForward(camera, sign = 1) {
       camera.position.y = baseY + Math.sin(progress.t * Math.PI) * 0.018;
     })
     .onComplete(() => {
+      if (player.gridRow !== newRow || player.gridCol !== newCol) {
+        stopMoveSound();
+        player.moving = false;
+        return;
+      }
       camera.position.set(target.x, baseY, target.z);
       stopMoveSound();
       player.moving = false;
       onMoved();
-      if (dungeonMap[newRow][newCol] === CELL_EXIT) { onReached(); return; }
+      if (player.gridRow !== newRow || player.gridCol !== newCol) return;
+      if (dungeonMap[newRow]?.[newCol] === CELL_EXIT) { onReached(); return; }
       _drainQueuedOrHeldMove(camera);
     })
     .start();
 
   onMoved();
+  if (player.gridRow !== newRow || player.gridCol !== newCol) {
+    moveTween.stop();
+    stopMoveSound();
+    player.moving = false;
+  }
 }
 
 export function turnPlayer(camera, sign = 1) {
@@ -327,7 +338,7 @@ export function strafePlayer(camera, sign = 1) {
   const startZ = camera.position.z;
   const progress = { t: 0 };
 
-  new Tween(progress, tweenGroup)
+  const strafeTween = new Tween(progress, tweenGroup)
     .to({ t: 1 }, moveMs)
     .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
     .onUpdate(() => {
@@ -336,16 +347,27 @@ export function strafePlayer(camera, sign = 1) {
       camera.position.y = baseY + Math.sin(progress.t * Math.PI) * 0.015;
     })
     .onComplete(() => {
+      if (player.gridRow !== newRow || player.gridCol !== newCol) {
+        stopMoveSound();
+        player.moving = false;
+        return;
+      }
       camera.position.set(target.x, baseY, target.z);
       stopMoveSound();
       player.moving = false;
       onMoved();
-      if (dungeonMap[newRow][newCol] === CELL_EXIT) { onReached(); return; }
+      if (player.gridRow !== newRow || player.gridCol !== newCol) return;
+      if (dungeonMap[newRow]?.[newCol] === CELL_EXIT) { onReached(); return; }
       _drainQueuedOrHeldMove(camera);
     })
     .start();
 
   onMoved();
+  if (player.gridRow !== newRow || player.gridCol !== newCol) {
+    strafeTween.stop();
+    stopMoveSound();
+    player.moving = false;
+  }
 }
 
 // Brief recoil when walking into a wall — guarded so rapid taps never drift off tile center
