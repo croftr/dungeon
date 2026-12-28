@@ -9,6 +9,7 @@ import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES,
 import { initLighting, updateLighting, applyLevelTheme } from './lighting.js';
 import { initParticles, updateParticles, invalidateParticleTextures } from './particles.js';
 import { initMinimap, drawMinimap, updateStatus, showMessage, LEVEL_NAMES } from './minimap.js';
+import { showNpcSubtitleForAudio } from './npc-subtitle.js';
 import { initParty, updateParty, party, refreshPartyCards, isMemberAutoAttack, setHp, flashPortraitHit, showMemberDamage, isPartyUnseen, resurrectAll, getEffectiveElementalResistances, buildPartyPanel } from './party.js';
 import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
@@ -495,6 +496,7 @@ setCallbacks({
         const flags = getWorldFlags();
         if (!flags.monsterNpcSaved) {
           playSoundByUrl(asset('/npcs/monster-npc/help.mp3'), 1.0);
+          showNpcSubtitleForAudio('/npcs/monster-npc/help.mp3');
         }
 
         // Hide the blackout

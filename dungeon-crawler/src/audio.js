@@ -7,6 +7,7 @@
 
 import { asset } from './assets.js';
 import { isJewelry } from './items.js';
+import { showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
 
 export function prefetchActionSounds() {
   prefetchBuffer(asset('/sounds/actions/swipe.mp3'));
@@ -1101,6 +1102,7 @@ export function fadeOutQuestAudio(durationSec = 0.6) {
   _activeNpcRow = null;
   _activeNpcCol = null;
   _setVoiceDucking(false);
+  hideNpcSubtitle();
   if (!_questAudioSource || !_questAudioGain) return;
   const source   = _questAudioSource;
   const gainNode = _questAudioGain;
@@ -1162,12 +1164,14 @@ export async function playNpcDialogue(row, col, url, volume = 0.8, onEnded = nul
         _activeNpcRow = null;
         _activeNpcCol = null;
         _setVoiceDucking(false);
+        hideNpcSubtitle();
       }
       if (onEnded) onEnded();
     });
     source.start(0);
     _questAudioSource = source;
     _questAudioGain   = gainNode;
+    showNpcSubtitleForAudio(url, buffer.duration);
     return source;
   } catch (err) {
     console.warn(`[audio] playNpcDialogue failed for ${url}:`, err);

@@ -589,13 +589,25 @@ export function updateStatus() {
 //  VICTORY MESSAGE
 // ─────────────────────────────────────────────
 let _messageDismissTimer = null;
+let _messageHideTimer = null;
 export function showMessage(html, duration = 2500) {
   const el = document.getElementById('message');
+  if (!el) return;
+  if (_messageDismissTimer) { clearTimeout(_messageDismissTimer); _messageDismissTimer = null; }
+  if (_messageHideTimer) { clearTimeout(_messageHideTimer); _messageHideTimer = null; }
+
   el.innerHTML = html;
   el.style.display = 'block';
-  if (_messageDismissTimer) clearTimeout(_messageDismissTimer);
+  // Force reflow so re-triggering a message cleanly animates/stays visible
+  void el.offsetWidth;
+  el.classList.add('msg-visible');
+
   _messageDismissTimer = setTimeout(() => {
-    el.style.display = 'none';
+    el.classList.remove('msg-visible');
     _messageDismissTimer = null;
+    _messageHideTimer = setTimeout(() => {
+      el.style.display = 'none';
+      _messageHideTimer = null;
+    }, 380);
   }, duration);
 }
