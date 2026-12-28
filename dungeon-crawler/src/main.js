@@ -220,12 +220,13 @@ buildLevel(scene);
 //  LIGHTING
 // ─────────────────────────────────────────────
 const lights = initLighting(scene);
+applyLevelTheme(scene, lights, 0);
 initParticles(scene, camera);
 
 // ─────────────────────────────────────────────
 //  PLAYER
 // ─────────────────────────────────────────────
-initPlayer(11, 15, camera, 3);
+initPlayer(11, 15, camera, 1);
 
 // Cutscene "have we seen this video" flags. Single mutable object on window so
 // the save system, monster.js, and gameplay code all read/write the same place.

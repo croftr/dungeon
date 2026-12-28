@@ -1439,8 +1439,9 @@ export function initObjects(scene, camera) {
                 }
                 break;
             } else if (obj.userData.isAlchemyWorkshop) {
-                const isOnSameSquare = (player.gridRow === obj.userData.gridRow && player.gridCol === obj.userData.gridCol);
-                if (isOnSameSquare) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 1 && distCol <= 1) {
                     openAlchemyModal();
                 } else {
                     showMessage("Stand by the workshop to use it.");
@@ -1520,8 +1521,9 @@ export function initObjects(scene, camera) {
                 }
                 break;
             } else if (obj.userData.isAnvil) {
-                const isOnSameSquare = (player.gridRow === obj.userData.gridRow && player.gridCol === obj.userData.gridCol);
-                if (isOnSameSquare) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 1 && distCol <= 1) {
                     openAnvilModal();
                 } else {
                     showMessage("Stand by the forge to use it.");

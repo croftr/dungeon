@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { saveToNewSlot, renderSavesList, whyCantSave } from './save.js';
+import { openHelpPage } from './help-pages.js';
 
 let _isOpen = false;
 
@@ -189,6 +190,20 @@ function _buildModal() {
               </button>
             </div>
           </div>
+
+          <div class="mm-setting-block">
+            <div class="mm-setting-block-label">Guides</div>
+            <div class="mm-guides-list">
+              <button type="button" class="mm-guide-btn" data-guide-id="combat">
+                <span class="mm-guide-icon" style="color:#c8a84a;">⚔</span>
+                <span>The Warrior's Codex</span>
+              </button>
+              <button type="button" class="mm-guide-btn" data-guide-id="magic">
+                <span class="mm-guide-icon" style="color:#a86bd6;">✦</span>
+                <span>Grimoire of the Six Elements</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- Column 3: save / load -->
@@ -218,6 +233,12 @@ function _buildModal() {
 
   overlay.addEventListener('click', (e) => { if (e.target === overlay) _close(); });
   document.getElementById('mm-close-btn').addEventListener('click', _close);
+
+  overlay.querySelectorAll('.mm-guide-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openHelpPage(btn.dataset.guideId);
+    });
+  });
 
   const saveBtn = document.getElementById('mm-save-btn');
   const feedbackEl = document.getElementById('mm-save-feedback');
