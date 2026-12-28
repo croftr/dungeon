@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
-import { tweenGroup, player } from './player.js';
+import { tweenGroup, player, facingDir } from './player.js';
 import { createHitSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
@@ -4658,9 +4658,70 @@ function _applyMonsterDamage(monster, opts = {}) {
 //  HIT / DEATH TWEENS
 // ─────────────────────────────────────────────────────────────────────────────
 
+function _flashMonsterHit(mesh, flashHex = 0xbb4433, durationMs = 95) {
+  if (!mesh) return;
+  const flashed = [];
+  mesh.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (!mat.emissive) continue;
+      if (mat.userData._origEmissiveHex === undefined) {
+        mat.userData._origEmissiveHex = mat.emissive.getHex();
+        mat.userData._origEmissiveIntensity = mat.emissiveIntensity ?? 1;
+      }
+      mat.emissive.setHex(flashHex);
+      mat.emissiveIntensity = 0.65;
+      flashed.push(mat);
+    }
+  });
+  if (!flashed.length) return;
+  if (mesh.userData._hitFlashTimer) clearTimeout(mesh.userData._hitFlashTimer);
+  mesh.userData._hitFlashTimer = setTimeout(() => {
+    mesh.userData._hitFlashTimer = null;
+    for (const mat of flashed) {
+      if (mat.userData._origEmissiveHex !== undefined) {
+        mat.emissive.setHex(mat.userData._origEmissiveHex);
+        mat.emissiveIntensity = mat.userData._origEmissiveIntensity;
+      }
+    }
+  }, durationMs);
+}
+
+function _playKnockback(m, dist = 0.18, outMs = 75, backMs = 115) {
+  if (!m.mesh || m.moving || m.formation === 'quartet') return;
+  const mesh = m.mesh;
+  if (m._knockbackOutTween) { m._knockbackOutTween.stop(); m._knockbackOutTween = null; }
+  if (m._knockbackBackTween) { m._knockbackBackTween.stop(); m._knockbackBackTween = null; }
+
+  const baseX = m.gridCol * CELL + (m.offsetX ?? 0);
+  const baseZ = m.gridRow * CELL + (m.offsetZ ?? 0);
+  const dir = facingDir();
+
+  const backTween = new Tween(mesh.position, tweenGroup)
+    .to({ x: baseX, z: baseZ }, backMs)
+    .easing(Easing.Quadratic.In)
+    .onComplete(() => {
+      if (!m.moving) {
+        mesh.position.x = baseX;
+        mesh.position.z = baseZ;
+      }
+      m._knockbackOutTween = null;
+      m._knockbackBackTween = null;
+    });
+
+  const outTween = new Tween(mesh.position, tweenGroup)
+    .to({ x: baseX + dir.dx * dist, z: baseZ + dir.dz * dist }, outMs)
+    .easing(Easing.Quadratic.Out)
+    .chain(backTween);
+
+  m._knockbackOutTween = outTween;
+  m._knockbackBackTween = backTween;
+  outTween.start();
+}
+
 function _playBlockAnimation(m) {
   if (!m.mesh) return;
-  const mesh = m.mesh;
 
   if (m.mixer && m.actions.block) {
     if (m.actions.hit && m.actions.hit.isRunning()) m.actions.hit.stop();
@@ -4675,17 +4736,8 @@ function _playBlockAnimation(m) {
     }
   }
 
-  // Small defensive knockback for visual weight
-  const origin = { z: mesh.position.z };
-  new Tween(mesh.position, tweenGroup)
-    .to({ z: origin.z + 0.05 }, 60)
-    .easing(Easing.Quadratic.Out)
-    .chain(
-      new Tween(mesh.position, tweenGroup)
-        .to({ z: origin.z }, 100)
-        .easing(Easing.Quadratic.In)
-    )
-    .start();
+  // Small defensive knockback away from the player's facing direction
+  _playKnockback(m, 0.06, 60, 100);
 }
 
 function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spellElement = null) {
@@ -4758,7 +4810,11 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   }
 
-  // Standard hit flash and knockback logic below...
+  // Brief emissive hit flash (tinted by spell element when applicable)
+  const flashHex = (spellElement && ELEMENTS[spellElement]?.color)
+    ? parseInt(ELEMENTS[spellElement].color.replace('#', ''), 16)
+    : 0xbb4433;
+  _flashMonsterHit(mesh, flashHex, 95);
 
   if (m.mixer && m.actions.hit) {
     // If there are moving/idle animations, crossfade from the current one to hit
@@ -4771,18 +4827,8 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   }
 
-
-  // Small knockback
-  const origin = { z: mesh.position.z };
-  new Tween(mesh.position, tweenGroup)
-    .to({ z: origin.z + 0.18 }, 80)
-    .easing(Easing.Quadratic.Out)
-    .chain(
-      new Tween(mesh.position, tweenGroup)
-        .to({ z: origin.z }, 120)
-        .easing(Easing.Quadratic.In)
-    )
-    .start();
+  // Directional knockback away from the player's facing axis, returning strictly to tile center
+  _playKnockback(m, 0.18, 75, 115);
 }
 
 function _playDeathAnimation(m) {
