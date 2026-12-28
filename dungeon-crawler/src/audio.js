@@ -17,10 +17,84 @@ export function prefetchActionSounds() {
 }
 
 let audioCtx = null;
+function _readSavedVol(key, fallback = 1) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    const n = parseFloat(raw);
+    return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+let _musicMasterVol = _readSavedVol('musicVolume', 1);
+let _sfxMasterVol   = _readSavedVol('sfxVolume', 1);
+let _musicBus = null;
+let _sfxBus   = null;
+let _voiceDuckFactor = 1;
+
 function getCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
+}
+
+function _getMusicBus() {
+  const ctx = getCtx();
+  if (!_musicBus) {
+    _musicBus = ctx.createGain();
+    _musicBus.gain.value = _musicMasterVol * _musicDuckFactor * _voiceDuckFactor;
+    _musicBus.connect(ctx.destination);
+  }
+  return _musicBus;
+}
+
+function _getSfxBus() {
+  const ctx = getCtx();
+  if (!_sfxBus) {
+    _sfxBus = ctx.createGain();
+    _sfxBus.gain.value = _sfxMasterVol;
+    _sfxBus.connect(ctx.destination);
+  }
+  return _sfxBus;
+}
+
+function _rampMusicBus(fadeSec = 0.4) {
+  if (!_musicBus) return;
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    const target = _musicMasterVol * _musicDuckFactor * _voiceDuckFactor;
+    _musicBus.gain.cancelScheduledValues(now);
+    _musicBus.gain.setValueAtTime(_musicBus.gain.value, now);
+    _musicBus.gain.linearRampToValueAtTime(target, now + Math.max(0.02, fadeSec));
+  } catch (_) {}
+}
+
+export function getMusicVolume() { return _musicMasterVol; }
+export function getSfxVolume()   { return _sfxMasterVol; }
+
+export function setMusicVolume(val) {
+  _musicMasterVol = Math.min(1, Math.max(0, Number(val) || 0));
+  try { localStorage.setItem('musicVolume', String(_musicMasterVol)); } catch (_) {}
+  _rampMusicBus(0.08);
+}
+
+export function setSfxVolume(val) {
+  _sfxMasterVol = Math.min(1, Math.max(0, Number(val) || 0));
+  try { localStorage.setItem('sfxVolume', String(_sfxMasterVol)); } catch (_) {}
+  if (_sfxBus) {
+    try {
+      const ctx = getCtx();
+      _sfxBus.gain.setValueAtTime(_sfxMasterVol, ctx.currentTime);
+    } catch (_) {}
+  }
+}
+
+function _setVoiceDucking(ducked) {
+  _voiceDuckFactor = ducked ? 0.28 : 1;
+  _rampMusicBus(ducked ? 0.35 : 0.7);
 }
 
 const SOUND_MAP = {
@@ -131,7 +205,7 @@ export async function playActionSound(attackType) {
     gainNode.gain.value = 0.6; // Default Volume
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     // Play the sound!
     // The second parameter is the `offset` in seconds to start playing from.
@@ -163,7 +237,7 @@ export async function playCritSound(attackType) {
     gainNode.gain.value = 0.85; // Slightly louder than the normal 0.6
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0, def.offset || 0);
 
     // Also play the dedicated crit1 sound for non-ranged attacks.
@@ -177,7 +251,7 @@ export async function playCritSound(attackType) {
         const critGain = ctx.createGain();
         critGain.gain.value = 0.8;
         critSource.connect(critGain);
-        critGain.connect(ctx.destination);
+        critGain.connect(_getSfxBus());
         critSource.start(0);
       }
     }
@@ -199,7 +273,7 @@ export async function playHealSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -220,7 +294,7 @@ export async function playPortalSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -241,7 +315,7 @@ export async function playFloorPortalSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -277,7 +351,7 @@ export async function playKeyLockSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -298,7 +372,7 @@ export async function playGateOpeningSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -320,7 +394,7 @@ export async function playHitSound() {
     gainNode.gain.value = 0.7;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -346,7 +420,7 @@ export async function playPartyHitSound() {
     gainNode.gain.value = 0.85; // Slightly louder to be audible over arena music
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -381,7 +455,7 @@ export function playMissSound(volume = 0.18) {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(_getSfxBus());
     src.start(now);
   } catch (_) {}
 }
@@ -407,7 +481,7 @@ export async function playShieldBlockSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -428,7 +502,7 @@ export async function playGoldSound() {
     gainNode.gain.value = 0.8;
 
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
 
     source.start(0);
   } catch (err) {
@@ -466,7 +540,7 @@ export async function playBoneSound() {
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(_getSfxBus());
 
       osc.start(startTime);
       osc.stop(startTime + duration);
@@ -589,7 +663,7 @@ export function setZoneMusic(urlOrArray) {
 /**
  * Call this when a combat event occurs (hit or attack).
  */
-export function setInCombat(duration = 5.0) {
+export function setInCombat(duration = 12.0) {
   combatTimer = Math.max(combatTimer, duration);
 }
 
@@ -674,7 +748,7 @@ export async function playItemSound(itemName, slot = '') {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playItemSound failed:', err);
@@ -720,7 +794,7 @@ export async function playAlchemyFailSound() {
 
       source.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(_getSfxBus());
       source.start(t);
       source.stop(t + 0.13);
     }
@@ -746,7 +820,7 @@ export async function playSkillSound(name, volume = 0.7) {
     const gainNode = ctx.createGain();
     gainNode.gain.value = volume;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0, def.offset);
   } catch (err) {
     console.warn('[audio] playSkillSound failed:', err);
@@ -766,7 +840,7 @@ export async function playSpellCabinetSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playSpellCabinetSound failed:', err);
@@ -786,7 +860,7 @@ export async function playChestOpenSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playChestOpenSound failed:', err);
@@ -806,7 +880,7 @@ export async function playTreasurePileOpenSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 1.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playTreasurePileOpenSound failed:', err);
@@ -826,7 +900,7 @@ export async function playWeaponRackSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playWeaponRackSound failed:', err);
@@ -843,7 +917,7 @@ export async function playLevelUpSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.9;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playLevelUpSound failed:', err);
@@ -860,7 +934,7 @@ export async function playLevelUpConfirmSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.9;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playLevelUpConfirmSound failed:', err);
@@ -877,7 +951,7 @@ export async function playShopkeeperSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.85;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playShopkeeperSound failed:', err);
@@ -894,7 +968,7 @@ export async function playAnvilSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playAnvilSound failed:', err);
@@ -911,7 +985,7 @@ export async function playCraftFailSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.85;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playCraftFailSound failed:', err);
@@ -928,7 +1002,7 @@ export async function playCraftHqSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.9;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playCraftHqSound failed:', err);
@@ -946,7 +1020,7 @@ export async function playSoundByUrl(url, volume = 0.8, playbackRate = 1) {
     const gainNode = ctx.createGain();
     gainNode.gain.value = volume;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
     return source; // Return source so we can listen to onended
   } catch (err) {
@@ -1000,11 +1074,13 @@ export async function playQuestAudio(url, volume = 0.8) {
     }
     gainNode.gain.value = finalVolume;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
+    _setVoiceDucking(true);
     source.addEventListener('ended', () => {
       if (_questAudioSource === source) {
         _questAudioSource = null;
         _questAudioGain   = null;
+        _setVoiceDucking(false);
       }
     });
     source.start(0);
@@ -1024,6 +1100,7 @@ export function fadeOutQuestAudio(durationSec = 0.6) {
   _activeNpcId  = null;
   _activeNpcRow = null;
   _activeNpcCol = null;
+  _setVoiceDucking(false);
   if (!_questAudioSource || !_questAudioGain) return;
   const source   = _questAudioSource;
   const gainNode = _questAudioGain;
@@ -1075,7 +1152,8 @@ export async function playNpcDialogue(row, col, url, volume = 0.8, onEnded = nul
     }
     gainNode.gain.value = finalVolume;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
+    _setVoiceDucking(true);
     source.addEventListener('ended', () => {
       if (_questAudioSource === source) {
         _questAudioSource = null;
@@ -1083,6 +1161,7 @@ export async function playNpcDialogue(row, col, url, volume = 0.8, onEnded = nul
         _activeNpcId  = null;
         _activeNpcRow = null;
         _activeNpcCol = null;
+        _setVoiceDucking(false);
       }
       if (onEnded) onEnded();
     });
@@ -1143,11 +1222,42 @@ export function updateAudio(dt) {
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
-function _stopCurrent() {
-  if (musicSource) {
-    try { musicSource.stop(); } catch (_) { }
-    musicSource = null;
+// Track playback offset per exploration track so music resumes where it left off after combat
+const _trackResumeOffsets = new Map();
+let _currentTrackUrl = null;
+let _currentTrackStartedAt = 0;
+let _currentTrackOffset = 0;
+let _currentTrackDuration = 0;
+let _currentTrackIsCombat = false;
+
+function _stopCurrent(fadeSec = 0.75) {
+  if (!musicSource) return;
+  const oldSource = musicSource;
+  const oldGain = musicGainNode;
+  musicSource = null;
+  musicGainNode = null;
+
+  // Save exploration track position so returning from combat resumes smoothly
+  if (!_currentTrackIsCombat && _currentTrackUrl && _currentTrackDuration > 0) {
+    try {
+      const elapsed = Math.max(0, getCtx().currentTime - _currentTrackStartedAt);
+      const pos = (_currentTrackOffset + elapsed) % _currentTrackDuration;
+      _trackResumeOffsets.set(_currentTrackUrl, pos);
+    } catch (_) {}
   }
+
+  if (oldGain && fadeSec > 0) {
+    try {
+      const ctx = getCtx();
+      const now = ctx.currentTime;
+      oldGain.gain.cancelScheduledValues(now);
+      oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+      oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      oldSource.stop(now + fadeSec + 0.05);
+      return;
+    } catch (_) {}
+  }
+  try { oldSource.stop(); } catch (_) { }
 }
 
 function _switchToCombatMusic() {
@@ -1208,23 +1318,27 @@ async function _playTrack(url, loop, gen) {
   // re-fire setAmbientLevel once the context is running.
   if (ctx.state !== 'running') return;
 
-  // Stop whatever was playing (might have been set by a parallel call)
-  _stopCurrent();
+  // Crossfade out whatever was playing (might have been set by a parallel call)
+  _stopCurrent(0.75);
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = loop;
 
   const gainNode = ctx.createGain();
   _musicBaseGain = TRACK_VOLUME[url] ?? 0.3;
-  gainNode.gain.value = _musicBaseGain * _musicDuckFactor;
+  const now = ctx.currentTime;
+  const fadeInSec = 0.75;
+  gainNode.gain.setValueAtTime(0.001, now);
+  gainNode.gain.linearRampToValueAtTime(_musicBaseGain, now + fadeInSec);
 
   source.connect(gainNode);
-  gainNode.connect(ctx.destination);
+  gainNode.connect(_getMusicBus());
 
   source.onended = () => {
     // Only advance to the next track if we are still the active generation
     if (gen !== _musicGen) return;
     if (!isCombatMusicPlaying && !loop) {
+      _trackResumeOffsets.delete(url);
       if (_zonePlaylist) {
         _zonePlaylistIndex = (_zonePlaylistIndex + 1) % _zonePlaylist.length;
       } else {
@@ -1238,8 +1352,19 @@ async function _playTrack(url, loop, gen) {
   musicSource = source;
   musicGainNode = gainNode;
   const delaySec = url.includes('level-2-start.mp3') ? 2 : 0;
-  const offsetSec = url.includes('level4.mp3') ? 3 : 0;
-  source.start(ctx.currentTime + delaySec, offsetSec);
+  const defaultOffset = url.includes('level4.mp3') ? 3 : 0;
+  const resumeOffset = (!isCombatMusicPlaying && _trackResumeOffsets.has(url))
+    ? _trackResumeOffsets.get(url)
+    : defaultOffset;
+  const safeOffset = Math.min(resumeOffset, Math.max(0, buffer.duration - 0.5));
+
+  _currentTrackUrl = url;
+  _currentTrackStartedAt = now + delaySec;
+  _currentTrackOffset = safeOffset;
+  _currentTrackDuration = buffer.duration;
+  _currentTrackIsCombat = isCombatMusicPlaying;
+
+  source.start(now + delaySec, safeOffset);
 }
 
 /**
@@ -1247,15 +1372,7 @@ async function _playTrack(url, loop, gen) {
  */
 export function setMusicDucking(ducked, fadeSec = 0.5, factor = 0.12) {
   _musicDuckFactor = ducked ? factor : 1;
-  if (!musicGainNode) return;
-  try {
-    const ctx = getCtx();
-    const now = ctx.currentTime;
-    const target = _musicBaseGain * _musicDuckFactor;
-    musicGainNode.gain.cancelScheduledValues(now);
-    musicGainNode.gain.setValueAtTime(musicGainNode.gain.value, now);
-    musicGainNode.gain.linearRampToValueAtTime(target, now + fadeSec);
-  } catch (_) {}
+  _rampMusicBus(fadeSec);
 }
 
 // ── Title screen theme tune ──────────────────────────────────────────────────
@@ -1289,7 +1406,7 @@ export async function playThemeTune() {
     gainNode.gain.setValueAtTime(0, ctx.currentTime);
     gainNode.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 2);
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getMusicBus());
     source.start(0);
     _themeTuneSource = source;
     _themeTuneGain = gainNode;
@@ -1319,7 +1436,7 @@ export async function playInventorySortSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playInventorySortSound failed:', err);
@@ -1343,7 +1460,7 @@ export async function playTrapSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.9;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playTrapSound failed:', err);
@@ -1360,7 +1477,7 @@ export async function playLearntSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playLearntSound failed:', err);
@@ -1377,7 +1494,7 @@ export async function playRelicSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.85;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playRelicSound failed:', err);
@@ -1394,7 +1511,7 @@ export async function playSuccessSound() {
     const gainNode = ctx.createGain();
     gainNode.gain.value = 0.8;
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
   } catch (err) {
     console.warn('[audio] playSuccessSound failed:', err);
@@ -1435,7 +1552,7 @@ export async function setElementFloorSound(url) {
     gainNode.gain.setValueAtTime(0, ctx.currentTime);
     gainNode.gain.linearRampToValueAtTime(0.6, ctx.currentTime + 0.3);
     source.connect(gainNode);
-    gainNode.connect(ctx.destination);
+    gainNode.connect(_getSfxBus());
     source.start(0);
     _elementFloorSource = source;
     _elementFloorGain = gainNode;

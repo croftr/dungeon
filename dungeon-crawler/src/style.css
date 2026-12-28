@@ -1796,6 +1796,31 @@ body {
   margin-top: 6px;
 }
 
+.mm-setting-row--slider {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 0 2px;
+}
+
+.mm-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.mm-slider-val {
+  font-family: Georgia, serif;
+  font-size: 11px;
+  color: rgba(232, 200, 122, 0.75);
+}
+
+.mm-volume-slider {
+  width: 100%;
+  accent-color: #c8a84a;
+  cursor: pointer;
+}
+
 .mm-guides-list {
   display: flex;
   flex-direction: column;

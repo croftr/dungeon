@@ -1902,6 +1902,7 @@ function playAquaManVideo(onComplete) {
       clearInterval(fadeInterval);
       aquaManVideo.volume = startVol;
       aquaManOverlay.classList.add('hidden');
+      setZoneMusic(asset('/sounds/water.mp3'));
       if (_cb) { _cb(); _cb = null; }
     }, 1500);
   }
@@ -1911,7 +1912,6 @@ function playAquaManVideo(onComplete) {
 
   setTimeout(() => {
     aquaManOverlay.style.opacity = '1';
-    setZoneMusic(asset('/sounds/water.mp3'));
     aquaManVideo.play().catch(e => {
       console.warn("Aqua Man video play failed:", e);
       finishAquaManVideo();
@@ -2013,6 +2013,55 @@ function finishStairsVideo() {
 
 if (skipStairsBtn) skipStairsBtn.addEventListener('click', (e) => { e.stopPropagation(); finishStairsVideo(); });
 if (stairsVideoElement) stairsVideoElement.addEventListener('ended', finishStairsVideo);
+
+// ─────────────────────────────────────────────
+//  UNIVERSAL CUTSCENE GUARD
+//  Freezes player input + monster AI, ducks music, resets stale playback, and
+//  enables Esc/Space skip across every cutscene video overlay automatically.
+// ─────────────────────────────────────────────
+{
+  const _activeCutsceneVideos = new Set();
+
+  function _onAnyCutsceneKeydown(e) {
+    if (_activeCutsceneVideos.size === 0) return;
+    if (e.key !== 'Escape' && e.key !== ' ') return;
+    const activeVid = [..._activeCutsceneVideos][_activeCutsceneVideos.size - 1];
+    const overlay = activeVid?.closest('[id$="-video-overlay"]');
+    const skipBtn = overlay?.querySelector('[id^="skip-"]');
+    if (skipBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      skipBtn.click();
+    }
+  }
+  document.addEventListener('keydown', _onAnyCutsceneKeydown, true);
+
+  document.querySelectorAll('[id$="-video-overlay"] video').forEach((vid) => {
+    if (vid.id === 'battle-prep-video') return; // handled directly with Level 1 handoff
+    vid.addEventListener('play', () => {
+      if (vid.ended || (vid.duration && vid.currentTime >= vid.duration - 0.1)) {
+        vid.currentTime = 0;
+      }
+      _activeCutsceneVideos.add(vid);
+      setPlayerFrozen(true);
+      window._cutscenePlaying = true;
+      setMusicDucking(true, 0.4, 0.12);
+    });
+    const onStop = () => {
+      if (!_activeCutsceneVideos.delete(vid)) return;
+      if (_activeCutsceneVideos.size === 0) {
+        setMusicDucking(false, 0.9);
+        const loadOverlay = document.getElementById('level-load-overlay');
+        if (!loadOverlay?.classList.contains('visible')) {
+          setPlayerFrozen(false);
+          window._cutscenePlaying = false;
+        }
+      }
+    };
+    vid.addEventListener('pause', onStop);
+    vid.addEventListener('ended', onStop);
+  });
+}
 
 // ─────────────────────────────────────────────
 //  EGG TRANSPORT VIDEO OVERLAY

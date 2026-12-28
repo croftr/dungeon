@@ -4,6 +4,7 @@
 
 import { saveToNewSlot, renderSavesList, whyCantSave } from './save.js';
 import { openHelpPage } from './help-pages.js';
+import { getMusicVolume, setMusicVolume, getSfxVolume, setSfxVolume } from './audio.js';
 
 let _isOpen = false;
 
@@ -147,6 +148,20 @@ function _buildModal() {
               <label class="mm-setting-label" for="mm-help-toggle">Inline Help</label>
               <input type="checkbox" id="mm-help-toggle" class="mm-setting-checkbox">
             </div>
+            <div class="mm-setting-row mm-setting-row--slider">
+              <div class="mm-slider-head">
+                <label class="mm-setting-label" for="mm-music-vol">Music</label>
+                <span id="mm-music-vol-val" class="mm-slider-val">100%</span>
+              </div>
+              <input type="range" id="mm-music-vol" class="mm-volume-slider" min="0" max="100" step="5" value="100">
+            </div>
+            <div class="mm-setting-row mm-setting-row--slider">
+              <div class="mm-slider-head">
+                <label class="mm-setting-label" for="mm-sfx-vol">Sound FX</label>
+                <span id="mm-sfx-vol-val" class="mm-slider-val">100%</span>
+              </div>
+              <input type="range" id="mm-sfx-vol" class="mm-volume-slider" min="0" max="100" step="5" value="100">
+            </div>
           </div>
 
           <div class="mm-setting-block">
@@ -273,6 +288,32 @@ function _openMenu() {
   if (helpChk) {
     helpChk.checked = !!window.helpEnabled;
     helpChk.onchange = () => { window.helpEnabled = helpChk.checked; };
+  }
+
+  // Sync audio volume sliders
+  const musicSlider = document.getElementById('mm-music-vol');
+  const musicVal = document.getElementById('mm-music-vol-val');
+  if (musicSlider && musicVal) {
+    const pct = Math.round(getMusicVolume() * 100);
+    musicSlider.value = String(pct);
+    musicVal.textContent = `${pct}%`;
+    musicSlider.oninput = () => {
+      const p = parseInt(musicSlider.value, 10);
+      musicVal.textContent = `${p}%`;
+      setMusicVolume(p / 100);
+    };
+  }
+  const sfxSlider = document.getElementById('mm-sfx-vol');
+  const sfxVal = document.getElementById('mm-sfx-vol-val');
+  if (sfxSlider && sfxVal) {
+    const pct = Math.round(getSfxVolume() * 100);
+    sfxSlider.value = String(pct);
+    sfxVal.textContent = `${pct}%`;
+    sfxSlider.oninput = () => {
+      const p = parseInt(sfxSlider.value, 10);
+      sfxVal.textContent = `${p}%`;
+      setSfxVolume(p / 100);
+    };
   }
 
   // Sync layout cards
