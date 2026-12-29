@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { asset } from './assets.js';
-import { isJewelry } from './items.js';
+import { getItemDef, isJewelry } from './items.js';
 import { showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
 
 export function prefetchActionSounds() {
@@ -136,8 +136,20 @@ const ITEM_SOUNDS = {
   'spell-assigned': asset('/sounds/actions/spell-assinged.mp3'),
   'berry': asset('/sounds/actions/inventory-item.mp3'),
   'fungus': asset('/sounds/actions/fungus.mp3'),
-  'essence': asset('/sounds/actions/essence.mp3'),
+  'essence': asset('/sounds/items/essence.mp3'),
   'Mummified Hand': asset('/sounds/items/mummy-hand.mp3'),
+  'relic': asset('/sounds/items/relic.mp3'),
+  'cloth': asset('/sounds/items/cloth.mp3'),
+  'leather': asset('/sounds/items/leather.mp3'),
+  'metal-armour': asset('/sounds/items/metal-armour.mp3'),
+  'weapon-blade': asset('/sounds/items/weapon-blade.mp3'),
+  'weapon-blunt': asset('/sounds/items/weapon-blunt.mp3'),
+  'wood-bow': asset('/sounds/items/wood-bow.mp3'),
+  'shield': asset('/sounds/items/shield.mp3'),
+  'ammo': asset('/sounds/items/ammo.mp3'),
+  'key': asset('/sounds/items/key.mp3'),
+  'stone-ore': asset('/sounds/items/stone-ore.mp3'),
+  'organic-loot': asset('/sounds/items/organic-loot.mp3'),
 };
 
 const bufferCache = new Map();
@@ -691,52 +703,223 @@ const SKILL_SOUND_MAP = {
 };
 
 /**
+ * Resolve the inventory/interaction sound URL for an item name & optional slot.
+ * Exported for testing and reuse.
+ * @param {string} itemName
+ * @param {string} slot
+ * @returns {string|null}
+ */
+export function getItemSoundUrl(itemName, slot = '') {
+  if (!itemName) return null;
+  const lowerName = itemName.toLowerCase();
+  const def = getItemDef(itemName);
+  const effectiveSlot = slot || def?.slot || '';
+
+  // 1. Direct lookup (Gold Coins, Torch, Crystals, Ancient Sap/Core/Blood, Mummified Hand, etc.)
+  if (ITEM_SOUNDS[itemName]) return ITEM_SOUNDS[itemName];
+
+  // 2. Paper / parchment / scroll / schematics
+  if (
+    lowerName.includes('parchment') ||
+    effectiveSlot === 'parchment' ||
+    lowerName.includes('scroll') ||
+    lowerName.includes('schematics')
+  ) {
+    return ITEM_SOUNDS['scroll'];
+  }
+
+  // 3. Mummified Hand (case-insensitive fallback)
+  if (lowerName === 'mummified hand') {
+    return ITEM_SOUNDS['Mummified Hand'];
+  }
+
+  // 4. Potions, elixirs, glass vials & nectars
+  if (
+    lowerName.includes('potion') ||
+    lowerName.includes('elixir') ||
+    lowerName.includes('vial') ||
+    lowerName.includes('nectar') ||
+    effectiveSlot === 'potion' ||
+    def?.type === 'potion'
+  ) {
+    return ITEM_SOUNDS['potion'];
+  }
+
+  // 5. Books, tomes, manuals & spellbooks
+  if (
+    lowerName.includes('tome') ||
+    lowerName.includes('manual') ||
+    lowerName.includes('spellbook') ||
+    def?.type === 'stance-tome' ||
+    def?.type === 'trapper-manual' ||
+    def?.isSpellBook
+  ) {
+    return ITEM_SOUNDS['tome'];
+  }
+
+  // 6. Berries & sugar
+  if (itemName === 'Mana Berry' || itemName === 'Life Berry' || itemName === 'Fermented Sugar') {
+    return ITEM_SOUNDS['berry'];
+  }
+
+  // 7. Mushrooms / fungus
+  if (itemName === 'Ice Cap' || itemName === 'Rage Cap' || itemName === 'Rag Cap') {
+    return ITEM_SOUNDS['fungus'];
+  }
+
+  // 8. Essences
+  if (lowerName.endsWith('essence')) {
+    return ITEM_SOUNDS['essence'];
+  }
+
+  // 9. Jewelry (rings & neck)
+  if (isJewelry(itemName)) {
+    return asset('/sounds/actions/jewelary.mp3');
+  }
+
+  // 10. Relics
+  if (effectiveSlot === 'relic') {
+    return ITEM_SOUNDS['relic'];
+  }
+
+  // 11. Crystalline items
+  if (lowerName.includes('crystal') || lowerName.includes('aether-glass')) {
+    return ITEM_SOUNDS['Red Crystal'];
+  }
+
+  // 12. Keys
+  if (effectiveSlot === 'key' || lowerName.includes('key')) {
+    return ITEM_SOUNDS['key'];
+  }
+
+  // 13. Ammo (arrows & bolts)
+  if (effectiveSlot === 'ammo' || lowerName.includes('arrow') || lowerName.includes('bolt')) {
+    return ITEM_SOUNDS['ammo'];
+  }
+
+  // 14. Shields (wood vs metal)
+  if (lowerName.includes('shield') || lowerName.includes('buckler') || def?.weaponType === 'shield') {
+    if (lowerName.includes('wood') || lowerName.includes('bramblewood')) {
+      return ITEM_SOUNDS['wood-bow'];
+    }
+    return ITEM_SOUNDS['shield'];
+  }
+
+  // 15. Weapons (orbs, wooden staves/bows/clubs, blunt metal, blades)
+  if (effectiveSlot === 'hand' || effectiveSlot === 'bothHands' || def?.type === 'weapon') {
+    if (lowerName.includes('orb')) return ITEM_SOUNDS['stone-ore'];
+    if (lowerName.includes('staff') || lowerName.includes('bow') || lowerName.includes('club')) {
+      return ITEM_SOUNDS['wood-bow'];
+    }
+    if (lowerName.includes('mace') || lowerName.includes('hammer') || lowerName.includes('maul')) {
+      return ITEM_SOUNDS['weapon-blunt'];
+    }
+    return ITEM_SOUNDS['weapon-blade'];
+  }
+
+  // 16. Armor & clothing slots
+  const isArmorSlot = ['head', 'chest', 'hands', 'legs', 'feet', 'cloak', 'belt'].includes(effectiveSlot);
+  if (isArmorSlot) {
+    // Wooden armor (e.g. Heartwood Greaves)
+    if (lowerName.includes('heartwood')) {
+      return ITEM_SOUNDS['wood-bow'];
+    }
+
+    // Cloaks / drapes / pelts
+    if (effectiveSlot === 'cloak') {
+      if (lowerName.includes('chain') || lowerName.includes('plate')) {
+        return ITEM_SOUNDS['metal-armour'];
+      }
+      if (
+        lowerName.includes('scale') ||
+        lowerName.includes('ogre') ||
+        lowerName.includes('hide') ||
+        lowerName.includes('pelt') ||
+        lowerName.includes('bear')
+      ) {
+        return ITEM_SOUNDS['leather'];
+      }
+      return ITEM_SOUNDS['cloth'];
+    }
+
+    // Heavy / metal armour (plate, chain, iron, steel, heavy sets)
+    if (
+      lowerName.includes('plate') ||
+      lowerName.includes('chain') ||
+      lowerName.includes('iron') ||
+      lowerName.includes('steel') ||
+      lowerName.includes('cuirass') ||
+      lowerName.includes('gauntlet') ||
+      lowerName.includes('sabaton') ||
+      lowerName.includes('greave') ||
+      lowerName.includes('helm') ||
+      lowerName.includes('crest of the caw') ||
+      lowerName.includes('celestial vindicator') ||
+      lowerName.includes('ironpeak') ||
+      lowerName.includes('steel vanguard') ||
+      lowerName.includes('storm-reaver') ||
+      lowerName.includes('amethyst wardancer')
+    ) {
+      return ITEM_SOUNDS['metal-armour'];
+    }
+
+    // Leather, hide, fur, belts & boots
+    if (
+      effectiveSlot === 'belt' ||
+      lowerName.includes('leather') ||
+      lowerName.includes('hide') ||
+      lowerName.includes('scale') ||
+      lowerName.includes('crocodil') ||
+      lowerName.includes('ogre') ||
+      lowerName.includes('girdle') ||
+      lowerName.includes('pyro palms') ||
+      lowerName.includes('mountain stalker') ||
+      lowerName.includes('sylvan elderwood') ||
+      lowerName.includes("tracker's guise") ||
+      lowerName.includes('savage fury') ||
+      (lowerName.includes('boots') && !lowerName.includes("wizard's"))
+    ) {
+      return ITEM_SOUNDS['leather'];
+    }
+
+    // Cloth garments & robes
+    return ITEM_SOUNDS['cloth'];
+  }
+
+  // 17. Loot & crafting materials
+  if (lowerName.includes('iron ore') || lowerName.includes('lodestone')) {
+    return ITEM_SOUNDS['stone-ore'];
+  }
+  if (lowerName.includes('heartwood') || lowerName.includes('club')) {
+    return ITEM_SOUNDS['wood-bow'];
+  }
+  if (lowerName.includes('loin cloth') || lowerName.includes('cloth')) {
+    return ITEM_SOUNDS['cloth'];
+  }
+  if (lowerName.includes('scale') || lowerName.includes('hide')) {
+    return ITEM_SOUNDS['leather'];
+  }
+  if (
+    lowerName.includes('head') ||
+    lowerName.includes('talon') ||
+    lowerName.includes('horn') ||
+    lowerName.includes('flipper') ||
+    lowerName.includes('eyes') ||
+    lowerName.includes('slime')
+  ) {
+    return ITEM_SOUNDS['organic-loot'];
+  }
+
+  return null;
+}
+
+/**
  * Play a sound for a specific item interaction.
  * @param {string} itemName
  * @param {string} slot - used to identify if it's a potion
  */
 export async function playItemSound(itemName, slot = '') {
-  if (!itemName) return;
-  const lowerName = itemName.toLowerCase();
-  let url = ITEM_SOUNDS[itemName];
-
-  // Specific check for parchment/scroll sound
-  if (!url && (lowerName.includes('parchment') || slot === 'parchment' || lowerName.includes('scroll'))) {
-    url = ITEM_SOUNDS['scroll'];
-  }
-
-  if (!url && lowerName === 'mummified hand') {
-    url = ITEM_SOUNDS['Mummified Hand'];
-  }
-
-  if (!url && (lowerName.includes('potion') || lowerName.includes('elixir') || slot === 'potion')) {
-    url = ITEM_SOUNDS['potion'];
-  }
-
-  if (!url && lowerName.includes('tome')) {
-    url = ITEM_SOUNDS['tome'];
-  }
-
-  if (!url && itemName === 'Gold Coins') {
-    url = ITEM_SOUNDS['Gold Coins'];
-  }
-
-  if (!url && (itemName === 'Mana Berry' || itemName === 'Life Berry' || itemName === 'Fermented Sugar')) {
-    url = ITEM_SOUNDS['berry'];
-  }
-
-  if (!url && (itemName === 'Ice Cap' || itemName === 'Rag Cap')) {
-    url = ITEM_SOUNDS['fungus'];
-  }
-
-  if (!url && lowerName.endsWith('essence')) {
-    url = ITEM_SOUNDS['essence'];
-  }
-
-  if (!url && isJewelry(itemName)) {
-    url = asset('/sounds/actions/jewelary.mp3');
-  }
-
+  const url = getItemSoundUrl(itemName, slot);
   if (!url) return;
 
   const buffer = await getBuffer(url);

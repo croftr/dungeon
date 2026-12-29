@@ -1238,9 +1238,7 @@ function transferItem(fromIdx, toIdx, invIndex) {
 
   showMessage(`${from.name} gives ${item.name} to ${to.name}.`);
 
-  if (isJewelry(item.name)) {
-    playItemSound(item.name);
-  }
+  playItemSound(item.name, item.slot);
 
   // Refresh the current view
   renderModal(activeCharIndex);
@@ -2112,10 +2110,10 @@ function _equipItem(memberIndex, invIndex) {
     return;
   }
 
-  if (isJewelry(item.name)) {
-    playItemSound(item.name);
-  } else if (item.slot === 'relic') {
+  if (item.slot === 'relic') {
     playRelicSound();
+  } else {
+    playItemSound(item.name, item.slot);
   }
 
   updateEffectiveStats(m);
@@ -2192,6 +2190,7 @@ function _assignQuickslot(memberIndex, slotIdx, invIndex) {
   const displaced = m.quickslots[slotIdx];
   m.quickslots[slotIdx] = item;
   m.inventory[invIndex] = displaced;
+  playItemSound(item.name, item.slot);
   showMessage(`${item.name} assigned to Quick Slot ${slotIdx + 1}.`);
   renderModal(memberIndex);
   refreshPartyCards();
@@ -2276,6 +2275,7 @@ function _assignAmmoB(memberIndex, invIndex) {
   if (item.hq) newAmmo.hq = true;
   m.ammoB = newAmmo;
   m.inventory[invIndex] = displaced;
+  playItemSound(item.name, item.slot);
   showMessage(`${item.name} assigned to ammo slot B.`);
   renderModal(memberIndex);
   refreshPartyCards();
@@ -2798,7 +2798,6 @@ function _showContextMenu(cursorX, cursorY, invIndex) {
       if (!target.isDead) {
         row.addEventListener('click', () => {
           transferItem(activeCharIndex, targetIdx, _ctxInvIndex);
-          if (item && !isJewelry(item.name)) playItemSound(item.name);
           _hideContextMenu();
         });
       }
@@ -3264,8 +3263,10 @@ function onPaperdollSlotClick(e) {
     if (fi !== -1) m.inventory[fi] = d.hq ? { name: d.name, slot: d.slot, hq: true } : { name: d.name, slot: d.slot };
   });
 
-  if (isJewelry(item.name)) {
-    playItemSound(item.name);
+  if (item.slot === 'relic') {
+    playRelicSound();
+  } else {
+    playItemSound(item.name, item.slot);
   }
 
   updateEffectiveStats(m);
@@ -3352,9 +3353,7 @@ function _confirmDrop() {
     party[_dropPendingCharIndex].inventory[_dropPendingInvIndex] = null;
     addLogEntry({ type: 'item', subtype: 'drop', itemName: dropItem.name, time: Date.now() });
     showMessage(`Dropped ${dropItem.name}.`);
-    if (isJewelry(dropItem.name)) {
-      playItemSound(dropItem.name);
-    }
+    playItemSound(dropItem.name, dropItem.slot);
     renderModal(_dropPendingCharIndex);
   }
   _hideDropConfirm();
@@ -7112,6 +7111,7 @@ function _splitStack(memberIndex, invIndex) {
   const def = getItemDef(item.name);
   item.count = itemCount(item) - 1;
   m.inventory[free] = { name: item.name, slot: def?.slot ?? item.slot, count: 1 };
+  playItemSound(item.name, def?.slot ?? item.slot);
   renderModal(memberIndex);
   refreshPartyCards();
   return true;
