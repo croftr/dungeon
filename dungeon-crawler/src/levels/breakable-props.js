@@ -68,6 +68,30 @@ export const BREAKABLE_PROPS = {
         smashMessage: 'You smash the crates and urns into rubble!',
         smashSound: '/sounds/crate-urn-smash.mp3',
     },
+    iceCrystal: {
+        intactPath: '/items/props/ice-crystal.glb',
+        smashedPath: '/items/props/ice-crystal-smashed.glb',
+        scale: 0.68,
+        smashedScale: 0.72,
+        offsetY: 0.62,
+        smashedOffsetY: 0.16,
+        inspectText: 'A jagged cluster of glowing frost crystals humming with bitter cold.',
+        smashedInspectText: 'Glittering shards of shattered ice scattered across the stone.',
+        smashMessage: 'The ice crystals shatter into glittering shards!',
+        smashSound: '/sounds/ice-crystal-smash.mp3',
+    },
+    fungusPod: {
+        intactPath: '/items/props/fungus-pod.glb',
+        smashedPath: '/items/props/fungus-pod-smashed.glb',
+        scale: 0.74,
+        smashedScale: 0.68,
+        offsetY: 0.44,
+        smashedOffsetY: 0.38,
+        inspectText: 'A bulbous bioluminescent fungus pod pulsing softly in the damp.',
+        smashedInspectText: 'A ruptured fungus pod leaking dim spores onto the moss.',
+        smashMessage: 'The giant fungus pod bursts in a cloud of spores!',
+        smashSound: '/sounds/fungus-pod-smash.mp3',
+    },
 };
 
 /**

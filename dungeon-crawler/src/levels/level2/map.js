@@ -120,3 +120,53 @@ for (const [r, c] of CROW_FLOOR_CELLS) {
     for (let c = 32; c <= 36; c++) level2Map[r][c] = FLOOR;
   }
 }
+
+// ── Level 2 Expansion Wings (Option A — 50×58, ~839 walkable tiles) ──────────
+// Adds 5 quiet filler wings into unused perimeter/interior space while keeping
+// all existing Level 2 set-pieces, cutscenes, texture zones, chasm bridge,
+// cauldron wall, and Crow Realm mist portal at their exact coordinates.
+{
+  const COLS = level2Map[0].length;
+  while (level2Map.length < 50) level2Map.push(Array(COLS).fill(1));
+
+  const carveRect = (r1, c1, r2, c2, val = 0) => {
+    for (let r = r1; r <= r2; r++)
+      for (let c = c1; c <= c2; c++)
+        level2Map[r][c] = val;
+  };
+
+  // Wing 5: Entry / Room A quiet side antechamber (rows 1-2, cols 20-23)
+  carveRect(1, 20, 2, 23, 0);
+  level2Map[3][21] = 0;
+
+  // Wing 1: North-East Crypt Wing (branches east off row 4, col 23)
+  carveRect(4, 24, 4, 40, 0);
+  carveRect(1, 26, 2, 30, 0); level2Map[3][28] = 0;
+  carveRect(1, 34, 2, 39, 0); level2Map[3][36] = 0;
+  carveRect(1, 41, 5, 45, 0);
+
+  // Wing 2: Far-East Deep Halls (branches east off East Chasm Far Room at row 12, col 36)
+  carveRect(12, 37, 12, 41, 0);
+  carveRect(10, 42, 14, 48, 0);
+  level2Map[12][44] = 1; level2Map[12][46] = 1; // pillars
+  carveRect(15, 45, 27, 45, 0);
+  carveRect(17, 47, 20, 52, 0); level2Map[18][46] = 0;
+  carveRect(18, 39, 21, 43, 0); level2Map[19][44] = 0;
+  carveRect(24, 47, 28, 53, 0); level2Map[26][46] = 0;
+  carveRect(27, 40, 29, 44, 0);
+
+  // Wing 3: West-Mid Vaults (branches west off Treeman->Demon spine at row 25, col 16)
+  carveRect(25, 7, 25, 16, 0);
+  carveRect(21, 6, 23, 11, 0); level2Map[24][8] = 0;
+  carveRect(23, 2, 28, 6, 0); level2Map[25][4] = 1; // pillar
+  carveRect(29, 4, 33, 4, 0);
+  carveRect(31, 5, 34, 9, 0);
+
+  // Wing 4: Pit Undercroft Extension (extends Pit Back-Passage east from row 36, col 32)
+  carveRect(36, 33, 36, 48, 0);
+  carveRect(38, 35, 41, 40, 0); level2Map[37][37] = 0;
+  carveRect(38, 45, 42, 51, 0); level2Map[37][48] = 0; level2Map[40][48] = 1; // pillar
+  carveRect(37, 42, 45, 42, 0);
+  carveRect(44, 34, 47, 40, 0); level2Map[45][41] = 0;
+  carveRect(44, 44, 47, 50, 0); level2Map[45][43] = 0;
+}
