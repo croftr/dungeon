@@ -87,3 +87,49 @@ export const level3Map = [
 // fronted by a button; the walls have been removed so the portals stand exposed.
 level3Map[25][20] = 0; // flame alcove (bottom corridor)
 level3Map[19][19] = 0; // ice alcove (east corridor)
+
+// ── Level 3 Expansion Wings (49×53, ~840 walkable tiles) ─────────────────────
+// Keeps rows 0–27, cols 0–26 at their exact original coordinates (Swamp Room,
+// Cauldron wall, Minotaur room, East Crystal Bridge, Flame/Ice alcoves, Start)
+// and carves 3 Abyssal Crypt wings into the East (cols 27–51) and South (rows 28–47).
+{
+  const TARGET_ROWS = 49;
+  const TARGET_COLS = 53;
+  for (let r = 0; r < level3Map.length; r++) {
+    while (level3Map[r].length < TARGET_COLS) level3Map[r].push(1);
+  }
+  while (level3Map.length < TARGET_ROWS) level3Map.push(Array(TARGET_COLS).fill(1));
+
+  const carveRect = (r1, c1, r2, c2, val = 0) => {
+    for (let r = r1; r <= r2; r++)
+      for (let c = c1; c <= c2; c++)
+        level3Map[r][c] = val;
+  };
+
+  // 1. Far-East Abyssal Crypts (branches east off NE outer loop at (9, 20))
+  carveRect(9, 21, 9, 46, 0);
+  carveRect(3, 29, 6, 35, 0); level3Map[4][32] = 1; carveRect(7, 32, 8, 32, 0);
+  carveRect(3, 42, 6, 48, 0); level3Map[4][45] = 1; carveRect(7, 45, 8, 45, 0);
+  carveRect(10, 33, 28, 33, 0); // East inner spine
+  carveRect(10, 46, 38, 46, 0); // Far-east outer spine
+  carveRect(13, 36, 17, 42, 0); level3Map[15][38] = 1; level3Map[15][40] = 1;
+  carveRect(15, 34, 15, 35, 0); carveRect(15, 43, 15, 45, 0);
+  carveRect(20, 28, 24, 31, 0); level3Map[22][32] = 0;
+  carveRect(19, 48, 23, 51, 0); level3Map[21][47] = 0;
+
+  // 2. Southern Catacombs (branches south off SW (26, 3) & SE (26, 18))
+  carveRect(27, 3, 43, 3, 0);
+  carveRect(27, 18, 38, 18, 0);
+  carveRect(30, 5, 34, 11, 0); level3Map[32][7] = 1; level3Map[32][9] = 1; level3Map[32][4] = 0;
+  carveRect(31, 20, 35, 25, 0); level3Map[33][19] = 0;
+  carveRect(38, 3, 38, 46, 0); // Grand lower catacomb spine
+  carveRect(40, 5, 44, 10, 0); level3Map[42][7] = 1; level3Map[39][8] = 0;
+  // South-Central Vault (5-head guarded chamber: entry north (39..40,18), heads across row 43, chest at (45,18))
+  carveRect(41, 16, 45, 20, 0); carveRect(39, 18, 40, 18, 0);
+
+  // 3. South-East Deep Vaults
+  carveRect(29, 30, 34, 37, 0); level3Map[31][32] = 1; level3Map[31][35] = 1; carveRect(35, 33, 37, 33, 0);
+  carveRect(29, 40, 34, 44, 0); level3Map[31][45] = 0;
+  carveRect(40, 28, 44, 34, 0); level3Map[42][31] = 1; level3Map[39][31] = 0;
+  carveRect(40, 40, 44, 47, 0); level3Map[42][43] = 1; level3Map[39][44] = 0;
+}

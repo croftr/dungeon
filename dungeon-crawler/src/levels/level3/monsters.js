@@ -73,7 +73,8 @@ export const level3Monsters = [
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
-  inst(D.skeletonWarrior, 314, 10, 4,
+  // Relocated from NW corner room into the Far-East Crypt corridor (row 9, col 38)
+  inst(D.skeletonWarrior, 314, 9, 38,
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Triple_Combo_Attack_withSkin.glb'),
     asset('/monsters/skeleton-animation/attack.mp3'), 0.5, 0, 0, 3, null,
@@ -110,7 +111,8 @@ export const level3Monsters = [
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
-  inst(D.skeletonWarrior, 324, 10, 19,
+  // Relocated from NE corner room into the East-Central Pillared Vault (row 15, col 39)
+  inst(D.skeletonWarrior, 324, 15, 39,
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Triple_Combo_Attack_withSkin.glb'),
     asset('/monsters/skeleton-animation/attack.mp3'), 0.5, 0, 0, 3, null,
@@ -147,7 +149,8 @@ export const level3Monsters = [
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
-  inst(D.skeletonWarrior, 334, 26, 4,
+  // Relocated from SW corner room into the Southern Catacombs spine (row 38, col 11)
+  inst(D.skeletonWarrior, 334, 38, 11,
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Triple_Combo_Attack_withSkin.glb'),
     asset('/monsters/skeleton-animation/attack.mp3'), 0.5, 0, 0, 3, null,
@@ -184,7 +187,8 @@ export const level3Monsters = [
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
-  inst(D.skeletonWarrior, 344, 26, 19,
+  // Relocated from SE corner room into the SE Pillared Hall (row 32, col 33)
+  inst(D.skeletonWarrior, 344, 32, 33,
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Idle_withSkin.glb'),
     asset('/monsters/skeleton-animation/Meshy_AI_Animation_Triple_Combo_Attack_withSkin.glb'),
     asset('/monsters/skeleton-animation/attack.mp3'), 0.5, 0, 0, 3, null,
