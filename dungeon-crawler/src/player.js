@@ -508,6 +508,8 @@ export function initInput(camera) {
   };
 
   document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     const k = _normalizeKey(e.key);
     if (_moveKeyHandlers[k]) {
       e.preventDefault();

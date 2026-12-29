@@ -1056,8 +1056,6 @@ export function initObjects(scene, camera) {
                             level2Map[32][33] = CELL_FLOOR;
                             buildLevel(objectsGroup.parent);
                             showMessage("You hear mechanisms grinding. The pit is closed.");
-                        } else {
-                            showMessage("The hole is already closed.");
                         }
                     } else {
                         showMessage("You can't reach that from here.");
@@ -1542,7 +1540,6 @@ export function initObjects(scene, camera) {
                     drawMinimap();
                     updateStatus();
                     fadeOutQuestAudio(0.5);
-                    showMessage("You climb back up the ladder.");
                 } else {
                     showMessage("You are too far from the ladder.");
                 }
@@ -1575,7 +1572,6 @@ export function initObjects(scene, camera) {
                     if (obj.userData.itemName === 'Gold Coins') {
                         const amount = obj.userData.quantity || 1;
                         addGold(amount);
-                        showMessage(`Picked up ${amount} Gold Coins.`);
                         obj.parent.remove(obj);
                     } else {
                         {
@@ -1690,8 +1686,6 @@ export function initObjects(scene, camera) {
                             } else {
                                 showMessage(`The portcullis is locked. It needs a ${keyName}.`);
                             }
-                        } else {
-                            showMessage("The portcullis is already open.");
                         }
                     }
                 } else {
@@ -1756,7 +1750,6 @@ export function initObjects(scene, camera) {
                             _state.crystalShrineState = 2;
                             _swapCrystalShrine();
                             playSoundByUrl(asset('/items/crystal-shrine/crystal-portal.mp3'), 0.9);
-                            showMessage("The portal opens!");
                             if (window.playCrystalShrineRedBlueVideo) {
                                 window.playCrystalShrineRedBlueVideo(() => {
                                     if (_state.starterPortalEnabled && _state.level3PortalEnabled) {
@@ -5197,7 +5190,6 @@ export function openPortcullis(p, skipEverything = false) {
         _collections.openedTrialGates.add(`${p.gridCol},${p.gridRow}`);
     }
     if (!skipEverything) {
-        showMessage("The portcullis slowly grinds open...");
         playGateOpeningSound();
     }
 
@@ -5216,7 +5208,6 @@ export function closePortcullis(p, skipEverything = false) {
     if (!p.isOpen) return;
     p.isOpen = false;
     if (!skipEverything) {
-        showMessage("A portcullis slams shut!");
         playGateOpeningSound();
     }
 
@@ -6322,7 +6313,6 @@ function _buyItems() {
 
         if (spent > 0) {
             removeGold(spent);
-            showMessage(`Bought ${boughtItems.length} items for ${spent} gold.`);
             for (const entry of boughtItems) {
                 const displayName = entry.hq ? `HQ ${entry.name}` : entry.name;
                 addLogEntry({ type: 'item', subtype: 'buy', itemName: displayName, gold: _entryPrice(entry), time: Date.now() });
@@ -6505,7 +6495,6 @@ function _sellItems() {
     }
 
     addGold(total);
-    showMessage(`Sold ${totalUnits} item${totalUnits > 1 ? 's' : ''} for ${total} gold.`);
     for (const e of entries) {
         const displayName = e.hq ? `HQ ${e.name}` : e.name;
         addLogEntry({ type: 'item', subtype: 'sell', itemName: displayName, gold: _getMerchantSellPrice(e.name, !!e.hq) * e.stackQty, time: Date.now() });
@@ -6628,7 +6617,6 @@ function _sendChestItem(equip, slots, contents, slotIdx, itemDef, targetIdx) {
     if (isGold) {
         const amount = typeof entry === 'object' && entry.quantity ? entry.quantity : 1;
         addGold(amount);
-        showMessage(`Picked up ${amount} Gold Coins.`);
         contents[slotIdx] = null;
         const slot = slots[slotIdx];
         slot.innerHTML = '';

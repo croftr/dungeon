@@ -583,7 +583,6 @@ setCallbacks({
           window._cutscenePlaying = true;
           window.playStairsVideo(() => {
             window._cutscenePlaying = false;
-            showMessage("You climb the stairs back to the upper passage.");
           });
 
           // Teleport while the video is covering the screen

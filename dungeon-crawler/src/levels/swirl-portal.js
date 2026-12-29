@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../map.js';
+import { registerMinimapMarker } from '../minimap-markers.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SWIRL PORTAL  — flat floor teleport effect.
@@ -22,6 +23,7 @@ const SWIRL_VARIANTS = {
 };
 
 export function addSwirlPortal(scene, interactables, col, row, targetLevel, targetRow, targetCol, targetFacing, opts = {}) {
+    registerMinimapMarker({ type: 'portal', row, col });
     const v = SWIRL_VARIANTS[opts.variant] ?? SWIRL_VARIANTS.blue;
     const x = col * CELL;
     const z = row * CELL;

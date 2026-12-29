@@ -1,6 +1,8 @@
 import { dungeonMap, ROWS, COLS } from './map.js';
 import { player, FACING_ANGLES, FACING_NAMES } from './player.js';
 import { revealAround, getExploredSet } from './explored.js';
+import { getMinimapMarkers } from './minimap-markers.js';
+import { getMapNotesForLevel, getMapNote, setMapNote, deleteMapNote } from './map-notes.js';
 
 // ─────────────────────────────────────────────
 //  MINIMAP  (2D canvas overlay — hand-inked dungeon map + fog of war)
@@ -112,6 +114,523 @@ function _isSolidWall(r, c) {
   return cell === 1 || cell === 7;
 }
 
+// ─────────────────────────────────────────────
+//  HAND-INKED POINT-OF-INTEREST MARKERS
+// ─────────────────────────────────────────────
+
+function _drawPitMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.6, s * 0.36);
+  ctx.save();
+  // Dark pit abyss
+  ctx.fillStyle = 'rgba(6, 4, 3, 0.92)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warning bone-amber outer rim
+  ctx.strokeStyle = 'rgba(226, 152, 92, 0.90)';
+  ctx.lineWidth = Math.max(1.0, s * 0.11);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner downward spiral/ring
+  if (r >= 3.2) {
+    ctx.strokeStyle = 'rgba(210, 140, 86, 0.55)';
+    ctx.lineWidth = Math.max(0.7, s * 0.07);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.48, 0.3, Math.PI * 1.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function _drawPortcullisMarker(ctx, cx, cy, s, row, col, isClosed) {
+  // Determine corridor orientation: horizontal gate if walls are West & East
+  const horizontal = _isSolidWall(row, col - 1) && _isSolidWall(row, col + 1);
+  const half = Math.max(3.0, s * 0.42);
+  const thick = Math.max(1.1, s * 0.12);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (!horizontal) ctx.rotate(Math.PI / 2);
+
+  if (isClosed) {
+    // Dark backing for readability
+    ctx.strokeStyle = 'rgba(10, 6, 3, 0.90)';
+    ctx.lineWidth = thick * 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(half, 0);
+    ctx.stroke();
+
+    // Crossbar + 3 iron vertical bars
+    ctx.strokeStyle = '#e59a4c';
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(half, 0);
+    const barH = Math.max(2.0, s * 0.24);
+    for (const bx of [-half * 0.55, 0, half * 0.55]) {
+      ctx.moveTo(bx, -barH);
+      ctx.lineTo(bx, barH);
+    }
+    ctx.stroke();
+  } else {
+    // Opened portcullis: flanking gateposts with a clear open passage between
+    const postW = Math.max(1.5, s * 0.16);
+    const postH = Math.max(2.0, s * 0.24);
+    ctx.strokeStyle = 'rgba(10, 6, 3, 0.85)';
+    ctx.lineWidth = thick * 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-half, -postH); ctx.lineTo(-half, postH);
+    ctx.moveTo(-half, 0); ctx.lineTo(-half + postW, 0);
+    ctx.moveTo(half, -postH); ctx.lineTo(half, postH);
+    ctx.moveTo(half, 0); ctx.lineTo(half - postW, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(196, 174, 134, 0.72)';
+    ctx.lineWidth = Math.max(0.9, thick * 0.85);
+    ctx.beginPath();
+    ctx.moveTo(-half, -postH); ctx.lineTo(-half, postH);
+    ctx.moveTo(-half, 0); ctx.lineTo(-half + postW, 0);
+    ctx.moveTo(half, -postH); ctx.lineTo(half, postH);
+    ctx.moveTo(half, 0); ctx.lineTo(half - postW, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function _drawChestMarker(ctx, cx, cy, s, isEmpty, isPile) {
+  const w = Math.max(4.4, s * 0.54);
+  const h = Math.max(3.4, s * 0.40);
+  const lw = Math.max(0.9, s * 0.09);
+
+  ctx.save();
+  if (isPile) {
+    // Treasure pile: 3 tiny coins/mound dots when full, faint hollow ring when looted
+    const r = Math.max(1.4, s * 0.15);
+    const pts = [[-r * 0.9, r * 0.4], [r * 0.9, r * 0.4], [0, -r * 0.7]];
+    if (isEmpty) {
+      ctx.strokeStyle = 'rgba(155, 138, 112, 0.50)';
+      ctx.lineWidth = Math.max(0.8, lw * 0.8);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      for (const [dx, dy] of pts) {
+        ctx.fillStyle = '#f5cb5c';
+        ctx.strokeStyle = 'rgba(14, 9, 4, 0.92)';
+        ctx.lineWidth = Math.max(0.8, lw * 0.85);
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+
+  if (isEmpty) {
+    // Looted chest: faded open-lid silhouette
+    ctx.fillStyle = 'rgba(28, 22, 14, 0.55)';
+    ctx.strokeStyle = 'rgba(160, 142, 114, 0.58)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.rect(x, y + h * 0.15, w, h * 0.85);
+    ctx.fill();
+    ctx.stroke();
+    // Tilted open lid
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.15);
+    ctx.lineTo(x + w * 0.78, y - h * 0.25);
+    ctx.stroke();
+  } else {
+    // Full chest: bright gold box with dark ink outline, lid seam & clasp
+    ctx.fillStyle = '#f5cb5c';
+    ctx.strokeStyle = 'rgba(16, 10, 4, 0.95)';
+    ctx.lineWidth = lw * 1.15;
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.stroke();
+
+    // Lid seam & center clasp
+    ctx.strokeStyle = 'rgba(58, 34, 10, 0.9)';
+    ctx.lineWidth = Math.max(0.7, lw * 0.75);
+    ctx.beginPath();
+    ctx.moveTo(x, cy - h * 0.08);
+    ctx.lineTo(x + w, cy - h * 0.08);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff5cc';
+    ctx.fillRect(cx - lw * 0.65, cy - h * 0.16, lw * 1.3, lw * 1.4);
+  }
+  ctx.restore();
+}
+
+function _drawRackMarker(ctx, cx, cy, s, isEmpty) {
+  const r = Math.max(2.6, s * 0.34);
+  const lw = Math.max(1.0, s * 0.10);
+  ctx.save();
+  ctx.lineCap = 'round';
+  // Upright sword blade + crossguard
+  ctx.strokeStyle = 'rgba(12, 8, 4, 0.92)';
+  ctx.lineWidth = lw * 2.0;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx, cy + r);
+  ctx.moveTo(cx - r * 0.55, cy + r * 0.35);
+  ctx.lineTo(cx + r * 0.55, cy + r * 0.35);
+  ctx.stroke();
+
+  ctx.strokeStyle = isEmpty ? 'rgba(150, 134, 108, 0.48)' : '#e6d29a';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx, cy + r);
+  ctx.moveTo(cx - r * 0.55, cy + r * 0.35);
+  ctx.lineTo(cx + r * 0.55, cy + r * 0.35);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawCabinetMarker(ctx, cx, cy, s, isEmpty) {
+  const w = Math.max(4.4, s * 0.52);
+  const h = Math.max(3.2, s * 0.36);
+  const lw = Math.max(0.9, s * 0.09);
+  ctx.save();
+  // Open book / twin pages
+  ctx.fillStyle = isEmpty ? 'rgba(30, 24, 16, 0.45)' : 'rgba(148, 206, 255, 0.85)';
+  ctx.strokeStyle = isEmpty ? 'rgba(150, 134, 108, 0.52)' : 'rgba(12, 18, 26, 0.95)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.rect(cx - w / 2, cy - h / 2, w / 2, h);
+  ctx.rect(cx, cy - h / 2, w / 2, h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawDoorMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.6, s * 0.32);
+  const lw = Math.max(1.0, s * 0.10);
+  ctx.save();
+  // Arched doorway
+  ctx.fillStyle = '#dfa94b';
+  ctx.strokeStyle = 'rgba(14, 9, 4, 0.95)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.arc(cx, cy - r * 0.15, r * 0.78, Math.PI, 0);
+  ctx.lineTo(cx + r * 0.78, cy + r * 0.9);
+  ctx.lineTo(cx - r * 0.78, cy + r * 0.9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Doorknob dot
+  ctx.fillStyle = '#2a1808';
+  ctx.beginPath();
+  ctx.arc(cx + r * 0.32, cy + r * 0.25, Math.max(0.7, r * 0.16), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawPortalMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.8, s * 0.36);
+  ctx.save();
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.4);
+  grad.addColorStop(0, 'rgba(205, 170, 255, 0.85)');
+  grad.addColorStop(0.55, 'rgba(156, 108, 245, 0.45)');
+  grad.addColorStop(1, 'rgba(130, 80, 230, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#caa2ff';
+  ctx.lineWidth = Math.max(0.9, s * 0.10);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.75, 0.2, Math.PI * 1.7);
+  ctx.stroke();
+
+  ctx.fillStyle = '#f2e8ff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, Math.max(1.0, r * 0.28), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawCrystalMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.8, s * 0.36);
+  const lw = Math.max(0.9, s * 0.09);
+  ctx.save();
+  // Soft healing glow behind the crystal
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.5);
+  grad.addColorStop(0, 'rgba(94, 242, 200, 0.55)');
+  grad.addColorStop(1, 'rgba(94, 242, 200, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Faceted crystal spire
+  ctx.fillStyle = '#5ef2c8';
+  ctx.strokeStyle = 'rgba(8, 22, 18, 0.95)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 1.15);
+  ctx.lineTo(cx + r * 0.62, cy - r * 0.15);
+  ctx.lineTo(cx + r * 0.42, cy + r * 0.95);
+  ctx.lineTo(cx - r * 0.42, cy + r * 0.95);
+  ctx.lineTo(cx - r * 0.62, cy - r * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner bright facet glint
+  ctx.fillStyle = '#e6fff7';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 0.78);
+  ctx.lineTo(cx + r * 0.24, cy - r * 0.05);
+  ctx.lineTo(cx, cy + r * 0.45);
+  ctx.lineTo(cx - r * 0.24, cy - r * 0.05);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function _drawMerchantMarker(ctx, cx, cy, s, shopType) {
+  const r = Math.max(2.6, s * 0.33);
+  const lw = Math.max(0.95, s * 0.10);
+  ctx.save();
+
+  if (shopType === 'weapons') {
+    // Crossed blades in warm polished steel-gold
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(12, 8, 4, 0.95)';
+    ctx.lineWidth = lw * 2.1;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.85, cy - r * 0.85); ctx.lineTo(cx + r * 0.85, cy + r * 0.85);
+    ctx.moveTo(cx + r * 0.85, cy - r * 0.85); ctx.lineTo(cx - r * 0.85, cy + r * 0.85);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ecd58c';
+    ctx.lineWidth = lw * 1.05;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.85, cy - r * 0.85); ctx.lineTo(cx + r * 0.85, cy + r * 0.85);
+    ctx.moveTo(cx + r * 0.85, cy - r * 0.85); ctx.lineTo(cx - r * 0.85, cy + r * 0.85);
+    ctx.stroke();
+  } else if (shopType === 'potions') {
+    // Ruby-rose healing potion bottle
+    ctx.fillStyle = '#f06478';
+    ctx.strokeStyle = 'rgba(20, 6, 10, 0.95)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(cx, cy + r * 0.24, r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e8c88a';
+    ctx.fillRect(cx - r * 0.26, cy - r * 0.95, r * 0.52, r * 0.62);
+    ctx.strokeRect(cx - r * 0.26, cy - r * 0.95, r * 0.52, r * 0.62);
+    // Bottle glint
+    ctx.fillStyle = '#ffdce2';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.22, cy + r * 0.1, Math.max(0.7, r * 0.18), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (shopType === 'stances') {
+    // Golden-violet arcane scroll / tome
+    ctx.fillStyle = '#d49eff';
+    ctx.strokeStyle = 'rgba(18, 10, 26, 0.95)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.rect(cx - r * 0.78, cy - r * 0.62, r * 1.56, r * 1.24);
+    ctx.fill();
+    ctx.stroke();
+    // Scroll tie band
+    ctx.strokeStyle = '#ffe596';
+    ctx.lineWidth = Math.max(0.8, lw * 0.85);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r * 0.62);
+    ctx.lineTo(cx, cy + r * 0.62);
+    ctx.stroke();
+  } else if (shopType === 'barnaby') {
+    // Warm amber essence gem
+    ctx.fillStyle = '#f2a048';
+    ctx.strokeStyle = 'rgba(22, 10, 4, 0.95)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.85, cy);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.85, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff0c4';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(0.8, r * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Generic merchant coin circle
+    ctx.fillStyle = '#82d98e';
+    ctx.strokeStyle = 'rgba(10, 18, 12, 0.92)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.85, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e8ffe8';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(0.7, r * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function _drawNpcMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.4, s * 0.28);
+  const lw = Math.max(0.9, s * 0.09);
+  ctx.save();
+  ctx.fillStyle = '#9ee2b2';
+  ctx.strokeStyle = 'rgba(10, 18, 12, 0.92)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 1.1);
+  ctx.lineTo(cx + r * 0.95, cy);
+  ctx.lineTo(cx, cy + r * 1.1);
+  ctx.lineTo(cx - r * 0.95, cy);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawAnvilMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.6, s * 0.32);
+  const lw = Math.max(0.9, s * 0.09);
+  ctx.save();
+  ctx.fillStyle = '#e88d4f';
+  ctx.strokeStyle = 'rgba(16, 8, 4, 0.95)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 1.1, cy - r * 0.55);
+  ctx.lineTo(cx + r * 1.1, cy - r * 0.55);
+  ctx.lineTo(cx + r * 0.55, cy + r * 0.15);
+  ctx.lineTo(cx + r * 0.85, cy + r * 0.75);
+  ctx.lineTo(cx - r * 0.85, cy + r * 0.75);
+  ctx.lineTo(cx - r * 0.55, cy + r * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function _drawAlchemyMarker(ctx, cx, cy, s) {
+  const r = Math.max(2.4, s * 0.30);
+  const lw = Math.max(0.9, s * 0.09);
+  ctx.save();
+  ctx.fillStyle = '#62d8b4';
+  ctx.strokeStyle = 'rgba(8, 20, 16, 0.95)';
+  ctx.lineWidth = lw;
+  // Round-bottom flask
+  ctx.beginPath();
+  ctx.arc(cx, cy + r * 0.22, r * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Flask neck
+  ctx.fillRect(cx - r * 0.24, cy - r * 0.95, r * 0.48, r * 0.65);
+  ctx.strokeRect(cx - r * 0.24, cy - r * 0.95, r * 0.48, r * 0.65);
+  ctx.restore();
+}
+
+/**
+ * Distinct player-placed note / marker pin (vivid crimson wax-seal teardrop
+ * so user notes stand out unmistakably from all dungeon-generated markers).
+ */
+function _drawPlayerNoteMarker(ctx, cx, cy, s, icon = 'note') {
+  const r = Math.max(3.4, s * 0.36);
+  const lw = Math.max(1.1, s * 0.10);
+  const headY = cy - r * 0.35;
+  const tipY = cy + r * 0.92;
+
+  ctx.save();
+
+  // Subtle crimson glow halo so notes pop even in compact minimap view
+  const halo = ctx.createRadialGradient(cx, headY, r * 0.3, cx, headY, r * 1.65);
+  halo.addColorStop(0, 'rgba(255, 76, 108, 0.42)');
+  halo.addColorStop(1, 'rgba(255, 76, 108, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, headY, r * 1.65, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Teardrop map-pin silhouette
+  ctx.fillStyle = '#ff4866';
+  ctx.strokeStyle = 'rgba(22, 4, 8, 0.96)';
+  ctx.lineWidth = lw;
+  ctx.beginPath();
+  ctx.arc(cx, headY, r * 0.78, Math.PI * 0.82, Math.PI * 0.18, false);
+  ctx.lineTo(cx, tipY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner symbol distinguishing pin types
+  ctx.fillStyle = '#fff3d6';
+  ctx.strokeStyle = '#fff3d6';
+  if (icon === 'danger') {
+    // Exclamation mark
+    ctx.lineWidth = Math.max(1.0, r * 0.24);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, headY - r * 0.36);
+    ctx.lineTo(cx, headY + r * 0.08);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, headY + r * 0.34, Math.max(0.7, r * 0.13), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (icon === 'star') {
+    // 4-point star
+    const sr = r * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(cx, headY - sr);
+    ctx.lineTo(cx + sr * 0.32, headY - sr * 0.32);
+    ctx.lineTo(cx + sr, headY);
+    ctx.lineTo(cx + sr * 0.32, headY + sr * 0.32);
+    ctx.lineTo(cx, headY + sr);
+    ctx.lineTo(cx - sr * 0.32, headY + sr * 0.32);
+    ctx.lineTo(cx - sr, headY);
+    ctx.lineTo(cx - sr * 0.32, headY - sr * 0.32);
+    ctx.closePath();
+    ctx.fill();
+  } else if (icon === 'key') {
+    // Small key ring + bit
+    ctx.lineWidth = Math.max(0.9, r * 0.2);
+    ctx.beginPath();
+    ctx.arc(cx, headY - r * 0.18, r * 0.22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, headY + r * 0.04);
+    ctx.lineTo(cx, headY + r * 0.44);
+    ctx.lineTo(cx + r * 0.22, headY + r * 0.44);
+    ctx.stroke();
+  } else {
+    // Crisp ivory pin center dot
+    ctx.beginPath();
+    ctx.arc(cx, headY, Math.max(1.1, r * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 // Drive sizing through a CSS custom property on the wrap. The wrap's CSS pins
 // its width to --mm-size and the status bar above naturally stretches to the
 // same width; the viewport inside is width:100% + aspect-ratio:1/1 so it stays
@@ -184,6 +703,195 @@ export function initMinimap() {
   document.getElementById('minimap-btn')?.addEventListener('click', () => toggleMinimap());
 
   _initPanDrag();
+  _initNoteUI();
+}
+
+// ─────────────────────────────────────────────
+//  PLAYER MAP NOTES UI  (expanded/fullscreen mode only)
+// ─────────────────────────────────────────────
+const NOTE_ICON_OPTIONS = [
+  { id: 'note',   label: 'Pin',    glyph: '●' },
+  { id: 'star',   label: 'Star',   glyph: '★' },
+  { id: 'danger', label: 'Danger', glyph: '!' },
+  { id: 'key',    label: 'Key',    glyph: '⚷' },
+];
+
+let _noteEditorOpen = false;
+let _noteEditorCell = null; // { level, row, col }
+let _noteEditorIcon = 'note';
+
+function _initNoteUI() {
+  const wrap = document.getElementById('minimap-wrap');
+  if (!wrap) return;
+
+  // Fullscreen-only subtle instruction strip
+  if (!document.getElementById('mm-note-hint')) {
+    const hint = document.createElement('div');
+    hint.id = 'mm-note-hint';
+    hint.textContent = 'Click map to add or edit notes · Hover pins to read';
+    wrap.appendChild(hint);
+  }
+
+  // Hover tooltip (expanded mode only)
+  if (!document.getElementById('mm-note-tooltip')) {
+    const tip = document.createElement('div');
+    tip.id = 'mm-note-tooltip';
+    wrap.appendChild(tip);
+  }
+
+  // Note editor popover (expanded mode only)
+  if (!document.getElementById('mm-note-editor')) {
+    const ed = document.createElement('div');
+    ed.id = 'mm-note-editor';
+    ed.innerHTML = `
+      <div class="mm-ne-header">
+        <span class="mm-ne-title" id="mm-ne-title">Map Note</span>
+        <button type="button" class="mm-ne-close" id="mm-ne-close" title="Cancel">✕</button>
+      </div>
+      <div class="mm-ne-icons" id="mm-ne-icons">
+        ${NOTE_ICON_OPTIONS.map(o =>
+          `<button type="button" class="mm-ne-icon-btn" data-icon="${o.id}" title="${o.label}">${o.glyph}<span>${o.label}</span></button>`
+        ).join('')}
+      </div>
+      <textarea id="mm-ne-input" maxlength="140" rows="3" placeholder="Write a dungeon note…"></textarea>
+      <div class="mm-ne-actions">
+        <button type="button" class="mm-ne-btn mm-ne-delete" id="mm-ne-delete">Delete</button>
+        <div class="mm-ne-actions-right">
+          <button type="button" class="mm-ne-btn mm-ne-cancel" id="mm-ne-cancel">Cancel</button>
+          <button type="button" class="mm-ne-btn mm-ne-save" id="mm-ne-save">Save</button>
+        </div>
+      </div>
+    `;
+    wrap.appendChild(ed);
+
+    // Prevent clicks/keys inside the editor from dragging the map or moving the party
+    ed.addEventListener('mousedown', (e) => e.stopPropagation());
+    ed.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        _closeNoteEditor();
+      } else if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        _saveNoteEditor();
+      }
+    });
+
+    ed.querySelector('#mm-ne-icons')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.mm-ne-icon-btn');
+      if (!btn) return;
+      _noteEditorIcon = btn.dataset.icon || 'note';
+      _syncNoteIconButtons();
+    });
+
+    ed.querySelector('#mm-ne-close')?.addEventListener('click', _closeNoteEditor);
+    ed.querySelector('#mm-ne-cancel')?.addEventListener('click', _closeNoteEditor);
+    ed.querySelector('#mm-ne-save')?.addEventListener('click', _saveNoteEditor);
+    ed.querySelector('#mm-ne-delete')?.addEventListener('click', () => {
+      if (_noteEditorCell) {
+        deleteMapNote(_noteEditorCell.level, _noteEditorCell.row, _noteEditorCell.col);
+        drawMinimap();
+      }
+      _closeNoteEditor();
+    });
+  }
+}
+
+function _syncNoteIconButtons() {
+  const container = document.getElementById('mm-ne-icons');
+  if (!container) return;
+  container.querySelectorAll('.mm-ne-icon-btn').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.icon === _noteEditorIcon);
+  });
+}
+
+function _openNoteEditor(row, col) {
+  if (!isFullscreen) return;
+  _hideNoteTooltip();
+  const ed = document.getElementById('mm-note-editor');
+  const titleEl = document.getElementById('mm-ne-title');
+  const input = document.getElementById('mm-ne-input');
+  const delBtn = document.getElementById('mm-ne-delete');
+  if (!ed || !input) return;
+
+  const level = window.currentLevel ?? 0;
+  const existing = getMapNote(level, row, col);
+  _noteEditorCell = { level, row, col };
+  _noteEditorIcon = existing?.icon ?? 'note';
+  _noteEditorOpen = true;
+
+  if (titleEl) titleEl.textContent = `Map Note (${col}, ${row})`;
+  input.value = existing?.text ?? '';
+  if (delBtn) delBtn.style.display = existing ? 'inline-block' : 'none';
+  _syncNoteIconButtons();
+
+  ed.classList.add('is-open');
+  requestAnimationFrame(() => {
+    input.focus();
+    input.select();
+  });
+}
+
+function _saveNoteEditor() {
+  if (!_noteEditorCell) return;
+  const input = document.getElementById('mm-ne-input');
+  const text = input ? input.value : '';
+  setMapNote(_noteEditorCell.level, _noteEditorCell.row, _noteEditorCell.col, text, _noteEditorIcon);
+  _closeNoteEditor();
+  drawMinimap();
+}
+
+function _closeNoteEditor() {
+  _noteEditorOpen = false;
+  _noteEditorCell = null;
+  const ed = document.getElementById('mm-note-editor');
+  if (ed) ed.classList.remove('is-open');
+}
+
+function _hideNoteTooltip() {
+  const tip = document.getElementById('mm-note-tooltip');
+  if (tip) tip.classList.remove('is-visible');
+}
+
+function _clientToGridCell(clientX, clientY) {
+  const canvas = document.getElementById('minimap');
+  if (!canvas) return null;
+  const rect = canvas.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+  const col = Math.floor(x / MM_CELL);
+  const row = Math.floor(y / MM_CELL);
+  if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return null;
+  return { row, col };
+}
+
+function _updateNoteTooltip(clientX, clientY) {
+  if (!isFullscreen || _noteEditorOpen) {
+    _hideNoteTooltip();
+    return;
+  }
+  const tip = document.getElementById('mm-note-tooltip');
+  const wrap = document.getElementById('minimap-wrap');
+  if (!tip || !wrap) return;
+
+  const cell = _clientToGridCell(clientX, clientY);
+  if (!cell) { _hideNoteTooltip(); return; }
+
+  const note = getMapNote(window.currentLevel ?? 0, cell.row, cell.col);
+  if (!note) { _hideNoteTooltip(); return; }
+
+  const iconMeta = NOTE_ICON_OPTIONS.find(o => o.id === note.icon) ?? NOTE_ICON_OPTIONS[0];
+  const bodyText = note.text || `${iconMeta.label} marker`;
+  tip.innerHTML = `<div class="mm-nt-body"></div><div class="mm-nt-sub">Click pin to edit</div>`;
+  tip.querySelector('.mm-nt-body').textContent = `${iconMeta.glyph} ${bodyText}`;
+
+  const wrapRect = wrap.getBoundingClientRect();
+  const localX = clientX - wrapRect.left + 14;
+  const localY = clientY - wrapRect.top - 10;
+  tip.style.left = Math.min(localX, wrapRect.width - 220) + 'px';
+  tip.style.top = Math.max(12, localY) + 'px';
+  tip.classList.add('is-visible');
 }
 
 export function toggleMinimap() {
@@ -202,30 +910,49 @@ function _initPanDrag() {
   if (!vp) return;
 
   let dragging = false;
+  let movedDist = 0;
   let dragStart = { x: 0, y: 0 };
   let dragStartPan = { x: 0, y: 0 };
 
   vp.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     dragging = true;
+    movedDist = 0;
     dragStart = { x: e.clientX, y: e.clientY };
     dragStartPan = { ...panOffset };
     vp.classList.add('is-dragging');
+    _hideNoteTooltip();
     e.preventDefault();
   });
 
   document.addEventListener('mousemove', (e) => {
     if (!dragging) return;
-    panOffset.x = dragStartPan.x + (e.clientX - dragStart.x);
-    panOffset.y = dragStartPan.y + (e.clientY - dragStart.y);
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+    panOffset.x = dragStartPan.x + dx;
+    panOffset.y = dragStartPan.y + dy;
     _centerCanvas();
   });
 
-  document.addEventListener('mouseup', () => {
+  document.addEventListener('mouseup', (e) => {
     if (!dragging) return;
     dragging = false;
     vp.classList.remove('is-dragging');
+
+    // Clean click (not a pan drag) in expanded view opens the map note editor
+    if (isFullscreen && movedDist < 5) {
+      const cell = _clientToGridCell(e.clientX, e.clientY);
+      if (cell) _openNoteEditor(cell.row, cell.col);
+    }
   });
+
+  // Hover tooltips for player notes (expanded view only)
+  vp.addEventListener('mousemove', (e) => {
+    if (dragging) return;
+    _updateNoteTooltip(e.clientX, e.clientY);
+  });
+  vp.addEventListener('mouseleave', () => _hideNoteTooltip());
 
   vp.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
@@ -275,6 +1002,8 @@ export function toggleFullscreen() {
     _setViewport(size);
     if (btn) btn.title = 'Exit Fullscreen';
   } else {
+    _closeNoteEditor();
+    _hideNoteTooltip();
     _setViewport(displaySize);
     if (btn) btn.title = 'Fullscreen';
   }
@@ -368,24 +1097,14 @@ export function drawMinimap() {
 
         if (cell === 6) {
           // Hand-drawn stair steps
-          mmCtx.strokeStyle = 'rgba(235, 215, 175, 0.55)';
-          mmCtx.lineWidth = Math.max(0.6, MM_CELL * 0.07);
+          mmCtx.strokeStyle = 'rgba(235, 215, 175, 0.68)';
+          mmCtx.lineWidth = Math.max(0.75, MM_CELL * 0.08);
           mmCtx.beginPath();
           for (let s = -1; s <= 1; s++) {
             const sy = cy + s * MM_CELL * 0.22;
             mmCtx.moveTo(cx - MM_CELL * 0.28, sy);
             mmCtx.lineTo(cx + MM_CELL * 0.28, sy);
           }
-          mmCtx.stroke();
-        } else if (cell === 4) {
-          // Closed portcullis cross-bars
-          mmCtx.strokeStyle = 'rgba(220, 195, 150, 0.72)';
-          mmCtx.lineWidth = Math.max(0.8, MM_CELL * 0.09);
-          mmCtx.beginPath();
-          mmCtx.moveTo(cx - MM_CELL * 0.26, cy - MM_CELL * 0.26);
-          mmCtx.lineTo(cx + MM_CELL * 0.26, cy + MM_CELL * 0.26);
-          mmCtx.moveTo(cx + MM_CELL * 0.26, cy - MM_CELL * 0.26);
-          mmCtx.lineTo(cx - MM_CELL * 0.26, cy + MM_CELL * 0.26);
           mmCtx.stroke();
         } else if (cell === 0) {
           // Occasional faint parchment stipple / stone fleck (replaces crisp digital grid)
@@ -503,6 +1222,80 @@ export function drawMinimap() {
       }
       mmCtx.stroke();
     }
+  }
+
+  // ── PASS 4.5: Discovered point-of-interest markers (pits, gates, chests, doors, portals, NPCs, stations) ──
+  const drawnPortcullises = new Set();
+
+  // Map-grid pits (CELL_HOLE = 5) on explored tiles
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!isExplored(r, c)) continue;
+      const cell = dungeonMap[r][c];
+      if (cell === 5) {
+        _drawPitMarker(mmCtx, c * MM_CELL + MM_CELL / 2, r * MM_CELL + MM_CELL / 2, MM_CELL);
+      }
+    }
+  }
+
+  // Registered object markers on explored tiles
+  const markers = getMinimapMarkers();
+  for (const m of markers) {
+    if (!isExplored(m.row, m.col)) continue;
+    const mx = m.col * MM_CELL + MM_CELL / 2;
+    const my = m.row * MM_CELL + MM_CELL / 2;
+
+    if (m.type === 'portcullis') {
+      const key = `${m.row},${m.col}`;
+      drawnPortcullises.add(key);
+      const isClosed = dungeonMap[m.row]?.[m.col] === 4;
+      _drawPortcullisMarker(mmCtx, mx, my, MM_CELL, m.row, m.col, isClosed);
+    } else if (m.type === 'chest' || m.type === 'treasure-pile') {
+      const empty = typeof m.isEmpty === 'function' ? m.isEmpty() : false;
+      _drawChestMarker(mmCtx, mx, my, MM_CELL, empty, m.type === 'treasure-pile');
+    } else if (m.type === 'rack') {
+      const empty = typeof m.isEmpty === 'function' ? m.isEmpty() : false;
+      _drawRackMarker(mmCtx, mx, my, MM_CELL, empty);
+    } else if (m.type === 'cabinet') {
+      const empty = typeof m.isEmpty === 'function' ? m.isEmpty() : false;
+      _drawCabinetMarker(mmCtx, mx, my, MM_CELL, empty);
+    } else if (m.type === 'door') {
+      _drawDoorMarker(mmCtx, mx, my, MM_CELL);
+    } else if (m.type === 'portal') {
+      _drawPortalMarker(mmCtx, mx, my, MM_CELL);
+    } else if (m.type === 'crystal') {
+      _drawCrystalMarker(mmCtx, mx, my, MM_CELL);
+    } else if (m.type === 'merchant') {
+      _drawMerchantMarker(mmCtx, mx, my, MM_CELL, m.shopType);
+    } else if (m.type === 'npc') {
+      _drawNpcMarker(mmCtx, mx, my, MM_CELL);
+    } else if (m.type === 'anvil') {
+      _drawAnvilMarker(mmCtx, mx, my, MM_CELL);
+    } else if (m.type === 'alchemy') {
+      _drawAlchemyMarker(mmCtx, mx, my, MM_CELL);
+    }
+  }
+
+  // Fallback: any CELL_PORTCULLIS (4) cell in dungeonMap without an explicit marker
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (dungeonMap[r][c] === 4 && isExplored(r, c) && !drawnPortcullises.has(`${r},${c}`)) {
+        _drawPortcullisMarker(mmCtx, c * MM_CELL + MM_CELL / 2, r * MM_CELL + MM_CELL / 2, MM_CELL, r, c, true);
+      }
+    }
+  }
+
+  // ── PASS 4.7: Player-placed notes & pins (distinct crimson wax-seal markers) ──
+  const playerNotes = getMapNotesForLevel(levelNum);
+  for (const note of playerNotes) {
+    if (note.row < 0 || note.row >= ROWS || note.col < 0 || note.col >= COLS) continue;
+    _drawPlayerNoteMarker(
+      mmCtx,
+      note.col * MM_CELL + MM_CELL / 2,
+      note.row * MM_CELL + MM_CELL / 2,
+      MM_CELL,
+      note.icon
+    );
   }
 
   // ── PASS 5: Player marker — high-contrast arcane cyan beacon + vision cone ──

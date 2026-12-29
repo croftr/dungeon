@@ -1236,8 +1236,6 @@ function transferItem(fromIdx, toIdx, invIndex) {
   from.inventory[invIndex] = null;
   to.inventory[freePos] = item;
 
-  showMessage(`${from.name} gives ${item.name} to ${to.name}.`);
-
   playItemSound(item.name, item.slot);
 
   // Refresh the current view
@@ -2191,7 +2189,6 @@ function _assignQuickslot(memberIndex, slotIdx, invIndex) {
   m.quickslots[slotIdx] = item;
   m.inventory[invIndex] = displaced;
   playItemSound(item.name, item.slot);
-  showMessage(`${item.name} assigned to Quick Slot ${slotIdx + 1}.`);
   renderModal(memberIndex);
   refreshPartyCards();
 }
@@ -2276,7 +2273,6 @@ function _assignAmmoB(memberIndex, invIndex) {
   m.ammoB = newAmmo;
   m.inventory[invIndex] = displaced;
   playItemSound(item.name, item.slot);
-  showMessage(`${item.name} assigned to ammo slot B.`);
   renderModal(memberIndex);
   refreshPartyCards();
 }
@@ -2602,7 +2598,6 @@ function onInventoryCellClick(e) {
   if (item.name === 'Gold Coins') {
     const goldVal = def?.value ?? 0;
     addGold(goldVal);
-    showMessage(`Collected ${goldVal} Gold Coins.`);
     m.inventory[invIndex] = null;
     renderModal(activeCharIndex);
     return;
@@ -2972,7 +2967,6 @@ function _showSkillSwitchMenu(x, y, memberIndex, mode, hand = null) {
           const freeSlot = member.inventory.indexOf(null);
           if (freeSlot !== -1) {
             member.inventory[freeSlot] = existing;
-            showMessage(`${existing.name} returned to inventory.`);
           } else {
             showMessage('Inventory full — cannot clear slot!');
             _hideSkillSwitchMenu();
@@ -3352,7 +3346,6 @@ function _confirmDrop() {
   if (dropItem) {
     party[_dropPendingCharIndex].inventory[_dropPendingInvIndex] = null;
     addLogEntry({ type: 'item', subtype: 'drop', itemName: dropItem.name, time: Date.now() });
-    showMessage(`Dropped ${dropItem.name}.`);
     playItemSound(dropItem.name, dropItem.slot);
     renderModal(_dropPendingCharIndex);
   }
@@ -4678,7 +4671,6 @@ function _ptmOnMousedown(e) {
   e.preventDefault();
   e.stopPropagation();
   _exitPartyTargetMode();
-  showMessage('Spell cancelled.', 1800);
 }
 
 /** One-shot capture listener that eats the 'click' following a portrait mousedown. */
@@ -4690,16 +4682,13 @@ function _ptmSwallowClick(e) {
 function _ptmOnKeydown(e) {
   e.preventDefault();
   e.stopPropagation();
-  const wasCancelled = e.key !== 'Escape';
   _exitPartyTargetMode();
-  if (wasCancelled) showMessage('Spell cancelled.', 1800);
 }
 
 function _ptmOnContextmenu(e) {
   e.preventDefault();
   e.stopPropagation();
   _exitPartyTargetMode();
-  showMessage('Spell cancelled.', 1800);
 }
 
 /** Dispatcher for party-wide spells — no target picker, applies to all living members. */
@@ -7309,7 +7298,6 @@ function attachOverlayListeners() {
       }
       m.inventory[slot] = item;
       m.ammoB = null;
-      showMessage(`${item.name} returned to inventory.`);
       renderModal(activeCharIndex);
       refreshPartyCards();
     });

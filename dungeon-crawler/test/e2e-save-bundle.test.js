@@ -65,7 +65,8 @@ async function loadFreshSystem() {
   const objects  = await import(/* @vite-ignore */ u('src/objects.js'));
   const player   = await import(/* @vite-ignore */ u('src/player.js'));
   const explored = await import(/* @vite-ignore */ u('src/explored.js'));
-  return { save, quest, help, party, recruits, ess, monsters, objects, player, explored };
+  const mapNotes = await import(/* @vite-ignore */ u('src/map-notes.js'));
+  return { save, quest, help, party, recruits, ess, monsters, objects, player, explored, mapNotes };
 }
 
 function jsonClone(obj) {
@@ -81,6 +82,7 @@ function applyBundle(sys, bundle) {
   sys.quest.setQuestLog(bundle.quests);
   sys.help.restoreHelpState(bundle.help);
   sys.explored.restoreExploredState(bundle.explored);
+  sys.mapNotes.restoreMapNotes(bundle.mapNotes);
   sys.party.restorePartyState(bundle.party);         // calls updateEffectiveStats
   sys.recruits.restoreRecruits(bundle.recruits);
   sys.ess.restoreEssentiary(bundle.essentiary);
@@ -146,6 +148,9 @@ describe('e2e: full save bundle round-trip', () => {
 
     // Explored minimap cells
     sys1.explored.restoreExploredState({ '0': ['11,10', '11,11'], '1': ['24,21'] });
+
+    // Player map notes
+    sys1.mapNotes.setMapNote(1, 24, 21, 'Return to Level 0', 'star');
 
     // Gold
     sys1.party.setPartyGold(2500);
@@ -244,6 +249,10 @@ describe('e2e: full save bundle round-trip', () => {
     // Explored
     expect(bundle2.explored).toEqual({ '0': ['11,10', '11,11'], '1': ['24,21'] });
     expect(bundle3.explored).toEqual(bundle2.explored);
+
+    // Map notes
+    expect(bundle2.mapNotes).toEqual({ '1': { '24,21': { text: 'Return to Level 0', icon: 'star' } } });
+    expect(bundle3.mapNotes).toEqual(bundle2.mapNotes);
 
     // Gold
     expect(bundle2.party.gold).toBe(2500);

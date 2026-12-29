@@ -44,6 +44,7 @@ describe('captureSave() — bundle shape', () => {
     expect(bundle).toHaveProperty('essentiary');
     expect(bundle).toHaveProperty('help');
     expect(bundle).toHaveProperty('explored');
+    expect(bundle).toHaveProperty('mapNotes');
     expect(bundle).toHaveProperty('videoFlags');
     expect(bundle).toHaveProperty('session');
   });

@@ -179,31 +179,40 @@ export function spawnLevel2Objects(ctx) {
         'Life Staff', 'Lightning Dagger',
     ]);
 
-    // ── Breakable Decorative Props (11 total across the 5 filler wings) ───────
-    // 2 × Glowing Ice Crystal Cluster
-    addBreakablePropPreset(ctx, 'iceCrystal', 39, 1, 0.2, { offsetX: 0.15, offsetZ: -0.15 });      // NE Hall B
-    addBreakablePropPreset(ctx, 'iceCrystal', 45, 5, -0.6, { offsetX: 0.15, offsetZ: 0.15 });      // NE End Vault
+    // ── Breakable Decorative Props & Smashable Barricades ────────────────────
+    // Glowing Ice Crystal Clusters — strictly inside the Ice Area (ice walls/floors)
+    addBreakablePropPreset(ctx, 'iceCrystal', 17, 8, 0.2);                                         // Barricade in icy corridor west of Room B
+    addBreakablePropPreset(ctx, 'iceCrystal', 13, 11, -0.4);                                       // Barricade in Ice Gauntlet passage toward ice chest
+    addBreakablePropPreset(ctx, 'iceCrystal', 24, 7, 0.5, { offsetX: 0.15, offsetZ: -0.15 });      // Room B NE icy corner
 
-    // 2 × Giant Glowing Fungus Pod
+    // Giant Glowing Fungus Pods
     addBreakablePropPreset(ctx, 'fungusPod', 2, 23, 0.4, { offsetX: -0.15, offsetZ: -0.15 });      // West-Mid Pillared Hall
     addBreakablePropPreset(ctx, 'fungusPod', 51, 38, -0.5, { offsetX: 0.15, offsetZ: -0.15 });     // Pit Undercroft Hall B
+    addBreakablePropPreset(ctx, 'fungusPod', 42, 40, 0.1);                                         // Barricade blocking Pit Undercroft south corridor
 
-    // 2 × Wooden Barrels
+    // Wooden Barrels
     addBreakablePropPreset(ctx, 'barrels', 20, 1, Math.PI / 5, { offsetX: -0.2, offsetZ: -0.2 });  // Entry Antechamber
     addBreakablePropPreset(ctx, 'barrels', 42, 10, Math.PI / 4, { offsetX: -0.2, offsetZ: -0.2 }); // Far-East Pillared Hall
+    addBreakablePropPreset(ctx, 'barrels', 12, 25, Math.PI / 2);                                   // Barricade blocking West-Mid Vaults entrance corridor
 
-    // 2 × Wooden Crates & Clay Urns
+    // Wooden Crates & Clay Urns
     addBreakablePropPreset(ctx, 'cratesAndUrns', 6, 21, Math.PI / 6, { offsetX: -0.2, offsetZ: -0.2 });  // West-Mid North Chamber
     addBreakablePropPreset(ctx, 'cratesAndUrns', 35, 38, Math.PI / 5, { offsetX: -0.2, offsetZ: -0.2 }); // Pit Undercroft Hall A
+    addBreakablePropPreset(ctx, 'cratesAndUrns', 32, 4, Math.PI / 2);                                    // Barricade blocking NE Crypt Wing corridor
 
-    // 1 × Monster Head on a Spike
+    // Monster Heads on Spikes
     addBreakablePropPreset(ctx, 'headOnSpike', 48, 14, -Math.PI * 0.75, { offsetX: 0.2, offsetZ: 0.2 }); // Far-East Pillared Hall
+    // Line of 5 Spiked Monster Heads guarding the Far-East Dead-End Vault weapon rack at (42, 29)
+    for (let c = 40; c <= 44; c++) {
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 28, 0);
+    }
 
-    // 1 × Bloated Slime Sac
+    // Bloated Slime Sac
     addBreakablePropPreset(ctx, 'slimeBlob', 34, 44, 0.3, { offsetX: -0.15, offsetZ: -0.15 });     // Deep South Undercroft
 
-    // 1 × Rusty Iron Bone Cage
-    addBreakablePropPreset(ctx, 'rustyCage', 39, 21, Math.PI / 3, { offsetX: -0.2, offsetZ: 0.2 }); // East-West Alcove
+    // Rusty Iron Bone Cages
+    addBreakablePropPreset(ctx, 'rustyCage', 39, 21, Math.PI / 3, { offsetX: -0.2, offsetZ: 0.2 });  // East-West Alcove
+    addBreakablePropPreset(ctx, 'rustyCage', 45, 5, -Math.PI / 3, { offsetX: 0.2, offsetZ: 0.2 });   // NE End Vault
 
     // ── Mist portal into the Crow Realm ───────────────────────────────────────
     addMistPortal(group, interactables, 25, 8, {

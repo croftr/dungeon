@@ -27,6 +27,7 @@ import { captureRecruits, restoreRecruits, RECRUITS } from './recruits.js';
 import { captureEssentiary, restoreEssentiary } from './essentiary.js';
 import { captureHelpState, restoreHelpState } from './help.js';
 import { captureExploredState, restoreExploredState } from './explored.js';
+import { captureMapNotes, restoreMapNotes } from './map-notes.js';
 import { LEVEL_NAMES, drawMinimap } from './minimap.js';
 import { setAmbientLevel, isInCombat } from './audio.js';
 
@@ -73,6 +74,7 @@ export function captureSave() {
     essentiary: captureEssentiary(),
     help: captureHelpState(),
     explored: captureExploredState(),
+    mapNotes: captureMapNotes(),
     videoFlags: { ...(window.videoFlags ?? {}) },
     session: {
       currentLevel,
@@ -282,6 +284,7 @@ export function applySavePostInit(save, ctx = {}) {
     restoreMonsterState(save.monsters);
     restoreHelpState(save.help);
     restoreExploredState(save.explored);
+    restoreMapNotes(save.mapNotes);
 
     // videoFlags — restore in place rather than reassigning, so any module
     // that captured a reference to window.videoFlags keeps reading the same

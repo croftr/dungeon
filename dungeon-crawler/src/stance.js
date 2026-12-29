@@ -11,7 +11,6 @@
 import STANCES from './data/stances.json';
 import RECRUITS_DATA from './data/recruits.json';
 import { party, refreshPartyCards } from './party.js';
-import { showMessage } from './minimap.js';
 import { asset } from './assets.js';
 import { playSoundByUrl } from './audio.js';
 
@@ -61,9 +60,6 @@ export function setStance(memberIndex, stanceId) {
   const prev = m.stance ?? null;
   m.stance = stanceId ?? null;
   if (prev !== m.stance) {
-    const def = getStanceDef(m.stance);
-    if (def) showMessage(`${m.name} enters <b>${def.name}</b>.`, 1800);
-    else if (prev) showMessage(`${m.name} drops their stance.`, 1500);
     playSoundByUrl(asset('/sounds/actions/stance-change.mp3'), 0.8);
   }
   refreshPartyCards();

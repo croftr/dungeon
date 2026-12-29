@@ -190,14 +190,20 @@ export function spawnLevel1Objects(ctx) {
     // ── Traps ─────────────────────────────────────────────────────────────────
     addTrap1(group, loader, 46, 24);  // grand southern corridor
 
-    // ── Breakable Decorative Props (2 of each spread across padded rooms) ────
+    // ── Breakable Decorative Props & Smashable Barricades ────────────────────
     // Wooden Barrels
     addBreakablePropPreset(ctx, 'barrels', 19, 28, -Math.PI / 4, { offsetX: 0.2, offsetZ: 0.25 });   // Entry South Antechamber
     addBreakablePropPreset(ctx, 'barrels', 26, 15, -Math.PI / 6, { offsetX: 0.2, offsetZ: -0.2 });   // North Spine East Chamber
+    addBreakablePropPreset(ctx, 'barrels', 8, 11, 0.2);                                               // Barricade blocking NW loop corridor
 
     // Monster Head on a Spike
     addBreakablePropPreset(ctx, 'headOnSpike', 15, 20, Math.PI / 6, { offsetX: -0.2, offsetZ: -0.2 }); // Entry North Guardroom
     addBreakablePropPreset(ctx, 'headOnSpike', 9, 17, -Math.PI * 0.75, { offsetX: 0.2, offsetZ: 0.2 }); // West Corridor Side Chamber
+
+    // Line of 5 Spiked Monster Heads guarding the NW Loop North Chamber chest at (13, 6)
+    for (let c = 11; c <= 15; c++) {
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 7, Math.PI);
+    }
 
     // Bloated Slime Sac
     addBreakablePropPreset(ctx, 'slimeBlob', 25, 27, 0.4, { offsetX: 0.15, offsetZ: -0.2 });          // Central-South North Chamber
@@ -210,6 +216,8 @@ export function spawnLevel1Objects(ctx) {
     // Wooden Crates & Clay Urns
     addBreakablePropPreset(ctx, 'cratesAndUrns', 5, 20, Math.PI / 5, { offsetX: -0.2, offsetZ: -0.2 }); // West Hall
     addBreakablePropPreset(ctx, 'cratesAndUrns', 11, 38, -Math.PI * 0.8, { offsetX: 0.2, offsetZ: 0.2 }); // SW Pillared Hall
+    addBreakablePropPreset(ctx, 'cratesAndUrns', 35, 31, Math.PI / 2);                                    // Barricade blocking Fungal → Goblin corridor
+    addBreakablePropPreset(ctx, 'cratesAndUrns', 32, 40, 0);                                              // Barricade blocking SE chamber doorway (chest inside)
 
     // ── Ogre Room Portcullis & Button ────────────────────────────────────────
     // Portcullis at col 3, row 8 — blocks passage into NW ogre room.

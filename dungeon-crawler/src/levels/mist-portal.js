@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL, WALL_H } from '../map.js';
+import { registerMinimapMarker } from '../minimap-markers.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MIST PORTAL  — a shimmering curtain of mist that spans a corridor and acts
@@ -20,6 +21,7 @@ import { CELL, WALL_H } from '../map.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function addMistPortal(scene, interactables, col, row, opts = {}) {
+    registerMinimapMarker({ type: 'portal', row, col });
     const {
         axis = 'ew',
         enterDir = 1,
