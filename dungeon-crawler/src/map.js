@@ -657,7 +657,7 @@ export function buildCeilingZone(scene, floorCells, texPath) {
 }
 
 
-export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
+export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPortcullis = false } = {}) {
   const wM = createPbrSurfaceMaterial(wallTexPath, {
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -670,6 +670,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath) {
   const isWall = (r, c) => {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
     const cell = dungeonMap[r][c];
+    if (skipPortcullis && cell === CELL_PORTCULLIS) return false;
     return cell === CELL_WALL || cell === CELL_BLACK_WALL || cell === CELL_PORTCULLIS;
   };
 

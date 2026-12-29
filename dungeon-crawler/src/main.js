@@ -15,7 +15,7 @@ import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
-import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
+import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
 import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
@@ -80,7 +80,7 @@ document.querySelectorAll('img[data-src]').forEach(img => {
 // Map of level number → video element IDs to preload when entering that level
 const _VIDEO_LEVELS = {
   0: ['hero-door-video', 'nectar-quest-video', 'crystal-shrine-red-video', 'crystal-shrine-red-blue-video', 'portal-video'],
-  1: ['ogre-video', 'mummy-video'],
+  1: ['mummy-video'],
   2: ['treeman-video', 'demon-video', 'giant-video', 'aqua-man-video', 'stairs-video', 'statue-knights-video'],
   3: ['minotaur-video', 'minotaur-death-video'],
   4: ['stairs-video', 'demon-ogre-video', 'lizard-man-video'],
@@ -89,6 +89,14 @@ const _VIDEO_LEVELS = {
 const _loadedVideoIds = new Set();
 
 function loadVideosForLevel(levelNum) {
+  prefetchBuffer(asset('/sounds/boss/boss-victory.mp3'));
+  if (levelNum === 1) {
+    prefetchBuffer(asset('/sounds/boss/ogre-ambient-growl.mp3'));
+    prefetchBuffer(asset('/sounds/boss/boss-gate-grind.mp3'));
+    prefetchBuffer(asset('/sounds/boss/ogre-boss-roar.mp3'));
+    prefetchBuffer(asset('/sounds/boss/boss-banner-sting.mp3'));
+    prefetchBuffer(asset('/sounds/boss/boss-gate-slam.mp3'));
+  }
   const ids = _VIDEO_LEVELS[levelNum] ?? [];
   ids.forEach(id => {
     if (_loadedVideoIds.has(id)) return;
@@ -285,6 +293,7 @@ setCallbacks({
     cancelPartyConfirmDialogueIfFar(player.gridRow, player.gridCol);
     checkFloorPortalStep();
     checkMistPortalStep();
+    checkBossGateStep();
     // ── Level 0/1 walk-through transitions ───────────────────────────────────
     // Level 0 → Level 1: stepping west to (row 13, col 7) after gate is open
     if (window.currentLevel === 0 && player.gridRow === 13 && player.gridCol === 7) {
@@ -317,7 +326,7 @@ setCallbacks({
       const inMummyRoom = player.gridCol >= 35 && player.gridCol <= 44
         && player.gridRow >= 3 && player.gridRow <= 7;
 
-      if (inOgreRoom && videoFlags.hasSeenOgreVideo) {
+      if (inOgreRoom && (videoFlags.hasSeenOgreVideo || getWorldFlags().level1OgrePortcullisOpened)) {
         setZoneMusic(asset('/sounds/backing/ogre-room.mp3'));
       } else if (inMummyRoom) {
         setZoneMusic(asset('/sounds/backing/mummy-room.mp3'));
@@ -3187,35 +3196,36 @@ window.loadLevel = function (levelNum, options = {}) {
   // 2. Rebuild map meshes for walls/floors
   buildLevel(scene);
 
-  // Level 1: ogre room (rows 2–8, cols 2–8, NW corner) uses ogre-wall texture
+  // Level 1: ogre room (rows 3–7, cols 3–7, NW corner) uses ogre-wall texture
+  // on interior room faces only so the approach corridor and gate jambs stay
+  // normal stone with no harsh red/stone seam beside the wall button.
   if (levelNum === 1) {
-    buildTextureZone(
+    const ogreFloors = [];
+    for (let r = 3; r <= 7; r++) {
+      for (let c = 3; c <= 7; c++) {
+        ogreFloors.push([r, c]);
+      }
+    }
+    buildInnerTextureZone(
       scene,
-      [
-        [2, 2], [2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [2, 8],
-        [3, 2], [3, 8],
-        [4, 2], [4, 8],
-        [5, 2], [5, 8],
-        [6, 2], [6, 8],
-        [7, 2], [7, 8],
-        [8, 2], [8, 4], [8, 5], [8, 6], [8, 7], [8, 8],
-      ],
-      [],
+      ogreFloors,
       asset('/textures/ogre-wall.webp'),
-      null
+      { skipPortcullis: true }
     );
 
-    // Level 1: Mushroom area (inner walls only)
-    // Spell Cab Room sits at rows 22–23 cols 28–30 (cabinet at row 22 col 29,
-    // flanked by mushrooms at (22,28) and (22,30)). Long thin corridor at col 29
-    // spans rows 24–30, gated by the mushroom quartet at (28,29).
+    // Level 1: Mushroom areas (inner walls only, stopping cleanly at 90-degree
+    // doorway corners so the main row-31 and col-25 stone corridors never have
+    // a flat mid-wall seam between fungus-wall and normal stone).
+    // - North Spell Cabinet Room (rows 22–23, cols 28–30) + narrow passage (col 29, rows 24–30)
+    // - South Fungal Alcove (rows 32–36, cols 28–30)
     const mFloors = [
       [22, 28], [22, 29], [22, 30],
       [23, 28], [23, 29], [23, 30],
       [24, 29], [25, 29], [26, 29], [27, 29], [28, 29], [29, 29], [30, 29],
-      [31, 25], [31, 26], [31, 27], [31, 28], [31, 29], [31, 30], [31, 31],
-      [32, 25], [33, 25], [34, 25], [35, 25], [36, 25],
-      [32, 30], [33, 30], [34, 28], [34, 29], [34, 30], [35, 28], [36, 28], [36, 29], [36, 30]
+      [32, 30], [33, 30],
+      [34, 28], [34, 29], [34, 30],
+      [35, 28],
+      [36, 28], [36, 29], [36, 30],
     ];
     buildFloorZone(
       scene,

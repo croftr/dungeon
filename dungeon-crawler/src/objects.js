@@ -23,7 +23,18 @@ import BARNABY_DATA from './data/barnaby.json';
 import WEAPONS_DATA from './data/items/weapons.json';
 import SHIELDS_DATA from './data/items/shields.json';
 import AMMO_DATA from './data/items/ammo.json';
-import { triggerMummyAmbush, monsters, hitMonster, healMonster, recordLightningFloorSpawn } from './monster.js';
+import { triggerMummyAmbush, monsters, hitMonster, healMonster, recordLightningFloorSpawn, isBossKilled } from './monster.js';
+import {
+    clearBossGateEffects,
+    registerBossGateLight,
+    calmBossGateLights,
+    updateBossGateAtmosphere,
+    showBossGateConfirmModal,
+    playBossGateReveal,
+    playBossGateSlam,
+    unlockBossGateOnVictory,
+    isBossGateRevealActive,
+} from './boss-gate.js';
 import { getMonsterElementMultiplier, getMonsterTrapElementMultiplier, getElementColorHex, ELEMENTS, resolveElementalAmount } from './elements.js';
 import { MITIGATION_K } from './combat-rules.js';
 import TRAPS_DATA from './data/traps.json';
@@ -72,6 +83,18 @@ const _intervals = [];
 
 export function updateObjects(dt) {
     for (const mixer of _mixers) mixer.update(dt);
+
+    if (window.currentLevel === 1) {
+        const ogreGate = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 3);
+        const ogreAlive = !isBossKilled(1, 21) && monsters.some(m => m.id === 21 && (m.level ?? 1) === 1 && m.alive);
+        updateBossGateAtmosphere(dt, {
+            level: 1,
+            isGateOpen: ogreGate ? ogreGate.isOpen : _state.level1OgrePortcullisOpened,
+            isBossAlive: ogreAlive,
+            gateRow: 8,
+            gateCol: 3,
+        });
+    }
 
     if (_proximityAudios.length > 0 && player) {
         for (const item of _proximityAudios) {
@@ -139,6 +162,7 @@ const _state = {
   scrollNpcDeparted: false,
   level1BtnPortcullisOpened: false,
   level1OgrePortcullisOpened: false,
+  level1OgreGateLocked: false,
   level1ShrineGateOpened: false,
   level1SarcophagusRoomGateOpened: false,
 };
@@ -476,6 +500,7 @@ export function clearObjects(scene) {
     scene.add(objectsGroup);
     _spawnGeneration++;
     setPortalIdleLoop(false);
+    clearBossGateEffects();
     if (_pendingPortalTimer) {
         clearTimeout(_pendingPortalTimer);
         _pendingPortalTimer = null;
@@ -1051,6 +1076,7 @@ export function initObjects(scene, camera) {
     spawnObjectsForLevel();
 
     window.addEventListener('click', (e) => {
+        if (isBossGateRevealActive()) return;
         // If any modal overlay is currently visible, let the DOM handle it — don't raycast.
         const weaponRackOverlay = document.getElementById('weapon-rack-overlay');
         const cabinetOverlay = document.getElementById('cabinet-overlay');
@@ -1239,14 +1265,47 @@ export function initObjects(scene, camera) {
                 } else if (obj.userData.target === 'portcullis_ogre_room') {
                     // Button on east face of col-4 wall at row 9 — player at (9,3) facing east
                     if (isInFrontOfPlayer(9, 4, 1)) {
-                        playButtonClickSound();
-                        _animateButtonPress(obj);
                         const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 3);
                         if (p && !_state.level1OgrePortcullisOpened) {
-                            openPortcullis(p);
-                            _state.level1OgrePortcullisOpened = true;
-                            // Trigger the ogre encounter video when the gate opens
-                            if (window.playOgreVideo) window.playOgreVideo();
+                            const ogre = monsters.find(m => m.id === 21 && (m.level ?? 1) === 1 && m.alive);
+                            if (ogre) {
+                                showBossGateConfirmModal({
+                                    eyebrow: 'LEVEL I BOSS LAIR',
+                                    title: "The Ogre's Chamber",
+                                    body: 'Heavy, ragged breathing echoes from beyond the blood-rusted iron bars. A hulking presence prowls the darkness within.',
+                                    hint: 'Ensure your party is healed and prepared before raising the gate.',
+                                    confirmLabel: 'Raise the Gate',
+                                    cancelLabel: 'Step Back',
+                                    onConfirm: () => {
+                                        playButtonClickSound();
+                                        _animateButtonPress(obj);
+                                        _state.level1OgrePortcullisOpened = true;
+                                        _state.level1OgreGateLocked = false;
+                                        if (window.videoFlags) window.videoFlags.hasSeenOgreVideo = true;
+                                        playBossGateReveal({
+                                            camera: _camera,
+                                            tweenGroup,
+                                            portcullis: p,
+                                            bossMonster: ogre,
+                                            targetFacing: 0,
+                                            eyebrow: 'LEVEL I GUARDIAN',
+                                            title: 'THE OGRE',
+                                            subtitle: 'Brute Tyrant of the Western Dungeon',
+                                            zoneMusicUrl: '/sounds/backing/ogre-room.mp3',
+                                            onComplete: () => { drawMinimap(); },
+                                        });
+                                    },
+                                });
+                            } else {
+                                playButtonClickSound();
+                                _animateButtonPress(obj);
+                                openPortcullis(p);
+                                _state.level1OgrePortcullisOpened = true;
+                                _state.level1OgreGateLocked = false;
+                            }
+                        } else {
+                            playButtonClickSound();
+                            _animateButtonPress(obj);
                         }
                     } else {
                         showMessage("You can't reach that from here.");
@@ -4075,7 +4134,7 @@ export function spawnObjectsForLevel() {
         // Spawn helpers
         addChest, addTreasurePile, addWeaponRack, addSpellCabinet, addShop,
         addCrystals, addBonePile, addDecoration, addBreakableProp, addInteractiveCauldron, addCrystalShrine, addHeroDoor,
-        addPortal, addDisabledPortal, addPortcullis, addKeyhole,
+        addPortal, addDisabledPortal, addPortcullis, addBossGateDecor, addKeyhole,
         addStatue, addPortalActivatorStatue, addPartyConfirmNPC, addDialogueNPC, addCustomNPC,
         addAnvil, addAlchemyWorkshop, addDroppedTorch, addCollapsedEntrance, addEtherealEgg, addStairs,
         addTrap1, addTrap, createWallButton, addArmourStand, addTrainingConsole, addPitLadder,
@@ -4089,6 +4148,8 @@ export function spawnObjectsForLevel() {
         level1HoleRoomSpawned: _state.level1HoleRoomSpawned,
         level1BtnPortcullisOpened: _state.level1BtnPortcullisOpened,
         level1OgrePortcullisOpened: _state.level1OgrePortcullisOpened,
+        level1OgreGateLocked: _state.level1OgreGateLocked,
+        isLevel1OgreDead: () => isBossKilled(1, 21),
         level1ShrineGateOpened: _state.level1ShrineGateOpened,
         level1SarcophagusRoomGateOpened: _state.level1SarcophagusRoomGateOpened,
         monsterNpcSaved: _state.monsterNpcSaved,
@@ -4202,7 +4263,8 @@ function createWallButton(protrusionDir, userData, axis = 'x') {
     return { group, btn };
 }
 
-function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false) {
+function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false, opts = {}) {
+    const isBossGate = Boolean(opts.isBossGate);
     const portcullis = {
         name: 'Portcullis',
         path: asset('/items/Meshy_AI_Iron_Portcullis_0221184348_texture.glb'),
@@ -4210,7 +4272,8 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false) {
         gridCol: col,
         x: col * CELL,
         z: row * CELL,
-        isOpen: startOpen
+        isOpen: startOpen,
+        isBossGate,
     };
     // Sync map cell with portcullis state
     if (startOpen) {
@@ -4222,17 +4285,180 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false) {
             dungeonMap[row][col] = CELL_PORTCULLIS;
         }
     }
+    const gen = _spawnGeneration;
     loader.load(portcullis.path, (gltf) => {
+        if (gen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.set(1.15, 0.9, 1.15);
         model.position.set(portcullis.x, startOpen ? 3.3 : 1.1, portcullis.z);
         model.rotation.y = rotY;
+        if (isBossGate) {
+            // Darker, blood-rusted iron patina to distinguish boss gates from standard iron gates
+            model.traverse((child) => {
+                if (child.isMesh && child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    child.material = Array.isArray(child.material)
+                        ? mats.map(m => m.clone())
+                        : mats[0].clone();
+                    const cloned = Array.isArray(child.material) ? child.material : [child.material];
+                    cloned.forEach(m => {
+                        if (m.color) m.color.multiply(new THREE.Color(0x88544a));
+                        if (m.emissive) {
+                            m.emissive.setHex(0x280604);
+                            m.emissiveIntensity = 0.45;
+                        }
+                    });
+                }
+            });
+        }
         scene.add(model);
         portcullis.mesh = model;
     });
     objects.push(portcullis);
-    registerMinimapMarker({ type: 'portcullis', row, col });
+    if (isBossGate) {
+        registerMinimapMarker({ type: 'boss-portcullis', row, col, isBossDead: opts.isBossDead });
+    } else {
+        registerMinimapMarker({ type: 'portcullis', row, col });
+    }
     return portcullis;
+}
+
+/**
+ * Frames a boss portcullis with a horned ogre skull archway crest, flanking
+ * crimson blood braziers with flickering firelight, and a deep-red spill light
+ * radiating out from behind the iron bars.
+ */
+function addBossGateDecor(scene, loader, col, row, { isBossDead = false } = {}) {
+    const gen = _spawnGeneration;
+    const cx = col * CELL;
+    const cz = row * CELL;
+
+    // 1. Horned Ogre Skull Boss Gate Crest mounted high on the southern archway lintel
+    loader.load(asset('/items/props/boss-gate-crest.glb'), (gltf) => {
+        if (gen !== _spawnGeneration) return;
+        const crest = gltf.scene;
+        const box = new THREE.Box3().setFromObject(crest);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+        const targetSize = 0.56;
+        crest.scale.setScalar(targetSize / maxDim);
+
+        // Re-center after scaling
+        const scaledBox = new THREE.Box3().setFromObject(crest);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        crest.position.set(cx - center.x, 1.68 - center.y, cz + 0.44 - center.z);
+        crest.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = false;
+                child.receiveShadow = true;
+            }
+        });
+        scene.add(crest);
+    });
+
+    // 2. Flanking Blood Braziers tucked against the W & E corridor walls outside the gate
+    const brazierOffsets = [-0.74, 0.74];
+    for (const dx of brazierOffsets) {
+        loader.load(asset('/items/props/blood-brazier.glb'), (gltf) => {
+            if (gen !== _spawnGeneration) return;
+            const brazier = gltf.scene;
+            const box = new THREE.Box3().setFromObject(brazier);
+            const size = new THREE.Vector3();
+            box.getSize(size);
+            const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+            const scale = 0.72 / maxDim;
+            brazier.scale.setScalar(scale);
+
+            const sBox = new THREE.Box3().setFromObject(brazier);
+            brazier.position.set(cx + dx, -sBox.min.y, cz + 0.88);
+            brazier.rotation.y = dx < 0 ? Math.PI * 0.25 : -Math.PI * 0.25;
+            brazier.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                }
+            });
+            scene.add(brazier);
+        });
+
+        const brazierLight = new THREE.PointLight(
+            isBossDead ? 0xff8c3a : 0xff3416,
+            isBossDead ? 1.45 : 2.35,
+            4.6,
+            1.7
+        );
+        brazierLight.position.set(cx + dx * 0.92, 0.95, cz + 0.88);
+        scene.add(brazierLight);
+        registerBossGateLight(brazierLight, {
+            baseIntensity: isBossDead ? 1.45 : 2.35,
+            isSpill: false,
+        });
+    }
+
+    // 3. Ominous crimson lair spill light just behind the iron bars
+    const spillLight = new THREE.PointLight(
+        isBossDead ? 0xff8844 : 0xd81e12,
+        isBossDead ? 0.55 : 2.0,
+        6.8,
+        1.5
+    );
+    spillLight.position.set(cx, 1.18, cz - 0.85);
+    scene.add(spillLight);
+    registerBossGateLight(spillLight, {
+        baseIntensity: isBossDead ? 0.55 : 2.0,
+        isSpill: true,
+    });
+}
+
+/**
+ * Called on every player grid step from main.js.
+ * Slams the Level 1 Ogre boss gate shut behind the party once they step into
+ * the Ogre's chamber while the Ogre is still alive.
+ */
+export function checkBossGateStep() {
+    if (window.currentLevel !== 1) return;
+    if (!_state.level1OgrePortcullisOpened || _state.level1OgreGateLocked) return;
+    if (isBossKilled(1, 21)) return;
+
+    const inOgreChamber = player.gridRow >= 3 && player.gridRow <= 7
+        && player.gridCol >= 3 && player.gridCol <= 7;
+    if (!inOgreChamber) return;
+
+    const ogreAlive = monsters.some(m => m.id === 21 && (m.level ?? 1) === 1 && m.alive);
+    if (!ogreAlive) return;
+
+    const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 3);
+    if (p && p.isOpen) {
+        _state.level1OgreGateLocked = true;
+        playBossGateSlam({
+            camera: _camera,
+            tweenGroup,
+            portcullis: p,
+            subtitle: 'The iron gate crashes shut behind you — there is no retreat!',
+        });
+        drawMinimap();
+    }
+}
+
+/**
+ * Called from monster.js when a boss is slain. Reopens any sealed boss gate
+ * and calms the crimson braziers.
+ */
+export function onBossKilled(monster) {
+    if (!monster) return;
+    if ((monster.level ?? 1) === 1 && monster.id === 21) {
+        _state.level1OgreGateLocked = false;
+        _state.level1OgrePortcullisOpened = true;
+        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === 8 && o.gridCol === 3);
+        unlockBossGateOnVictory({
+            tweenGroup,
+            portcullis: p,
+            bossName: 'The Ogre',
+        });
+        drawMinimap();
+    }
 }
 
 function addKeyhole(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, targetRow = null, targetCol = null, requiredKey = 'Bronze Key') {

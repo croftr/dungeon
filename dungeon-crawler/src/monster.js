@@ -26,7 +26,7 @@ import { setInCombat, clearCombat, playCritSound, playActionSound, playHitSound,
 import { addLogEntry } from './battle-log.js';
 import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, showBattleStatsIcon } from './battle-stats.js';
 import { getItemDef } from './items.js';
-import { spawnDroppedItem, isStatueAt, spawnCorpse, checkTrapForMonster } from './objects.js';
+import { spawnDroppedItem, isStatueAt, spawnCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
 import { MONSTER_DEFS as D } from './monster-defs.js';
@@ -79,6 +79,10 @@ function _isBossMonster(m) {
 
 function _bossKey(m) {
   return `${m.level ?? 1}:${m.id}`;
+}
+
+export function isBossKilled(level, id) {
+  return _collections.killedBosses.has(`${level}:${id}`);
 }
 
 /** Returns the id of the monster currently targeted by Hunter's Eye, or null. */
@@ -3476,6 +3480,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
     if (m.blobShadow) m.blobShadow.visible = false;
     if (_isBossMonster(m) && !window.arenaState.active) {
       _collections.killedBosses.add(_bossKey(m));
+      setTimeout(() => onBossKilled(m), 900);
     }
     // In arena mode, fire the victory callback once all arena monsters are dead
     if (window.arenaState.active) {
@@ -3566,7 +3571,11 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
 
     if (killedByThisHit) {
       if (!getInRangeMonster()) clearCombat();
-      playActionSound('death');
+      if (_isBossMonster(m)) {
+        playSoundByUrl(asset('/sounds/boss/boss-victory.mp3'), 0.9, 1.0);
+      } else {
+        playActionSound('death');
+      }
 
       // ── Drop table roll ─────────────────────────────────────────────────────
       // Roll each entry in the monster's drops table independently.

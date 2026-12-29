@@ -648,6 +648,112 @@ export function createOgreSlam(position) {
     }, 200);
 }
 
+/**
+ * Heavy stone dust + crimson ember cascade falling from a boss portcullis
+ * archway as the gate grinds slowly open.
+ */
+export function createBossGateDust(position, durationMs = 3400) {
+    if (!proton || !position) return;
+
+    // 1. Falling stone dust cloud from archway lintel
+    const dust = new Proton.Emitter();
+    dust.rate = new Proton.Rate(new Proton.Span(6, 10), new Proton.Span(0.08, 0.14));
+    dust.addInitialize(new Proton.Mass(1));
+    dust.addInitialize(new Proton.Radius(0.35, 0.75));
+    dust.addInitialize(new Proton.Life(1.1, 2.0));
+    dust.addInitialize(new Proton.V(new Proton.Span(0.4, 1.1), new Proton.Vector3D(0, -1, 0), 38));
+
+    const dustMat = new THREE.SpriteMaterial({
+        map: sparkTexture,
+        color: 0xffffff,
+        blending: THREE.NormalBlending,
+        transparent: true,
+        depthWrite: false,
+    });
+    dust.addInitialize(new Proton.Body(new THREE.Sprite(dustMat)));
+    dust.addInitialize(new Proton.Position(new Proton.BoxZone(position.x, position.y + 1.95, position.z, 1.6, 0.25, 0.45)));
+
+    dust.addBehaviour(new Proton.Alpha(0.48, 0.0));
+    dust.addBehaviour(new Proton.Scale(0.6, 1.6));
+    dust.addBehaviour(new Proton.Color('#9a846c', '#3c2e24'));
+    dust.addBehaviour(new Proton.RandomDrift(0.6, -0.3, 0.6, 0.08));
+
+    dust.emit();
+    proton.addEmitter(dust);
+
+    // 2. Drifting crimson-orange embers wafting out of the lair
+    const embers = new Proton.Emitter();
+    embers.rate = new Proton.Rate(new Proton.Span(3, 5), new Proton.Span(0.1, 0.18));
+    embers.addInitialize(new Proton.Mass(0.4));
+    embers.addInitialize(new Proton.Radius(0.12, 0.26));
+    embers.addInitialize(new Proton.Life(1.0, 1.9));
+    embers.addInitialize(new Proton.V(new Proton.Span(0.6, 1.4), new Proton.Vector3D(0, 0.6, 0.8), 45));
+
+    const emberMat = new THREE.SpriteMaterial({
+        map: sparkTexture,
+        color: 0xffffff,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+    });
+    embers.addInitialize(new Proton.Body(new THREE.Sprite(emberMat)));
+    embers.addInitialize(new Proton.Position(new Proton.BoxZone(position.x, position.y + 0.7, position.z, 1.4, 1.2, 0.4)));
+
+    embers.addBehaviour(new Proton.Alpha(0.9, 0.0));
+    embers.addBehaviour(new Proton.Scale(0.35, 0.08));
+    embers.addBehaviour(new Proton.Color('#ff6622', '#bb1810'));
+    embers.addBehaviour(new Proton.RandomDrift(0.8, 0.5, 0.8, 0.08));
+
+    embers.emit();
+    proton.addEmitter(embers);
+
+    setTimeout(() => {
+        dust.stopEmit();
+        embers.stopEmit();
+        setTimeout(() => {
+            _cleanupEmitter(dust);
+            _cleanupEmitter(embers);
+        }, 2300);
+    }, durationMs);
+}
+
+/**
+ * Ground-level shockwave of dust and sparks when a boss portcullis slams shut.
+ */
+export function createBossGateSlamDust(position) {
+    if (!proton || !position) return;
+
+    const emitter = new Proton.Emitter();
+    emitter.rate = new Proton.Rate(new Proton.Span(16, 22), new Proton.Span(0.03));
+    emitter.addInitialize(new Proton.Mass(1));
+    emitter.addInitialize(new Proton.Radius(0.28, 0.65));
+    emitter.addInitialize(new Proton.Life(0.55, 1.15));
+    emitter.addInitialize(new Proton.V(new Proton.Span(1.4, 2.8), new Proton.Vector3D(0, 0.35, 0), 140));
+
+    const mat = new THREE.SpriteMaterial({
+        map: sparkTexture,
+        color: 0xffffff,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+    });
+    emitter.addInitialize(new Proton.Body(new THREE.Sprite(mat)));
+    emitter.addInitialize(new Proton.Position(new Proton.BoxZone(position.x, position.y + 0.15, position.z, 1.5, 0.15, 0.35)));
+
+    emitter.addBehaviour(new Proton.Alpha(0.75, 0.0));
+    emitter.addBehaviour(new Proton.Scale(0.8, 1.5));
+    emitter.addBehaviour(new Proton.Color('#d87848', '#523828'));
+    emitter.addBehaviour(new Proton.RandomDrift(1.2, 0.3, 1.2, 0.05));
+
+    emitter.emit();
+    proton.addEmitter(emitter);
+
+    setTimeout(() => {
+        emitter.stopEmit();
+        setTimeout(() => { _cleanupEmitter(emitter); }, 1400);
+    }, 180);
+}
+
 export function createTreemanAwakening(position) {
     if (!proton) return;
 

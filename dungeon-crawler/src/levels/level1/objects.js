@@ -16,7 +16,7 @@ export function spawnLevel1Objects(ctx) {
         group, loader,
         addChest, addTreasurePile, addWeaponRack, addSpellCabinet,
         addBonePile, addDecoration, addBreakableProp,
-        addPortal, addPortcullis, addKeyhole,
+        addPortal, addPortcullis, addBossGateDecor, addKeyhole,
         addStatue, addPortalActivatorStatue,
         addTrap1, addCustomNPC, addDialogueNPC, addPitLadder, addShop,
         createWallButton,
@@ -26,6 +26,8 @@ export function spawnLevel1Objects(ctx) {
         level1HoleRoomSpawned,
         level1BtnPortcullisOpened,
         level1OgrePortcullisOpened,
+        level1OgreGateLocked,
+        isLevel1OgreDead,
         level1ShrineGateOpened,
         level1SarcophagusRoomGateOpened,
         monsterNpcSaved,
@@ -219,9 +221,15 @@ export function spawnLevel1Objects(ctx) {
     addBreakablePropPreset(ctx, 'cratesAndUrns', 35, 31, Math.PI / 2);                                    // Barricade blocking Fungal → Goblin corridor
     addBreakablePropPreset(ctx, 'cratesAndUrns', 32, 40, 0);                                              // Barricade blocking SE chamber doorway (chest inside)
 
-    // ── Ogre Room Portcullis & Button ────────────────────────────────────────
-    // Portcullis at col 3, row 8 — blocks passage into NW ogre room.
-    addPortcullis(group, loader, 3, 8, 0, level1OgrePortcullisOpened);
+    // ── Ogre Room Boss Portcullis, Crest, Braziers & Button ──────────────────
+    // Portcullis at col 3, row 8 — blocks passage into NW ogre boss lair.
+    const ogreDead = isLevel1OgreDead();
+    const ogreGateStartOpen = ogreDead || (level1OgrePortcullisOpened && !level1OgreGateLocked);
+    addPortcullis(group, loader, 3, 8, 0, ogreGateStartOpen, {
+        isBossGate: true,
+        isBossDead: isLevel1OgreDead,
+    });
+    addBossGateDecor(group, loader, 3, 8, { isBossDead: ogreDead });
 
     // Button on east face of col-4 wall at row 9 — player at (9, 3) faces east
     const { group: ogrePortcullisBtn } = createWallButton(-1, { target: 'portcullis_ogre_room' });

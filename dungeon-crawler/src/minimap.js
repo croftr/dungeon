@@ -204,6 +204,99 @@ function _drawPortcullisMarker(ctx, cx, cy, s, row, col, isClosed) {
   ctx.restore();
 }
 
+function _drawBossPortcullisMarker(ctx, cx, cy, s, row, col, isClosed, isBossDead) {
+  const horizontal = _isSolidWall(row, col - 1) && _isSolidWall(row, col + 1);
+  const half = Math.max(3.4, s * 0.46);
+  const thick = Math.max(1.2, s * 0.13);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Subtle crimson danger aura while boss is alive
+  if (!isBossDead) {
+    const auraR = Math.max(4.5, s * 0.58);
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, auraR);
+    grad.addColorStop(0, 'rgba(215, 38, 28, 0.52)');
+    grad.addColorStop(1, 'rgba(215, 38, 28, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Gate bars (rotated to corridor orientation)
+  ctx.save();
+  if (!horizontal) ctx.rotate(Math.PI / 2);
+  if (isClosed) {
+    ctx.strokeStyle = 'rgba(10, 4, 3, 0.94)';
+    ctx.lineWidth = thick * 2.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(half, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = isBossDead ? '#c4ae86' : '#e04232';
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    ctx.moveTo(-half, 0);
+    ctx.lineTo(half, 0);
+    const barH = Math.max(2.2, s * 0.26);
+    for (const bx of [-half * 0.58, 0, half * 0.58]) {
+      ctx.moveTo(bx, -barH);
+      ctx.lineTo(bx, barH);
+    }
+    ctx.stroke();
+  } else {
+    const postW = Math.max(1.6, s * 0.18);
+    const postH = Math.max(2.2, s * 0.26);
+    ctx.strokeStyle = 'rgba(10, 4, 3, 0.9)';
+    ctx.lineWidth = thick * 1.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-half, -postH); ctx.lineTo(-half, postH);
+    ctx.moveTo(-half, 0); ctx.lineTo(-half + postW, 0);
+    ctx.moveTo(half, -postH); ctx.lineTo(half, postH);
+    ctx.moveTo(half, 0); ctx.lineTo(half - postW, 0);
+    ctx.stroke();
+
+    ctx.strokeStyle = isBossDead ? 'rgba(196, 174, 134, 0.72)' : '#e65a40';
+    ctx.lineWidth = Math.max(1.0, thick * 0.95);
+    ctx.beginPath();
+    ctx.moveTo(-half, -postH); ctx.lineTo(-half, postH);
+    ctx.moveTo(-half, 0); ctx.lineTo(-half + postW, 0);
+    ctx.moveTo(half, -postH); ctx.lineTo(half, postH);
+    ctx.moveTo(half, 0); ctx.lineTo(half - postW, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Miniature skull emblem at center while boss is alive
+  if (!isBossDead) {
+    const r = Math.max(2.1, s * 0.24);
+    ctx.fillStyle = '#180504';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.1, r * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f2d9b8';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.15, r * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    // Jaw
+    ctx.fillRect(-r * 0.42, r * 0.25, r * 0.84, r * 0.48);
+    // Crimson eye sockets
+    ctx.fillStyle = '#b81812';
+    const eyeR = Math.max(0.65, r * 0.25);
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.15, eyeR, 0, Math.PI * 2);
+    ctx.arc(r * 0.3, -r * 0.15, eyeR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
 function _drawChestMarker(ctx, cx, cy, s, isEmpty, isPile) {
   const w = Math.max(4.4, s * 0.54);
   const h = Math.max(3.4, s * 0.40);
@@ -1300,6 +1393,12 @@ export function drawMinimap() {
       drawnPortcullises.add(key);
       const isClosed = dungeonMap[m.row]?.[m.col] === 4;
       _drawPortcullisMarker(mmCtx, mx, my, MM_CELL, m.row, m.col, isClosed);
+    } else if (m.type === 'boss-portcullis') {
+      const key = `${m.row},${m.col}`;
+      drawnPortcullises.add(key);
+      const isClosed = dungeonMap[m.row]?.[m.col] === 4;
+      const bossDead = typeof m.isBossDead === 'function' ? m.isBossDead() : false;
+      _drawBossPortcullisMarker(mmCtx, mx, my, MM_CELL, m.row, m.col, isClosed, bossDead);
     } else if (m.type === 'chest' || m.type === 'treasure-pile') {
       const empty = typeof m.isEmpty === 'function' ? m.isEmpty() : false;
       _drawChestMarker(mmCtx, mx, my, MM_CELL, empty, m.type === 'treasure-pile');

@@ -19,7 +19,7 @@ export function clearMinimapMarkers() {
  * Register a point-of-interest marker on the current level.
  *
  * @param {object} marker
- * @param {'chest'|'treasure-pile'|'rack'|'cabinet'|'portcullis'|'door'|'portal'|'merchant'|'npc'|'anvil'|'alchemy'} marker.type
+ * @param {'chest'|'treasure-pile'|'rack'|'cabinet'|'portcullis'|'boss-portcullis'|'door'|'portal'|'merchant'|'npc'|'anvil'|'alchemy'} marker.type
  * @param {number} marker.row
  * @param {number} marker.col
  * @param {() => boolean} [marker.isEmpty]  Live predicate for lootable containers
