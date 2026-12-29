@@ -11,7 +11,8 @@ import { showNpcSubtitle, showNpcSubtitleForAudio, hideNpcSubtitle } from './npc
 import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
-import { setPortalIdleLoop, playHealSound, playBoneSound, playPortalSound, playFloorPortalSound, playShopkeeperSound, playAlchemySound, playAlchemyFailSound, playAnvilSound, playKeyLockSound, playGateOpeningSound, playItemSound, playChestOpenSound, playTreasurePileOpenSound, playWeaponRackSound, playSpellCabinetSound, playButtonClickSound, playTrapSound, playSuccessSound, playLearntSound, playSoundByUrl, playQuestAudio, fadeOutQuestAudio, playPartyHitSound, playInventorySortSound, playCraftFailSound, playCraftHqSound, playNpcDialogue, isNpcDialoguePlaying } from './audio.js';
+import { setPortalIdleLoop, playHealSound, playBoneSound, playCorpseSound, playPortalSound, playFloorPortalSound, playShopkeeperSound, playAlchemySound, playAlchemyFailSound, playAnvilSound, playKeyLockSound, playGateOpeningSound, playItemSound, playChestOpenSound, playTreasurePileOpenSound, playWeaponRackSound, playSpellCabinetSound, playButtonClickSound, playTrapSound, playSuccessSound, playLearntSound, playSoundByUrl, playQuestAudio, fadeOutQuestAudio, playPartyHitSound, playInventorySortSound, playCraftFailSound, playCraftHqSound, playNpcDialogue, isNpcDialoguePlaying } from './audio.js';
+import { getCorpseConfig, applyCorpseMaterialStyle, buildCorpseAccents } from './corpse-types.js';
 import MERCHANT_DATA from './data/merchant.json';
 import POTION_MERCHANT_DATA from './data/potion-merchant.json';
 import STANCE_MERCHANT_DATA from './data/stance-npc-merchant.json';
@@ -1453,7 +1454,7 @@ export function initObjects(scene, camera) {
             } else if (obj.userData.isBonePile) {
                 // Check if player is in front of the bone pile (within 1 square)
                 if (isInFrontOfPlayer(obj.userData.gridRow, obj.userData.gridCol, 1)) {
-                    playBoneSound();
+                    playCorpseSound(obj.userData.corpseType || 'bone');
                     openCorpseModal(obj);
                 } else {
                     showMessage("The corpse lies just out of reach.");
@@ -7795,7 +7796,48 @@ function _stackedPileOffset(col, row) {
     return positions[(count - 1) % positions.length];
 }
 
-function addBonePile(scene, loader, col, row, contents = []) {
+function _mountCorpseModel(parentScene, loader, col, row, contents, pileId, stagger, corpseType = 'bone', persistenceKey = null) {
+    const cfg = getCorpseConfig(corpseType);
+    const _spawnGen = _spawnGeneration;
+    loader.load(asset(cfg.modelPath), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
+        const wrapper = new THREE.Group();
+        wrapper.position.set(col * CELL + stagger.x, 0, row * CELL + stagger.z);
+        wrapper.rotation.y = Math.random() * Math.PI * 2;
+
+        const model = gltf.scene;
+        model.scale.setScalar(cfg.scale);
+        model.position.set(0, cfg.offsetY, 0);
+        applyCorpseMaterialStyle(model, cfg, THREE);
+        wrapper.add(model);
+
+        const accents = buildCorpseAccents(cfg.id, THREE);
+        if (accents) {
+            wrapper.add(accents);
+        }
+
+        wrapper.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                child.userData.isBonePile = true;
+                child.userData.corpseType = cfg.id;
+                child.userData.pileId = pileId;
+                child.userData.gridRow = row;
+                child.userData.gridCol = col;
+                child.userData.contents = contents;
+                if (persistenceKey) {
+                    child.userData.persistenceKey = persistenceKey;
+                }
+                interactables.push(child);
+            }
+        });
+
+        parentScene.add(wrapper);
+    });
+}
+
+function addBonePile(scene, loader, col, row, contents = [], corpseType = 'bone') {
     const persistenceKey = `bone:${window.currentLevel},${col},${row}`;
     if (_containerContentsPersistence[persistenceKey]) {
         contents = _containerContentsPersistence[persistenceKey];
@@ -7803,47 +7845,11 @@ function addBonePile(scene, loader, col, row, contents = []) {
     _containerContentsPersistence[persistenceKey] = contents;
     const pileId = _nextPileId();
     const stagger = _stackedPileOffset(col, row);
-    const _spawnGen = _spawnGeneration;
-    loader.load(asset('/items/Meshy_AI_Bone_pile_0221211647_texture.glb'), (gltf) => {
-        if (_spawnGen !== _spawnGeneration) return;
-        const model = gltf.scene;
-        model.scale.setScalar(0.4);
-        model.position.set(col * CELL + stagger.x, 0.05, row * CELL + stagger.z);
-        model.rotation.y = Math.random() * Math.PI * 2;
-
-        model.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                child.userData.isBonePile = true;
-                child.userData.pileId = pileId;
-                child.userData.gridRow = row;
-                child.userData.gridCol = col;
-                child.userData.contents = contents;
-                child.userData.persistenceKey = persistenceKey;
-                interactables.push(child);
-
-                if (child.material) {
-                    const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(mat => {
-                        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
-                            if (mat[mapName]) {
-                                mat[mapName].magFilter = THREE.LinearFilter;
-                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
-                                mat[mapName].anisotropy = 16;
-                            }
-                        });
-                    });
-                }
-            }
-        });
-
-        scene.add(model);
-    });
+    _mountCorpseModel(scene, loader, col, row, contents, pileId, stagger, corpseType, persistenceKey);
 }
 
 /**
- * Spawn a corpse (bone pile) at the given grid cell.
+ * Spawn a corpse pile at the given grid cell.
  *
  * Two call modes:
  *   • Fresh kill — pass `droppedItems` (a flat list of item names). A new
@@ -7854,7 +7860,7 @@ function addBonePile(scene, loader, col, row, contents = []) {
  *
  * Returns the corpseContents array so callers can stash it on `m.corpseContents`.
  */
-export function spawnCorpse(col, row, droppedItems = [], existingContents = null) {
+export function spawnCorpse(col, row, droppedItems = [], existingContents = null, corpseType = 'bone') {
     let corpseContents;
     if (Array.isArray(existingContents) && existingContents.length > 0) {
         corpseContents = existingContents;
@@ -7876,42 +7882,7 @@ export function spawnCorpse(col, row, droppedItems = [], existingContents = null
 
     const pileId = _nextPileId();
     const stagger = _stackedPileOffset(col, row);
-    const _spawnGen = _spawnGeneration;
-    _gltfLoader.load(asset('/items/Meshy_AI_Bone_pile_0221211647_texture.glb'), (gltf) => {
-        if (_spawnGen !== _spawnGeneration) return;
-        const model = gltf.scene;
-        model.scale.setScalar(0.4);
-        model.position.set(col * CELL + stagger.x, 0.05, row * CELL + stagger.z);
-        model.rotation.y = Math.random() * Math.PI * 2;
-
-        model.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                child.userData.isBonePile = true;
-                child.userData.pileId = pileId;
-                child.userData.gridRow = row;
-                child.userData.gridCol = col;
-                child.userData.contents = corpseContents;
-                interactables.push(child);
-
-                if (child.material) {
-                    const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(mat => {
-                        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
-                            if (mat[mapName]) {
-                                mat[mapName].magFilter = THREE.LinearFilter;
-                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
-                                mat[mapName].anisotropy = 16;
-                            }
-                        });
-                    });
-                }
-            }
-        });
-
-        objectsGroup.add(model);
-    });
+    _mountCorpseModel(objectsGroup, _gltfLoader, col, row, corpseContents, pileId, stagger, corpseType, null);
     return corpseContents;
 }
 

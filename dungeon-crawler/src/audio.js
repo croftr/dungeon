@@ -563,6 +563,234 @@ export async function playBoneSound() {
   }
 }
 
+/**
+ * Helper to create a short filtered white-noise burst for synthesized SFX.
+ */
+function _playNoiseBurst(ctx, startTime, duration, filterFreq, filterQ, peakGain, filterType = 'bandpass') {
+  const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(filterFreq, startTime);
+  filter.Q.value = filterQ;
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.015, duration * 0.25));
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(_getSfxBus());
+
+  src.start(startTime);
+  src.stop(startTime + duration);
+}
+
+/**
+ * Plays a corpse-looting sound effect tailored to the monster's corpse type.
+ */
+export async function playCorpseSound(corpseType = 'bone') {
+  try {
+    switch (corpseType) {
+      case 'slime':
+        return playSoundByUrl('/sounds/slime-pop.mp3', 0.42, 0.92 + Math.random() * 0.16);
+
+      case 'ice':
+        return playSoundByUrl('/sounds/prop-hit-ice.mp3', 0.38, 1.08 + Math.random() * 0.18);
+
+      case 'ice_fungal':
+        return playSoundByUrl('/sounds/prop-hit-ice.mp3', 0.32, 1.15 + Math.random() * 0.15);
+
+      case 'iron':
+        return playSoundByUrl('/sounds/prop-hit-metal.mp3', 0.36, 0.88 + Math.random() * 0.18);
+
+      case 'ancient':
+        return playSoundByUrl('/sounds/prop-hit-wood.mp3', 0.42, 0.85 + Math.random() * 0.18);
+
+      case 'fungal':
+        return playSoundByUrl('/sounds/fungus-pod-smash.mp3', 0.32, 1.05 + Math.random() * 0.18);
+
+      case 'greenskin': {
+        // Lighter, faster small bone rattle + crisp rusty metal scrap chink
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        for (let i = 0; i < 4; i++) {
+          const startTime = now + i * 0.04;
+          const duration = 0.025 + Math.random() * 0.025;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220 + Math.random() * 420, startTime);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1400 + Math.random() * 1000, startTime);
+          filter.Q.value = 6;
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(0.085, startTime + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(_getSfxBus());
+          osc.start(startTime);
+          osc.stop(startTime + duration);
+        }
+        // Subtle metallic shiv chink
+        const clink = ctx.createOscillator();
+        const clinkGain = ctx.createGain();
+        clink.type = 'triangle';
+        clink.frequency.setValueAtTime(2600 + Math.random() * 600, now + 0.05);
+        clinkGain.gain.setValueAtTime(0.0001, now + 0.05);
+        clinkGain.gain.linearRampToValueAtTime(0.06, now + 0.055);
+        clinkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        clink.connect(clinkGain);
+        clinkGain.connect(_getSfxBus());
+        clink.start(now + 0.05);
+        clink.stop(now + 0.16);
+        return;
+      }
+
+      case 'giant': {
+        // Deep, heavy, hollow clatter of massive bones
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        for (let i = 0; i < 4; i++) {
+          const startTime = now + i * 0.075;
+          const duration = 0.065 + Math.random() * 0.035;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(55 + Math.random() * 110, startTime);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(320 + Math.random() * 380, startTime);
+          filter.Q.value = 3.5;
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(0.14, startTime + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(_getSfxBus());
+          osc.start(startTime);
+          osc.stop(startTime + duration);
+        }
+        return;
+      }
+
+      case 'fire': {
+        // Crackling ember pops + soft sizzle
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        _playNoiseBurst(ctx, now, 0.24, 1600, 1.5, 0.055, 'highpass');
+        for (let i = 0; i < 6; i++) {
+          const t = now + i * 0.035 + Math.random() * 0.015;
+          _playNoiseBurst(ctx, t, 0.02 + Math.random() * 0.015, 2200 + Math.random() * 2400, 6, 0.11);
+        }
+        return;
+      }
+
+      case 'demon': {
+        // Deep charred ash/obsidian crunch + hellfire cinder crackle
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+          const t = now + i * 0.065;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(65 + Math.random() * 70, t);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(380 + Math.random() * 320, t);
+          filter.Q.value = 4;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(_getSfxBus());
+          osc.start(t);
+          osc.stop(t + 0.07);
+        }
+        for (let i = 0; i < 4; i++) {
+          const t = now + 0.03 + i * 0.045;
+          _playNoiseBurst(ctx, t, 0.025, 2400 + Math.random() * 1800, 5, 0.085);
+        }
+        return;
+      }
+
+      case 'aquatic': {
+        // Wet splashy rustle + muted wet bone clacks
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        _playNoiseBurst(ctx, now, 0.22, 900, 2.0, 0.09);
+        _playNoiseBurst(ctx, now + 0.07, 0.16, 1400, 2.5, 0.07);
+        for (let i = 0; i < 3; i++) {
+          const t = now + 0.04 + i * 0.055;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160 + Math.random() * 180, t);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(650 + Math.random() * 450, t);
+          filter.Q.value = 4;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.08, t + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(_getSfxBus());
+          osc.start(t);
+          osc.stop(t + 0.045);
+        }
+        return;
+      }
+
+      case 'avian': {
+        // Soft airy feather rustle + delicate hollow bone ticks
+        const ctx = getCtx();
+        const now = ctx.currentTime;
+        _playNoiseBurst(ctx, now, 0.14, 1800, 2.2, 0.065);
+        _playNoiseBurst(ctx, now + 0.08, 0.14, 2400, 2.5, 0.05);
+        for (let i = 0; i < 2; i++) {
+          const t = now + 0.04 + i * 0.06;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(340 + Math.random() * 320, t);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1800 + Math.random() * 900, t);
+          filter.Q.value = 7;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.055, t + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(_getSfxBus());
+          osc.start(t);
+          osc.stop(t + 0.028);
+        }
+        return;
+      }
+
+      case 'bone':
+      default:
+        return playBoneSound();
+    }
+  } catch (err) {
+    console.warn(`[audio] playCorpseSound(${corpseType}) failed:`, err);
+  }
+}
+
 let currentMusicIndex = 0;
 // Ambient playlists keyed by level number. Level 1 rotates two tracks;
 // level 2+ have their own dedicated track(s).

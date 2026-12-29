@@ -27,6 +27,7 @@ import { addLogEntry } from './battle-log.js';
 import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, showBattleStatsIcon } from './battle-stats.js';
 import { getItemDef } from './items.js';
 import { spawnDroppedItem, isStatueAt, spawnCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
+import { resolveCorpseType } from './corpse-types.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
 import { MONSTER_DEFS as D } from './monster-defs.js';
@@ -2446,7 +2447,7 @@ export function loadMonstersForLevel(scene, level) {
     // contents array is shared by reference, so any later loot/deposit edits
     // the same data the monster will be saved with.
     if (!m.alive && Array.isArray(m.corpseContents)) {
-      spawnCorpse(m.gridCol, m.gridRow, [], m.corpseContents);
+      spawnCorpse(m.gridCol, m.gridRow, [], m.corpseContents, resolveCorpseType(m));
       return;
     }
     if (!m.alive || m.mesh) return; // skip dead or already loaded
@@ -3647,7 +3648,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
 
       // Store the 25-slot corpse-contents array on the monster so the same
       // array survives level reloads (spawnCorpse on reload reuses it).
-      m.corpseContents = spawnCorpse(m.gridCol, m.gridRow, droppedItems);
+      m.corpseContents = spawnCorpse(m.gridCol, m.gridRow, droppedItems, null, resolveCorpseType(m));
       if (m.hpBarFill) m.hpBarFill.parentElement.style.display = 'none';
       addLogEntry({ type: 'death', target: m.name, killer, damage, time: Date.now() });
 
