@@ -2889,21 +2889,18 @@ let _portalVisitedLevels = new Set();
 // the base instanced geometry AND re-apply these overlays without a full level
 // reload (which would reset the party position and respawn monsters).
 function applyLevel2Textures(scene) {
-  // The pit drop-in area — wet-wall walls + black-stone floor. ONE continuous
-  // space: the arrival corridor (col 13, rows 37–41) plus the back-passage
-  // (row 36, cols 13–32), two south stubs (col 23 & 30) and the two chest rooms
-  // (rows 38–40, cols 22–24 / 29–31). buildInnerTextureZone only paints the
-  // corridor-facing side of each border wall, so the row-35 buffer wall keeps
-  // its default face on the demon-room side above (no texture bleed).
-  const pitFloors = [
-    [37, 13], [38, 13], [39, 13], [40, 13], [41, 13],
-    ...Array.from({ length: 20 }, (_, i) => [36, 13 + i]),
-    [37, 23], [37, 30],
-    [38, 22], [38, 23], [38, 24], [39, 22], [39, 23], [39, 24], [40, 22], [40, 23], [40, 24],
-    [38, 29], [38, 30], [38, 31], [39, 29], [39, 30], [39, 31], [40, 29], [40, 30], [40, 31],
-  ];
+  // The pit drop-in area + Pit Undercroft Extension (Wing 4) — wet-wall +
+  // black-stone floor across the entire isolated underground region (row 36+,
+  // col 13+). buildInnerTextureZone only paints the corridor-facing side of
+  // each border wall, so row 35 keeps its default face on the demon-room side.
+  const pitFloors = [];
+  level2Map.forEach((row, r) => row.forEach((cell, c) => {
+    if (r >= 36 && c >= 13 && cell !== 1 && cell !== 7) {
+      pitFloors.push([r, c]);
+    }
+  }));
   buildFloorZone(scene, pitFloors, asset('/textures/black-stone2.webp'));
-  buildInnerTextureZone(scene, pitFloors, asset('/textures/wet-wall.webp'));
+  buildInnerTextureZone(scene, pitFloors, asset('/textures/wet-wall.webp'), { skipPortcullis: true });
 
   // Iron Warden room (cols 7-9, rows 3-5) + chest room behind portcullis (cols 3-5, rows 3-5)
   buildFloorZone(
@@ -2940,15 +2937,21 @@ function applyLevel2Textures(scene) {
     'bridge' // floor zone → plays the creak sound while walking (see FLOOR_ZONE_DEFS)
   );
 
-  // West annex demon alcove (rows 17-19, cols 4-5): the recessed walls at the
-  // west end of the small room take the wood-demon-wall texture. Inner-face only,
-  // so the open (east) side facing the room keeps the default stone. Once the
-  // centre rear-wall grid (18,3) opens, that face is no longer a wall and is left
-  // unpainted automatically.
+  // West annex cauldron room (rows 17-19, cols 4-9): full room interior uses
+  // wood-demon-wall, stopping cleanly at the 90-degree doorway corner (18,10)
+  // so there is no mid-wall vertical seam. Once the centre rear-wall grid
+  // (18,3) opens, that face is no longer a wall and is left unpainted.
+  const westAnnexFloors = [];
+  for (let r = 17; r <= 19; r++) {
+    for (let c = 4; c <= 9; c++) {
+      westAnnexFloors.push([r, c]);
+    }
+  }
   buildInnerTextureZone(
     scene,
-    [[17, 4], [17, 5], [18, 4], [18, 5], [19, 4], [19, 5]],
-    asset('/textures/wood-demon-wall.webp')
+    westAnnexFloors,
+    asset('/textures/wood-demon-wall.webp'),
+    { skipPortcullis: true }
   );
 }
 
@@ -3035,32 +3038,26 @@ window.rebuildLevel3Geometry = function () {
 // Extracted so the demon-room cauldron's hidden-passage wall can rebuild geometry
 // in place via window.rebuildLevel4Geometry() without a full level reload.
 function applyLevel4Textures(scene) {
-  // Zones covered:
-  //   rows  0–11  all cols          — vault, passage, east boss room, east connector
-  //   rows 12–16  cols 0–2          — west connector corridor (narrow south tunnel)
-  //   rows 17–26  cols 0–11         — west boss room (Lizard Man lair) + its perimeter walls
-  //   all rows    cols 15+          — eastern walls + the new cauldron alcove/passage/reward room
-  const wallCells = [];
-  const floorCells = [];
+  // Paint demon-wall + black-stone2 over every non-wall tile outside the entry
+  // room (rows 12–15, cols 6–14). Using buildInnerTextureZone instead of
+  // buildTextureZone prevents box-face bleed onto adjacent default-stone walls
+  // (eliminating the seams at (17,2)-(17,3), (19,14)-(19,15), and (35,14)-(35,15)).
+  const demonInnerFloors = [];
+  const demonFloorTiles = [];
   level4Map.forEach((row, r) => row.forEach((cell, c) => {
-    const inNorthZone = r <= 11;
-    const inWestConnector = r >= 12 && r <= 16 && c <= 2;
-    const inWestBossRoom = r >= 17 && r <= 26 && c <= 11;
-    const inEastZone = c >= 15;
-    if (inNorthZone || inWestConnector || inWestBossRoom || inEastZone) {
-      if (cell === 1 || cell === 7) wallCells.push([r, c]);
-      else if (cell !== CELL_HOLE) floorCells.push([r, c]);
+    const inEntryRoom = r >= 12 && r <= 15 && c >= 6 && c <= 14;
+    if (!inEntryRoom && cell !== 1 && cell !== 7) {
+      demonInnerFloors.push([r, c]);
+      if (cell !== CELL_HOLE) demonFloorTiles.push([r, c]);
     }
   }));
-  buildTextureZone(scene, wallCells, floorCells,
-    asset('/textures/demon-wall.webp'),
-    asset('/textures/black-stone2.webp')
-  );
+  buildFloorZone(scene, demonFloorTiles, asset('/textures/black-stone2.webp'));
+  buildInnerTextureZone(scene, demonInnerFloors, asset('/textures/demon-wall.webp'), { skipPortcullis: true });
   // Distinct demon-wall-alcove texture on the cauldron alcove recess walls only
   // (row 10, cols 29-31): the rear (11,29-31) faces + the (10,28)/(10,32) side
-  // faces. Painted after the base zone so its inner-face planes win over the
-  // demon-wall.webp boxes.
-  buildInnerTextureZone(scene, [[10, 29], [10, 30], [10, 31]], asset('/textures/demon-wall-alcove.webp'));
+  // faces. Painted after the base zone so its inner-face planes win over
+  // demon-wall.webp.
+  buildInnerTextureZone(scene, [[10, 29], [10, 30], [10, 31]], asset('/textures/demon-wall-alcove.webp'), { skipPortcullis: true });
 }
 
 // Rebuild Level 4's base geometry + texture overlays in place after the demon-room
