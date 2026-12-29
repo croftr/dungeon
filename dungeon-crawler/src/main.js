@@ -15,7 +15,7 @@ import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
-import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, cancelPartyConfirmDialogueIfFar } from './objects.js';
+import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
 import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
@@ -79,7 +79,7 @@ document.querySelectorAll('img[data-src]').forEach(img => {
 
 // Map of level number → video element IDs to preload when entering that level
 const _VIDEO_LEVELS = {
-  0: ['battle-prep-video', 'hero-door-video', 'nectar-quest-video', 'crystal-shrine-red-video', 'crystal-shrine-red-blue-video', 'portal-video'],
+  0: ['hero-door-video', 'nectar-quest-video', 'crystal-shrine-red-video', 'crystal-shrine-red-blue-video', 'portal-video'],
   1: ['ogre-video', 'mummy-video'],
   2: ['treeman-video', 'demon-video', 'giant-video', 'aqua-man-video', 'stairs-video', 'statue-knights-video'],
   3: ['minotaur-video', 'minotaur-death-video'],
@@ -1418,6 +1418,304 @@ if (mummyVideo) mummyVideo.addEventListener('ended', finishMummyVideo);
 // ─────────────────────────────────────────────
 //  BATTLE PREP VIDEO OVERLAY
 // ─────────────────────────────────────────────
+//  IN-ENGINE DUNGEON ENTRY SEQUENCE (Level 0 → Level 1)
+// ─────────────────────────────────────────────
+// Replaces the pre-rendered battle-prep video with a seamless in-engine sequence:
+//   1. Frame the camera west toward the starter portcullis as it grinds open with rumble.
+//   2. March forward through the archway into darkness with synced footsteps & closing vignette.
+//   3. At pitch black, silently load Level 1 while the iron gate slams shut behind the party,
+//      a distant monster roars, and "The Western Dungeon" fades in.
+//   4. Once Level 1 assets are ready, part the darkness radially like torchlight catching.
+window.playDungeonEntrySequence = function (starterGate) {
+  const overlay = document.getElementById('dungeon-entry-overlay');
+  const vignette = document.getElementById('dungeon-entry-vignette');
+  const card = document.getElementById('dungeon-entry-card');
+  const whisper = document.getElementById('dungeon-entry-whisper');
+  const divider = document.getElementById('dungeon-entry-divider');
+  const sub = document.getElementById('dungeon-entry-sub');
+  const title = document.getElementById('dungeon-entry-title');
+  const skipBtn = document.getElementById('dungeon-entry-skip');
+
+  if (!overlay || !vignette) {
+    if (window.loadLevel) window.loadLevel(1);
+    return;
+  }
+
+  // Prefetch transition audio so cues fire tightly on beat
+  prefetchBuffer(asset('/sounds/actions/footstep.mp3'));
+  prefetchBuffer(asset('/sounds/actions/tomb-door.mp3'));
+  prefetchBuffer(asset('/monsters/giant/giant-roar.mp3'));
+  prefetchBuffer(asset('/sounds/new-level.mp3'));
+
+  setPlayerFrozen(true);
+  window._cutscenePlaying = true;
+  setMusicDucking(true, 0.9, 0.08);
+
+  // Reset overlay elements
+  card?.classList.remove('de-card-fade', 'de-slam-jolt');
+  whisper?.classList.remove('visible');
+  divider?.classList.remove('visible');
+  sub?.classList.remove('visible');
+  title?.classList.remove('visible');
+  if (skipBtn) skipBtn.style.display = '';
+  vignette.style.background = 'radial-gradient(circle at 50% 50%, rgba(4, 2, 1, 0) 75%, rgba(4, 2, 1, 0.35) 100%)';
+  overlay.classList.remove('hidden');
+
+  // Open the physical 3D portcullis right in front of the player
+  if (starterGate) {
+    openPortcullis(starterGate);
+  }
+
+  // Camera framing & walk-in waypoints in Level 0
+  const startPos = camera.position.clone();
+  const framePos = cellToWorld(13, 10);
+  const endPos = cellToWorld(13, 7);
+  // Stop slightly before the black wall at col 6 so the archway fills the frame
+  endPos.x += 0.35;
+
+  camera.rotation.order = 'YXZ';
+  const startYaw = camera.rotation.y;
+  const targetYaw = FACING_ANGLES[3]; // West, straight through the portcullis
+  let yawDiff = targetYaw - startYaw;
+  while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+  while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+  const startPitch = camera.rotation.x;
+
+  let active = true;
+  let skipped = false;
+  let levelLoadStarted = false;
+  let levelReady = false;
+  let beatDone = false;
+  let revealStarted = false;
+  let rafId = null;
+  const timers = [];
+
+  const schedule = (fn, ms) => {
+    const id = setTimeout(() => { if (active) fn(); }, ms);
+    timers.push(id);
+    return id;
+  };
+
+  const clearTimers = () => {
+    while (timers.length) clearTimeout(timers.pop());
+  };
+
+  const setVignette = (innerPct, outerPct, centerAlpha, edgeAlpha, warmEdge = false) => {
+    if (warmEdge) {
+      vignette.style.background =
+        `radial-gradient(circle at 50% 50%, rgba(4, 2, 1, ${centerAlpha.toFixed(3)}) ${innerPct.toFixed(1)}%, rgba(34, 17, 6, ${(edgeAlpha * 0.72).toFixed(3)}) ${Math.min(100, innerPct + (outerPct - innerPct) * 0.55).toFixed(1)}%, rgba(4, 2, 1, ${edgeAlpha.toFixed(3)}) ${outerPct.toFixed(1)}%)`;
+    } else {
+      vignette.style.background =
+        `radial-gradient(circle at 50% 50%, rgba(4, 2, 1, ${centerAlpha.toFixed(3)}) ${innerPct.toFixed(1)}%, rgba(4, 2, 1, ${edgeAlpha.toFixed(3)}) ${outerPct.toFixed(1)}%)`;
+    }
+  };
+
+  const startSilentLevelLoad = () => {
+    if (levelLoadStarted) return;
+    levelLoadStarted = true;
+    // Stop camera walk-in animation before loadLevel(1) positions the Level 1 camera
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (window.loadLevel) {
+      window.loadLevel(1, {
+        silentOverlay: true,
+        onReady: () => {
+          levelReady = true;
+          maybeReveal();
+        },
+      });
+    } else {
+      levelReady = true;
+      maybeReveal();
+    }
+  };
+
+  const cleanupListeners = () => {
+    document.removeEventListener('keydown', onKeydown, true);
+    if (skipBtn) skipBtn.onclick = null;
+  };
+
+  const finishSequence = () => {
+    active = false;
+    clearTimers();
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    cleanupListeners();
+    overlay.classList.add('hidden');
+    camera.rotation.z = 0;
+    camera.rotation.x = 0;
+    setPlayerFrozen(false);
+    window._cutscenePlaying = false;
+    setMusicDucking(false, 1.2);
+  };
+
+  const maybeReveal = () => {
+    if (!active || revealStarted) return;
+    if (!levelReady) return;
+    if (!beatDone && !skipped) return;
+    revealStarted = true;
+    if (skipBtn) skipBtn.style.display = 'none';
+    card?.classList.add('de-card-fade');
+    if (!skipped) {
+      playSoundByUrl(asset('/sounds/new-level.mp3'), 0.72);
+    }
+
+    const revealStart = performance.now();
+    const REVEAL_MS = skipped ? 450 : 1150;
+    const stepReveal = (now) => {
+      if (!active) return;
+      const t = Math.min(1, (now - revealStart) / REVEAL_MS);
+      const ease = 1 - Math.pow(1 - t, 3); // cubic out
+      // Expand torchlight opening radially from center
+      const inner = ease * 115;
+      const outer = Math.min(155, inner + 35);
+      const centerAlpha = Math.max(0, 1 - ease * 1.45);
+      const edgeAlpha = Math.max(0, 1 - ease);
+      setVignette(inner, outer, centerAlpha, edgeAlpha, true);
+      if (t < 1) {
+        rafId = requestAnimationFrame(stepReveal);
+      } else {
+        finishSequence();
+      }
+    };
+    rafId = requestAnimationFrame(stepReveal);
+  };
+
+  const skipSequence = () => {
+    if (!active || skipped || revealStarted) return;
+    skipped = true;
+    clearTimers();
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    setVignette(0, 0, 1, 1);
+    card?.classList.add('de-card-fade');
+    if (skipBtn) skipBtn.style.display = 'none';
+    startSilentLevelLoad();
+    maybeReveal();
+  };
+
+  const onKeydown = (e) => {
+    if (!active) return;
+    if (e.key === 'Escape' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      skipSequence();
+    }
+  };
+  document.addEventListener('keydown', onKeydown, true);
+  if (skipBtn) skipBtn.onclick = (e) => { e.stopPropagation(); skipSequence(); };
+
+  // Footstep audio cues synced with the walk-in phase (5.45s – 7.25s)
+  schedule(() => playSoundByUrl(asset('/sounds/actions/footstep.mp3'), 0.62, 0.94), 5600);
+  schedule(() => playSoundByUrl(asset('/sounds/actions/footstep.mp3'), 0.65, 1.0),  6150);
+  schedule(() => playSoundByUrl(asset('/sounds/actions/footstep.mp3'), 0.58, 0.92), 6700);
+
+  // Pitch-black dramatic beat (7.25s – 10.30s)
+  // Fallback timer in case the browser tab was backgrounded and rAF paused
+  schedule(() => {
+    setVignette(0, 0, 1, 1);
+    startSilentLevelLoad();
+  }, 7350);
+
+  schedule(() => {
+    // Heavy stone/iron gate slams shut behind the party
+    playSoundByUrl(asset('/sounds/actions/tomb-door.mp3'), 0.78, 0.85);
+    card?.classList.add('de-slam-jolt');
+  }, 7450);
+
+  schedule(() => {
+    whisper?.classList.add('visible');
+  }, 7850);
+
+  schedule(() => {
+    // Distant echoing roar from deep within the dungeon
+    playSoundByUrl(asset('/monsters/giant/giant-roar.mp3'), 0.14, 0.85);
+    divider?.classList.add('visible');
+    sub?.classList.add('visible');
+    title?.classList.add('visible');
+  }, 8650);
+
+  schedule(() => {
+    beatDone = true;
+    maybeReveal();
+  }, 10300);
+
+  // Smooth in-engine camera choreography (0.0s – 7.25s)
+  const seqStart = performance.now();
+  let prevFrame = seqStart;
+  const smoothstep = (x) => x * x * (3 - 2 * x);
+
+  const stepCamera = (now) => {
+    if (!active || skipped || revealStarted || levelLoadStarted) return;
+    const elapsed = (now - seqStart) / 1000;
+    const dt = Math.min((now - prevFrame) / 1000, 0.05);
+    prevFrame = now;
+
+    if (elapsed >= 7.25) {
+      setVignette(0, 0, 1, 1);
+      rafId = null;
+      startSilentLevelLoad();
+      return;
+    }
+
+    // Phase 1: Frame camera cleanly toward the portcullis (0.0s – 0.9s)
+    const frameT = smoothstep(Math.min(1, elapsed / 0.9));
+    let camX = startPos.x + (framePos.x - startPos.x) * frameT;
+    let camZ = startPos.z + (framePos.z - startPos.z) * frameT;
+    let camY = startPos.y + (framePos.y - startPos.y) * frameT;
+    const yaw = startYaw + yawDiff * frameT;
+    const pitch = startPitch * (1 - frameT);
+
+    // Subtle stone/iron rumble while the portcullis grinds upward (0.15s – 2.50s)
+    let shakeY = 0;
+    let shakeRoll = 0;
+    if (elapsed > 0.15 && elapsed < 2.5) {
+      const rumbleEnv = Math.sin(((elapsed - 0.15) / 2.35) * Math.PI);
+      shakeY = Math.sin(elapsed * 46) * 0.014 * rumbleEnv;
+      shakeRoll = Math.cos(elapsed * 37) * 0.0055 * rumbleEnv;
+    }
+
+    // Phase 2: Pause looking into the open archway (2.5s – 5.45s),
+    // then march west through the open gate into the dark archway (5.45s – 7.25s)
+    if (elapsed > 5.45) {
+      const walkT = Math.min(1, (elapsed - 5.45) / 1.8);
+      const walkEase = smoothstep(walkT);
+      camX = framePos.x + (endPos.x - framePos.x) * walkEase;
+      camZ = framePos.z + (endPos.z - framePos.z) * walkEase;
+      // 3-step gentle walking head-bob
+      const bob = Math.abs(Math.sin(walkT * Math.PI * 3)) * 0.055 * (1 - walkT * 0.3);
+      camY = framePos.y - bob;
+    }
+
+    camera.position.set(camX, camY + shakeY, camZ);
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
+    camera.rotation.z = shakeRoll;
+
+    // Keep player torchlight sweeping smoothly with the camera during the walk-in
+    updateLighting(lights, camera, dt);
+
+    // Close radial darkness vignette smoothly as the party enters the archway (5.8s – 7.25s)
+    if (elapsed <= 5.8) {
+      const preT = Math.min(1, elapsed / 5.8);
+      setVignette(75 - preT * 18, 100, 0, 0.35 + preT * 0.35);
+    } else {
+      const darkT = smoothstep(Math.min(1, (elapsed - 5.8) / 1.45));
+      const inner = Math.max(0, 57 * (1 - darkT));
+      const outer = Math.max(0, 100 * (1 - darkT * 0.92));
+      const centerAlpha = darkT > 0.65 ? smoothstep((darkT - 0.65) / 0.35) : 0;
+      setVignette(inner, outer, centerAlpha, 0.7 + darkT * 0.3);
+    }
+
+    rafId = requestAnimationFrame(stepCamera);
+  };
+
+  rafId = requestAnimationFrame(stepCamera);
+};
+
+// ─────────────────────────────────────────────
+//  BATTLE PREP VIDEO (retained for fallback)
+// ─────────────────────────────────────────────
 const battlePrepOverlay = document.getElementById('battle-prep-video-overlay');
 const battlePrepVideo = document.getElementById('battle-prep-video');
 const skipBattlePrepBtn = document.getElementById('skip-battle-prep-btn');
@@ -2596,18 +2894,21 @@ window.rebuildLevel4Geometry = function () {
   applyLevel4Textures(scene);
 };
 
-window.loadLevel = function (levelNum) {
+window.loadLevel = function (levelNum, options = {}) {
   // Lazily load videos needed for this level
   loadVideosForLevel(levelNum);
 
-  // First-ever entry into level 1: show the loading overlay until GLB/texture
-  // assets finish streaming in (with a short min-hold and safety timeout),
-  // freezing player movement and monster updates while the overlay is up.
+  // First-ever entry into level 1: track GLB/texture asset streaming until ready
+  // (with a short min-hold and safety timeout). When called from the in-engine
+  // dungeon entry sequence (`options.silentOverlay`), the loading happens
+  // invisibly behind the darkness beat and invokes `options.onReady()` instead
+  // of flashing the sterile progress-bar overlay.
   let _finishL1LoadOverlay = null;
   if (levelNum === 1 && !videoFlags.hasSeenL1Intro) {
     videoFlags.hasSeenL1Intro = true;
-    const overlay = document.getElementById('level-load-overlay');
-    const fill = document.getElementById('level-load-bar-fill');
+    const silent = !!options.silentOverlay;
+    const overlay = silent ? null : document.getElementById('level-load-overlay');
+    const fill = silent ? null : document.getElementById('level-load-bar-fill');
     setPlayerFrozen(true);
     window._cutscenePlaying = true;
     if (overlay) overlay.classList.add('visible');
@@ -2617,7 +2918,7 @@ window.loadLevel = function (levelNum) {
     }
 
     const startedAt = performance.now();
-    const MIN_HOLD_MS = 600;
+    const MIN_HOLD_MS = silent ? 250 : 600;
     const MAX_WAIT_MS = 10000;
     let done = false;
     let sawAsset = false;
@@ -2637,6 +2938,10 @@ window.loadLevel = function (levelNum) {
       }
       const remaining = Math.max(0, MIN_HOLD_MS - (performance.now() - startedAt));
       setTimeout(() => {
+        if (silent) {
+          if (typeof options.onReady === 'function') options.onReady();
+          return;
+        }
         if (overlay) overlay.classList.remove('visible');
         setPlayerFrozen(false);
         window._cutscenePlaying = false;
@@ -2647,7 +2952,7 @@ window.loadLevel = function (levelNum) {
             fill.style.width = '0%';
           }
         }, 400);
-      }, remaining + 150);
+      }, remaining + (silent ? 0 : 150));
     };
 
     const fallbackTimer = setTimeout(complete, MAX_WAIT_MS);
@@ -2831,7 +3136,11 @@ window.loadLevel = function (levelNum) {
   // 5. Load monster models for this level (skips dead monsters)
   loadMonstersForLevel(scene, levelNum);
 
-  if (_finishL1LoadOverlay) _finishL1LoadOverlay();
+  if (_finishL1LoadOverlay) {
+    _finishL1LoadOverlay();
+  } else if (options.silentOverlay && typeof options.onReady === 'function') {
+    options.onReady();
+  }
 
   // 4. Move player to start of new map
   const start = findCell(CELL_START);
@@ -2844,7 +3153,8 @@ window.loadLevel = function (levelNum) {
     // Face West down the Western Dungeon corridor (matches the end of the gate cutscene)
     player.facing = 3;
     camera.rotation.order = 'YXZ';
-    camera.rotation.y = FACING_ANGLES[player.facing];
+    camera.rotation.set(0, FACING_ANGLES[player.facing], 0);
+    updateLighting(lights, camera, 0.016);
   } else if (levelNum === 0 && oldLevel === 1) {
     // Returning to the starter room — place just inside the gate, preserve facing
     player.gridRow = 13;

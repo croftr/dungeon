@@ -13406,6 +13406,154 @@ body.cursor-interact #renderer-canvas {
   text-overflow: ellipsis;
 }
 
+/* ── DUNGEON ENTRY IN-ENGINE SEQUENCE OVERLAY ── */
+#dungeon-entry-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 11000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: all;
+  overflow: hidden;
+  user-select: none;
+}
+
+#dungeon-entry-overlay.hidden {
+  display: none;
+  pointer-events: none;
+}
+
+#dungeon-entry-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(4, 2, 1, 0) 65%, rgba(4, 2, 1, 0.55) 100%);
+}
+
+#dungeon-entry-card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 32px;
+  pointer-events: none;
+  transition: opacity 0.65s ease;
+}
+
+#dungeon-entry-card.de-card-fade {
+  opacity: 0;
+}
+
+#dungeon-entry-card.de-slam-jolt {
+  animation: deSlamJolt 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes deSlamJolt {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-3px, 4px); }
+  45%  { transform: translate(3px, -2px); }
+  70%  { transform: translate(-1px, 2px); }
+  100% { transform: translate(0, 0); }
+}
+
+.de-whisper {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: clamp(15px, 1.8vw, 19px);
+  letter-spacing: 1.2px;
+  color: rgba(226, 206, 168, 0.9);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.de-whisper.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.de-divider {
+  width: 240px;
+  max-width: 60vw;
+  height: 1px;
+  margin: 18px 0 16px;
+  background: linear-gradient(90deg, transparent 0%, rgba(218, 174, 88, 0.85) 50%, transparent 100%);
+  opacity: 0;
+  transform: scaleX(0.15);
+  transition: opacity 0.8s ease, transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.de-divider.visible {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.de-sub {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 4.5px;
+  text-transform: uppercase;
+  color: rgba(216, 176, 98, 0.78);
+  margin-bottom: 6px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.85s ease, transform 0.85s ease;
+}
+
+.de-sub.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.de-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(24px, 3.6vw, 42px);
+  font-weight: 700;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: #f4dca0;
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.98),
+    0 0 28px rgba(210, 146, 52, 0.32);
+  opacity: 0;
+  transform: translateY(10px) scale(0.97);
+  transition: opacity 1.05s ease, transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.de-title.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+#dungeon-entry-skip {
+  position: absolute;
+  bottom: 28px;
+  right: 32px;
+  z-index: 3;
+  background: rgba(10, 7, 4, 0.45);
+  border: 1px solid rgba(232, 200, 122, 0.25);
+  color: rgba(224, 208, 176, 0.48);
+  padding: 7px 16px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-radius: 3px;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+#dungeon-entry-skip:hover {
+  color: #f4dca0;
+  border-color: rgba(232, 200, 122, 0.6);
+  background: rgba(24, 16, 10, 0.72);
+}
+
 
 /* ── Dramatic Level Up Overlay ─────────────────────────────────────────── */
 #dramatic-levelup-overlay {

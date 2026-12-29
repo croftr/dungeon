@@ -139,16 +139,16 @@
       Video</button>
   </div>
 
-  <!-- ── BATTLE PREP VIDEO OVERLAY ── -->
-  <div id="battle-prep-video-overlay" class="hidden"
-    style="position: fixed; inset: 0; background: #000; z-index: 11000; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 1.5s ease;">
-    <video id="battle-prep-video" preload="none"
-      style="width: 100%; height: 100%; object-fit: contain; box-shadow: 0 0 100px rgba(0, 0, 0, 1);">
-      <source data-src="/videos/party-formed.mp4" type="video/mp4">
-    </video>
-    <button id="skip-battle-prep-btn"
-      style="position: absolute; bottom: 40px; right: 40px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(232, 200, 122, 0.3); color: #aaa; padding: 10px 24px; font-family: monospace; font-size: 12px; cursor: pointer; border-radius: 4px;">Skip
-      Video</button>
+  <!-- ── DUNGEON ENTRY IN-ENGINE SEQUENCE OVERLAY ── -->
+  <div id="dungeon-entry-overlay" class="hidden" aria-hidden="true">
+    <div id="dungeon-entry-vignette"></div>
+    <div id="dungeon-entry-card">
+      <div id="dungeon-entry-whisper" class="de-whisper">The iron gate slams shut behind you.</div>
+      <div id="dungeon-entry-divider" class="de-divider"></div>
+      <div id="dungeon-entry-sub" class="de-sub">Floor I</div>
+      <div id="dungeon-entry-title" class="de-title">The Western Dungeon</div>
+    </div>
+    <button id="dungeon-entry-skip" type="button">Skip (Space)</button>
   </div>
 
   <!-- ── MINOTAUR VIDEO OVERLAY ── -->

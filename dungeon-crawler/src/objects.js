@@ -1060,7 +1060,10 @@ export function initObjects(scene, camera) {
         const trapDisarmOverlay = document.getElementById('trap-disarm-overlay');
         const shrineLootOverlay = document.getElementById('shrine-loot-overlay');
         const tcOverlay = document.getElementById('training-console-overlay');
+        const dungeonEntryOverlay = document.getElementById('dungeon-entry-overlay');
         if (
+            window._cutscenePlaying ||
+            (dungeonEntryOverlay && !dungeonEntryOverlay.classList.contains('hidden')) ||
             (weaponRackOverlay && !weaponRackOverlay.classList.contains('chest-hidden')) ||
             (cabinetOverlay && !cabinetOverlay.classList.contains('chest-hidden')) ||
             (chestOverlay && !chestOverlay.classList.contains('chest-hidden')) ||
@@ -2202,14 +2205,8 @@ export function initObjects(scene, camera) {
             }
 
             _state.starterGateOpened = true;
-            if (window.playBattlePrepVideo) {
-                window.playBattlePrepVideo(() => {
-                    if (window.loadLevel) {
-                        window.loadLevel(1);
-                    } else if (_starterGate) {
-                        openPortcullis(_starterGate);
-                    }
-                });
+            if (window.playDungeonEntrySequence) {
+                window.playDungeonEntrySequence(_starterGate);
             } else if (window.loadLevel) {
                 window.loadLevel(1);
             } else if (_starterGate) {
