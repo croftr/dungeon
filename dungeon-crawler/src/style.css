@@ -9289,6 +9289,89 @@ body.game-over-active #battle-stats-btn {
   color: #c8abff;
 }
 
+/* ════════════════════════════════════════════════════════════════════════
+   DEMONIC CHEST — charred obsidian & blood-crimson skin for any chest
+   using the demon-chest model (Level 4). Scoped to .demon-chest-header.
+   ════════════════════════════════════════════════════════════════════════ */
+#chest-modal:has(.demon-chest-header) {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(196, 36, 46, 0.34) 0%, transparent 62%),
+    radial-gradient(ellipse at 50% 120%, rgba(120, 16, 24, 0.32) 0%, transparent 58%),
+    linear-gradient(180deg, #1b0a0c 0%, #100608 55%, #070304 100%);
+  border: 1px solid #6e1e26;
+  border-radius: 10px;
+  box-shadow:
+    0 0 42px 4px rgba(196, 34, 46, 0.28),
+    0 24px 78px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(255, 130, 138, 0.14);
+}
+
+#chest-header.demon-chest-header {
+  background-image: none;
+  background: linear-gradient(180deg, rgba(78, 18, 24, 0.94) 0%, rgba(22, 7, 9, 0.98) 100%);
+  border-bottom: 1px solid #86242e;
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
+}
+
+#chest-modal:has(.demon-chest-header) #chest-close {
+  background: linear-gradient(180deg, rgba(96, 22, 28, 0.97) 0%, rgba(28, 8, 10, 0.99) 100%);
+  border: 1px solid rgba(236, 108, 118, 0.85);
+  color: #ffd0d4;
+}
+
+#chest-modal:has(.demon-chest-header) #chest-close:hover {
+  background: linear-gradient(180deg, rgba(138, 30, 40, 1) 0%, rgba(42, 10, 14, 1) 100%);
+  border-color: #ffdfe2;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(236, 74, 88, 0.7);
+}
+
+#chest-modal:has(.demon-chest-header) #chest-sort-btn {
+  background: linear-gradient(180deg, rgba(84, 20, 26, 0.95) 0%, rgba(26, 8, 10, 0.97) 100%);
+  border-color: rgba(224, 96, 108, 0.65);
+  color: #ffc2c8;
+}
+
+#chest-modal:has(.demon-chest-header) #chest-body-header,
+#chest-modal:has(.demon-chest-header) #chest-party-inv-header {
+  background: linear-gradient(180deg, rgba(64, 16, 22, 0.68) 0%, rgba(16, 5, 7, 0.96) 100%);
+  border-bottom: 1px solid #6e1e26;
+}
+
+#chest-modal:has(.demon-chest-header) #chest-title,
+#chest-modal:has(.demon-chest-header) #chest-party-inv-label {
+  color: #ff7e88;
+  text-shadow: 0 0 10px rgba(226, 54, 68, 0.6), 0 1px 2px #000;
+}
+
+#chest-modal:has(.demon-chest-header) #chest-body {
+  border-right: 1px solid #6e1e26;
+}
+
+#chest-modal:has(.demon-chest-header) .chest-slot,
+#chest-modal:has(.demon-chest-header) .chest-inv-slot {
+  border-color: #260a0e #72202a #72202a #260a0e;
+  background:
+    radial-gradient(ellipse at 40% 30%, rgba(68, 18, 24, 0.94) 0%, rgba(14, 5, 7, 1) 84%);
+}
+
+#chest-modal:has(.demon-chest-header) .chest-slot:hover,
+#chest-modal:has(.demon-chest-header) .chest-inv-slot.occupied:hover {
+  border-color: #ff6c78;
+  box-shadow: 0 0 10px rgba(232, 68, 82, 0.48);
+}
+
+#chest-modal:has(.demon-chest-header) .chest-party-tab.active {
+  border-color: #ff7480;
+  background: rgba(102, 24, 32, 0.58);
+  box-shadow: 0 0 12px rgba(226, 58, 72, 0.42), inset 0 0 8px rgba(226, 58, 72, 0.22);
+}
+
+#chest-modal:has(.demon-chest-header) #chest-sent-label {
+  color: #ff8c96;
+}
+
 
 #chest-sent-label {
   flex: 1;

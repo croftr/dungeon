@@ -36,10 +36,10 @@ export function spawnLevel4Objects(ctx) {
     // lair, Demon Ogre lair, and Far-NE Chamber in the Obsidian Citadel.
 
     // North-east corner of the Vault room
-    addChest(group, loader, 13, 3, 0, -0.8, ['Aether-Glass Silt', 'Ancient Demon Blood']);
+    addChest(group, loader, 13, 3, 0, -0.8, ['Aether-Glass Silt', 'Ancient Demon Blood'], asset('/items/containers/demon-chest.glb'));
 
     // West boss room (Lizard Man lair) — against the north wall
-    addChest(group, loader, 5, 17, 0, -0.8, ['Ancient Demon Blood']);
+    addChest(group, loader, 5, 17, 0, -0.8, ['Ancient Demon Blood'], asset('/items/containers/demon-chest.glb'));
 
     // Demon Ogre room — Spell Cabinet against east wall
     addSpellCabinet(group, loader, 32, 5, -Math.PI / 2, 0.7, 0, [
@@ -47,16 +47,16 @@ export function spawnLevel4Objects(ctx) {
     ]);
 
     // Far-NE Chamber (Obsidian Citadel) — 4th Ancient Demon Blood
-    addChest(group, loader, 49, 2, 0, -0.7, ['Ancient Demon Blood']);
+    addChest(group, loader, 49, 2, 0, -0.7, ['Ancient Demon Blood'], asset('/items/containers/demon-chest.glb'));
 
     // South-Central Guarded Vault (col 18, row 41) — behind the line of 5 spiked heads
-    addChest(group, loader, 18, 41, Math.PI, 0.7, ['Crescent Moon Charm', "Trapper's Manual"]);
+    addChest(group, loader, 18, 41, Math.PI, 0.7, ['Crescent Moon Charm', "Trapper's Manual"], asset('/items/containers/demon-chest.glb'));
 
     // SW Obsidian Vault (col 8, row 29) — Spell Cabinet
     addSpellCabinet(group, loader, 8, 29, 0, 0, -0.7, ['Scroll of Darkbolt']);
 
     // Far-East Crypt (col 52, row 23) — Chest
-    addChest(group, loader, 52, 23, -Math.PI / 2, 0, ["Trapper's Manual"], undefined, true, 0.65);
+    addChest(group, loader, 52, 23, -Math.PI / 2, 0, ["Trapper's Manual"], asset('/items/containers/demon-chest.glb'), true, 0.65);
 
     // ── Demon-room cauldron (alcove off the Demon Ogre room's south wall) ──────
     addDroppedTorch(group, loader, 29, 10, 0, 0, 0.6);

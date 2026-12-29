@@ -2586,10 +2586,13 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
     const isIceChest = !!(modelPath && modelPath.includes('ice-chest.glb'));
     // And any chest using the crow-chest model gets the obsidian crow-realm skin.
     const isCrowChest = !!(modelPath && modelPath.includes('crow-chest.glb'));
+    // And any chest using the demon-chest model gets the demonic obsidian-crimson skin.
+    const isDemonChest = !!(modelPath && modelPath.includes('demon-chest.glb'));
     if (title === 'Chest') {
         if (isIceChest) title = 'Ice Chest';
         else if (isFireChest) title = 'Fire Chest';
         else if (isCrowChest) title = 'Crow Chest';
+        else if (isDemonChest) title = 'Demonic Chest';
     }
     // Type-prefixed so different container kinds at the same grid cell never
     // collide. offsetX is included when non-zero so two chests can share a
@@ -2633,8 +2636,8 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
         model.rotation.y = rotY;
 
         // Auto-align chests whose pivot is at their center (dark-red-chest,
-        // fire-chest, ice-chest, crow-chest) so they sit on the floor rather than half-sunk.
-        if (modelPath && (modelPath.includes('dark-red-chest.glb') || modelPath.includes('fire-chest.glb') || modelPath.includes('ice-chest.glb') || modelPath.includes('crow-chest.glb'))) {
+        // fire-chest, ice-chest, crow-chest, demon-chest) so they sit on the floor rather than half-sunk.
+        if (modelPath && (modelPath.includes('dark-red-chest.glb') || modelPath.includes('fire-chest.glb') || modelPath.includes('ice-chest.glb') || modelPath.includes('crow-chest.glb') || modelPath.includes('demon-chest.glb'))) {
             model.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(model);
             model.position.y = -box.min.y;
@@ -2656,6 +2659,7 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
                     if (isFireChest) child.userData.isFireChest = true;
                     if (isIceChest) child.userData.isIceChest = true;
                     if (isCrowChest) child.userData.isCrowChest = true;
+                    if (isDemonChest) child.userData.isDemonChest = true;
                     interactables.push(child);
                 }
 
@@ -5703,12 +5707,14 @@ export function openChestModal(chestObj) {
     document.getElementById('chest-header').classList.toggle('fire-chest-header', !!chestObj.userData.isFireChest);
     document.getElementById('chest-header').classList.toggle('ice-chest-header', !!chestObj.userData.isIceChest);
     document.getElementById('chest-header').classList.toggle('crow-chest-header', !!chestObj.userData.isCrowChest);
+    document.getElementById('chest-header').classList.toggle('demon-chest-header', !!chestObj.userData.isDemonChest);
     document.getElementById('chest-sent-label').textContent = '';
     let chestTitle = chestObj.userData.title || 'Chest';
     if (chestTitle === 'Chest') {
         if (chestObj.userData.isIceChest) chestTitle = 'Ice Chest';
         else if (chestObj.userData.isFireChest) chestTitle = 'Fire Chest';
         else if (chestObj.userData.isCrowChest) chestTitle = 'Crow Chest';
+        else if (chestObj.userData.isDemonChest) chestTitle = 'Demonic Chest';
     }
     document.getElementById('chest-title').textContent = chestTitle;
 
