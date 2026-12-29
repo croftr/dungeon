@@ -9,7 +9,7 @@ import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES,
 import { initLighting, updateLighting, applyLevelTheme } from './lighting.js';
 import { initParticles, updateParticles, invalidateParticleTextures } from './particles.js';
 import { initMinimap, drawMinimap, updateStatus, showMessage, LEVEL_NAMES } from './minimap.js';
-import { showNpcSubtitleForAudio } from './npc-subtitle.js';
+import { showNpcSubtitle, showNpcSubtitleForAudio } from './npc-subtitle.js';
 import { initParty, updateParty, party, refreshPartyCards, isMemberAutoAttack, setHp, flashPortraitHit, showMemberDamage, isPartyUnseen, resurrectAll, getEffectiveElementalResistances, buildPartyPanel } from './party.js';
 import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
@@ -20,7 +20,7 @@ import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence,
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
 import { initMainMenu } from './main-menu.js';
-import { initQuarks, updateQuarks } from './quarks-intro.js';
+import { initQuarks, updateQuarks, triggerCaveInDustEffect } from './quarks-intro.js';
 import { showHelpDialog } from './help.js';
 import { consumePendingLoad, applySavePreInit, applySavePostInit, renderSavesList } from './save.js';
 import { asset } from './assets.js';
@@ -237,7 +237,8 @@ initParticles(scene, camera);
 // ─────────────────────────────────────────────
 //  PLAYER
 // ─────────────────────────────────────────────
-initPlayer(11, 15, camera, 1);
+// Spawn directly in front of the collapsed entrance at (23, 11), facing West
+initPlayer(11, 22, camera, 3);
 
 // Cutscene "have we seen this video" flags. Single mutable object on window so
 // the save system, monster.js, and gameplay code all read/write the same place.
@@ -803,12 +804,163 @@ function _readStartOptions() {
   window.helpEnabled = document.getElementById('help-toggle')?.checked ?? true;
 }
 
-function finishIntro({ suppressHelp = false } = {}) {
+function playCaveInOpeningSequence(onComplete) {
+  prefetchBuffer(asset('/sounds/fall-land.mp3'));
+  prefetchBuffer(asset('/sounds/stone-urn-smash.mp3'));
+  prefetchBuffer(asset('/sounds/barrel-smash.mp3'));
+  prefetchBuffer(asset('/sounds/prop-hit-stone.mp3'));
+
+  setPlayerFrozen(true);
+  window._cutscenePlaying = true;
+
+  // Lightweight dusty vignette + skip button overlay
+  const overlay = document.createElement('div');
+  overlay.id = 'cave-in-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:8500;pointer-events:none;opacity:1;transition:opacity 0.6s ease;';
+  const vignette = document.createElement('div');
+  vignette.style.cssText = 'position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, rgba(18,14,10,0.18) 25%, rgba(8,6,4,0.88) 100%);';
+  overlay.appendChild(vignette);
+
+  const skipBtn = document.createElement('button');
+  skipBtn.type = 'button';
+  skipBtn.textContent = 'Skip (Space)';
+  skipBtn.style.cssText = 'position:absolute;bottom:28px;right:32px;pointer-events:auto;background:rgba(0,0,0,0.55);border:1px solid rgba(232,200,122,0.35);color:#cfc4ad;padding:8px 18px;font-family:monospace;font-size:12px;cursor:pointer;border-radius:4px;letter-spacing:0.06em;';
+  overlay.appendChild(skipBtn);
+  document.body.appendChild(overlay);
+
+  const basePos = cellToWorld(11, 22);
+  const rubblePos = cellToWorld(11, 23);
+  const westYaw = FACING_ANGLES[3]; // West (+PI/2), facing the glowing crystals with the collapse behind
+
+  camera.rotation.order = 'YXZ';
+  camera.position.set(basePos.x, basePos.y - 0.14, basePos.z);
+  camera.rotation.set(-0.05, westYaw, 0);
+  updateLighting(lights, camera, 0.016);
+
+  let active = true;
+  let rafId = null;
+  const timers = [];
+
+  const schedule = (fn, ms) => {
+    const id = setTimeout(() => { if (active) fn(); }, ms);
+    timers.push(id);
+    return id;
+  };
+
+  const cleanupAndFinish = () => {
+    if (!active) return;
+    active = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    while (timers.length) clearTimeout(timers.pop());
+    window.removeEventListener('keydown', onKeyDown, true);
+    skipBtn.removeEventListener('click', cleanupAndFinish);
+
+    player.gridRow = 11;
+    player.gridCol = 22;
+    player.facing = 3; // West
+    camera.position.set(basePos.x, basePos.y, basePos.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(0, westYaw, 0);
+    updateLighting(lights, camera, 0.016);
+
+    overlay.style.opacity = '0';
+    setTimeout(() => overlay.remove(), 650);
+
+    window._cutscenePlaying = false;
+    setPlayerFrozen(false);
+    drawMinimap();
+    updateStatus();
+    if (typeof onComplete === 'function') onComplete();
+  };
+
+  const onKeyDown = (e) => {
+    if (e.code === 'Space' || e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      cleanupAndFinish();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown, true);
+  skipBtn.addEventListener('click', cleanupAndFinish);
+
+  // Kick off the dust immediately so it is already billowing as the intro fades out
+  triggerCaveInDustEffect(rubblePos, basePos);
+
+  // Audio cues synced to the collapse impact behind the party
+  schedule(() => {
+    playSoundByUrl(asset('/sounds/fall-land.mp3'), 0.85, 0.68);
+    playSoundByUrl(asset('/sounds/stone-urn-smash.mp3'), 0.72, 0.70);
+    playSoundByUrl(asset('/sounds/barrel-smash.mp3'), 0.35, 0.65);
+  }, 120);
+
+  schedule(() => {
+    playSoundByUrl(asset('/sounds/prop-hit-stone.mp3'), 0.50, 0.76);
+  }, 550);
+
+  schedule(() => {
+    playSoundByUrl(asset('/sounds/prop-hit-stone.mp3'), 0.30, 0.95);
+  }, 950);
+
+  schedule(() => {
+    showNpcSubtitle('Collapsed Passage', 'The tunnel collapses behind you. There is no way back.', 4200);
+  }, 1000);
+
+  const seqStart = performance.now();
+  let prevFrame = seqStart;
+  const smoothstep = (x) => x * x * (3 - 2 * x);
+
+  const stepCamera = (now) => {
+    if (!active) return;
+    const elapsed = (now - seqStart) / 1000;
+    const dt = Math.min((now - prevFrame) / 1000, 0.05);
+    prevFrame = now;
+
+    if (elapsed >= 2.2) {
+      cleanupAndFinish();
+      return;
+    }
+
+    // Heavy decaying stone rumble from the collapse behind the party (0.0s – 1.55s)
+    let shakeX = 0;
+    let shakeY = 0;
+    let shakeRoll = 0;
+    if (elapsed < 1.55) {
+      const env = Math.pow(1 - elapsed / 1.55, 1.6);
+      shakeX = Math.sin(elapsed * 54) * 0.018 * env;
+      shakeY = Math.cos(elapsed * 47) * 0.024 * env;
+      shakeRoll = Math.sin(elapsed * 39) * 0.016 * env;
+    }
+
+    // Smoothly rise from crouched/stumbled height back to standing eye-level (0.2s – 1.4s)
+    const riseT = smoothstep(Math.max(0, Math.min(1, (elapsed - 0.2) / 1.2)));
+    const camY = basePos.y - 0.14 * (1 - riseT);
+    const pitch = -0.05 * (1 - riseT);
+
+    camera.position.set(basePos.x + shakeX, camY + shakeY, basePos.z);
+    camera.rotation.set(pitch, westYaw, shakeRoll);
+    updateLighting(lights, camera, dt);
+
+    // Ease the dusty vignette open as the rumble subsides
+    const vigT = smoothstep(Math.max(0, Math.min(1, (elapsed - 0.4) / 1.7)));
+    const centerA = (0.18 * (1 - vigT)).toFixed(3);
+    const edgeA = (0.88 * (1 - vigT)).toFixed(3);
+    const innerPct = (25 + vigT * 50).toFixed(1);
+    vignette.style.background = `radial-gradient(circle at 50% 50%, rgba(18,14,10,${centerA}) ${innerPct}%, rgba(8,6,4,${edgeA}) 100%)`;
+
+    rafId = requestAnimationFrame(stepCamera);
+  };
+
+  rafId = requestAnimationFrame(stepCamera);
+}
+
+function finishIntro({ suppressHelp = false, skipCaveIn = suppressHelp } = {}) {
   if (!introOverlay) return;
-  fadeOutThemeTune(1500);
-  introOverlay.style.transition = 'opacity 1.5s ease';
+  const fadeMs = skipCaveIn ? 1500 : 850;
+  fadeOutThemeTune(fadeMs);
+  introOverlay.style.transition = `opacity ${fadeMs / 1000}s ease`;
   introOverlay.style.opacity = '0';
-  setTimeout(() => {
+
+  const cleanupIntroOverlay = () => {
     introOverlay.querySelectorAll('video').forEach(v => {
       v.pause();
       v.removeAttribute('src');
@@ -816,8 +968,9 @@ function finishIntro({ suppressHelp = false } = {}) {
       v.load();
     });
     introOverlay.remove();
-    startMusic();
+  };
 
+  const showStarterHelp = () => {
     if (window.helpEnabled && !suppressHelp) {
       showHelpDialog({
         text: "Use the keys to move and turn.",
@@ -827,7 +980,21 @@ function finishIntro({ suppressHelp = false } = {}) {
         })
       });
     }
-  }, 1500);
+  };
+
+  if (skipCaveIn) {
+    setTimeout(() => {
+      cleanupIntroOverlay();
+      startMusic();
+      showStarterHelp();
+    }, fadeMs);
+  } else {
+    setTimeout(cleanupIntroOverlay, fadeMs);
+    playCaveInOpeningSequence(() => {
+      startMusic();
+      setTimeout(showStarterHelp, 500);
+    });
+  }
 }
 
 // ── Screen 1 → Screen 2: Pre-start triggers audio, shows splash ──

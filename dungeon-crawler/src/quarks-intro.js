@@ -1936,3 +1936,92 @@ export function triggerRampartEffect() {
     sparks.addBehavior(new SizeOverLife(FADE_OUT));
     _spawn(sparks, pos.clone().add(new THREE.Vector3(0, -0.5, 0)), 2.5);
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+//  CAVE-IN DUST — Level 0 opening sequence
+//  Billowing stone dust sweeping past the party from the collapse behind them
+//  plus lingering dust motes suspended in the air in front of the camera
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerCaveInDustEffect(rubbleWorldPos, playerWorldPos = null) {
+    if (!batchRenderer || !sceneRef || !rubbleWorldPos) return;
+    const toVec3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+    const rubbleVec = toVec3(rubbleWorldPos);
+    const playerVec = playerWorldPos ? toVec3(playerWorldPos) : rubbleVec.clone();
+
+    const tex = createGlowTexture();
+    const dustMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        blending: THREE.NormalBlending,
+        transparent: true,
+        depthWrite: false,
+    });
+
+    // 1. Billowing dust wave rolling westward from the collapse behind the party
+    //    straight past the camera into the camp room
+    const cloud = new ParticleSystem({
+        duration: 6.0, looping: false,
+        startLife: new IntervalValue(3.8, 7.0),
+        startSpeed: new IntervalValue(0.9, 2.2),
+        startSize: new IntervalValue(0.65, 1.55),
+        startColor: new ConstantColor(new Vector4(0.62, 0.57, 0.49, 0.52)),
+        worldSpace: true, maxParticle: 160,
+        emissionOverTime: new ConstantValue(16),
+        emissionBursts: [{ time: 0, count: new ConstantValue(50), cycle: 1, interval: 0.05, probability: 1 }],
+        shape: new ConeEmitter({ radius: 0.7, thickness: 1, arc: Math.PI * 2, angle: Math.PI / 3 }),
+        material: dustMat, startTileIndex: new ConstantValue(0),
+        uTileCount: 1, vTileCount: 1, renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    cloud.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(0.65, 0.60, 0.52, 0.52),
+        new Vector4(0.38, 0.35, 0.31, 0.0),
+    )));
+    cloud.addBehavior(new SizeOverLife(GROW_FADE));
+    // Aim cone West (-X) out of the east wall breach past the player
+    cloud.emitter.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, -0.05, 0).normalize());
+    _spawn(cloud, new THREE.Vector3(rubbleVec.x + 0.2, 0.9, rubbleVec.z), 13.5);
+
+    // 2. Lingering dusty haze suspended right in front of the player's view
+    //    (between the player at col 22 and the crystals at col 19)
+    const frontCenter = new THREE.Vector3(playerVec.x - 1.8, 0.85, playerVec.z);
+
+    const frontHaze = new ParticleSystem({
+        duration: 8.0, looping: false,
+        startLife: new IntervalValue(5.0, 8.5),
+        startSpeed: new IntervalValue(0.15, 0.45),
+        startSize: new IntervalValue(0.85, 1.85),
+        startColor: new ConstantColor(new Vector4(0.62, 0.57, 0.48, 0.38)),
+        worldSpace: true, maxParticle: 140,
+        emissionOverTime: new ConstantValue(12),
+        emissionBursts: [{ time: 0, count: new ConstantValue(35), cycle: 1, interval: 0.05, probability: 1 }],
+        shape: new SphereEmitter({ radius: 1.15, thickness: 1, arc: Math.PI * 2 }),
+        material: dustMat, startTileIndex: new ConstantValue(0),
+        uTileCount: 1, vTileCount: 1, renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    frontHaze.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(0.64, 0.58, 0.49, 0.40),
+        new Vector4(0.38, 0.35, 0.31, 0.0),
+    )));
+    frontHaze.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(frontHaze, frontCenter, 17.0);
+
+    // 3. Fine floating stone dust motes drifting lazily across the view ahead
+    const motes = new ParticleSystem({
+        duration: 9.6, looping: false,
+        startLife: new IntervalValue(4.2, 8.0),
+        startSpeed: new IntervalValue(0.10, 0.38),
+        startSize: new IntervalValue(0.035, 0.095),
+        startColor: new ConstantColor(new Vector4(0.82, 0.76, 0.65, 0.85)),
+        worldSpace: true, maxParticle: 180,
+        emissionOverTime: new ConstantValue(16),
+        emissionBursts: [{ time: 0, count: new ConstantValue(50), cycle: 1, interval: 0.02, probability: 1 }],
+        shape: new SphereEmitter({ radius: 1.3, thickness: 1, arc: Math.PI * 2 }),
+        material: dustMat, startTileIndex: new ConstantValue(0),
+        uTileCount: 1, vTileCount: 1, renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    motes.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(0.84, 0.78, 0.66, 0.85),
+        new Vector4(0.50, 0.46, 0.40, 0.0),
+    )));
+    motes.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(motes, new THREE.Vector3(playerVec.x - 1.5, 0.95, playerVec.z), 18.0);
+}

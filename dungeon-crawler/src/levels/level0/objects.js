@@ -14,7 +14,7 @@ export function spawnLevel0Objects(ctx) {
         addCrystals,
         addPortal, addDisabledPortal, addPortcullis,
         addPartyConfirmNPC,
-        addAnvil, addAlchemyWorkshop, addDroppedTorch, addTrap1, addCustomNPC, addDialogueNPC,
+        addAnvil, addAlchemyWorkshop, addDroppedTorch, addCollapsedEntrance, addTrap1, addCustomNPC, addDialogueNPC,
         addDecoration, addCrystalShrine, addHeroDoor, addTrainingConsole,
         createWallButton,
         starterPortalEnabled, starterGateOpened,
@@ -109,8 +109,8 @@ export function spawnLevel0Objects(ctx) {
     // ── Decorative chest beside the weapons merchant ───────────────────────────
     addChest(group, loader, 23, 10, -Math.PI / 2, -1.0, [], asset('/items/containers/treasure-chest.glb'), false);
 
-    // ── Dropped torch beside the weapons merchant ──────────────────────────────
-    addDroppedTorch(group, loader, 23, 11, -Math.PI / 2, 0.8, -0.7);
+    // ── Collapsed dungeon entrance (east wall, behind initial spawn) ──────────
+    addCollapsedEntrance(group, loader, 23, 11);
 
     // ── Magic chest beside the apothecary ─────────────────────────────────────
     addChest(group, loader, 16, 14, Math.PI, -0.1, [], asset('/items/containers/magic-chest.glb'), true, 1.5, 'Chest', 0.22);

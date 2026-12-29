@@ -1408,6 +1408,16 @@ export function initObjects(scene, camera) {
                     showMessage("The dormant portal waits silently.");
                 }
                 break;
+            } else if (obj.userData.isCollapsedEntrance) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 2 && distCol <= 2) {
+                    playSoundByUrl(asset('/sounds/prop-hit-stone.mp3'), 0.45, 0.85);
+                    showMessage(obj.userData.message || "The passage is blocked — there is no way back.");
+                } else {
+                    showMessage("A collapsed tunnel blocked by heavy rubble.");
+                }
+                break;
             } else if (obj.userData.isPortalActivatorStatue) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
@@ -3848,6 +3858,129 @@ function addTrap1(scene, loader, row, col, rotY = 0, scale) {
     addTrap('trap1', scene, loader, row, col, rotY, scale);
 }
 
+let _collapsedWallTex = null;
+function addCollapsedEntrance(container, loader, col, row, {
+    rotY = 0,
+    blockCell = true,
+    rubbleModelPath = null,
+    rubbleScale = 1.0,
+    message = "The passage is blocked — there is no way back.",
+} = {}) {
+    if (blockCell) _statueGridCells.add(`${row},${col}`);
+
+    const entranceGroup = new THREE.Group();
+    entranceGroup.position.set(col * CELL, 0, row * CELL);
+    entranceGroup.rotation.y = rotY;
+
+    const tagInteractable = (mesh) => {
+        mesh.userData.isCollapsedEntrance = true;
+        mesh.userData.gridRow = row;
+        mesh.userData.gridCol = col;
+        mesh.userData.message = message;
+        interactables.push(mesh);
+    };
+
+    // 1. Textured collapsed-tunnel wall panel flush against the east wall face
+    if (!_collapsedWallTex) {
+        const tl = new THREE.TextureLoader();
+        tl.setCrossOrigin('anonymous');
+        _collapsedWallTex = tl.load(asset('/textures/collapsed-entrance.webp'));
+        _collapsedWallTex.anisotropy = 16;
+    }
+    const wallMat = new THREE.MeshStandardMaterial({
+        map: _collapsedWallTex,
+        roughness: 0.90,
+        metalness: 0.04,
+    });
+    const wallPanel = new THREE.Mesh(new THREE.PlaneGeometry(CELL, WALL_H), wallMat);
+    wallPanel.position.set(CELL / 2 - 0.015, WALL_H / 2, 0);
+    wallPanel.rotation.y = -Math.PI / 2; // faces West (-X)
+    wallPanel.receiveShadow = true;
+    tagInteractable(wallPanel);
+    entranceGroup.add(wallPanel);
+
+    // 2. 3D rubble pile at the base — uses a Meshy GLB if provided, otherwise
+    //    a layered stone-and-timber rubble cluster matching the dungeon stonework.
+    if (rubbleModelPath) {
+        const _spawnGen = _spawnGeneration;
+        loader.load(asset(rubbleModelPath), (gltf) => {
+            if (_spawnGen !== _spawnGeneration) return;
+            const model = gltf.scene;
+            model.scale.setScalar(rubbleScale);
+            model.position.set(0.55, 0, 0);
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    tagInteractable(child);
+                }
+            });
+            entranceGroup.add(model);
+        });
+    } else {
+        const rockMat = createPbrSurfaceMaterial(asset('/textures/wall.webp'), {
+            roughness: 0.93,
+            metalness: 0.03,
+            color: 0x8f928e,
+        });
+        const timberMat = new THREE.MeshStandardMaterial({
+            color: 0x3b2a1c,
+            roughness: 0.92,
+            metalness: 0.02,
+        });
+
+        // Deterministic boulder layout piled highest against the wall (x ≈ 0.85)
+        // and spilling forward toward the room (x ≈ 0.25)
+        const rocks = [
+            // [x, y, z, sx, sy, sz, rx, ry, rz]
+            [0.80, 0.26, -0.05, 0.34, 0.28, 0.38, 0.3, 0.6, 0.2],
+            [0.78, 0.22,  0.34, 0.30, 0.24, 0.32, 0.5, 1.2, 0.4],
+            [0.82, 0.20, -0.40, 0.28, 0.22, 0.30, 0.2, 2.1, 0.3],
+            [0.84, 0.46,  0.10, 0.24, 0.20, 0.26, 0.7, 0.4, 0.5],
+            [0.83, 0.42, -0.24, 0.22, 0.18, 0.24, 0.4, 1.8, 0.2],
+            [0.54, 0.16,  0.14, 0.26, 0.18, 0.28, 0.2, 0.9, 0.4],
+            [0.56, 0.15, -0.22, 0.25, 0.17, 0.24, 0.6, 2.4, 0.1],
+            [0.58, 0.12,  0.52, 0.20, 0.14, 0.22, 0.3, 1.5, 0.6],
+            [0.60, 0.13, -0.58, 0.22, 0.15, 0.20, 0.8, 0.3, 0.2],
+            [0.36, 0.10, -0.04, 0.18, 0.12, 0.20, 0.4, 1.1, 0.3],
+            [0.32, 0.08,  0.30, 0.15, 0.10, 0.16, 0.1, 2.7, 0.5],
+            [0.38, 0.09, -0.36, 0.16, 0.11, 0.15, 0.5, 0.8, 0.4],
+            [0.22, 0.06,  0.12, 0.11, 0.07, 0.12, 0.2, 1.9, 0.2],
+            [0.26, 0.05, -0.18, 0.10, 0.06, 0.11, 0.6, 0.5, 0.3],
+        ];
+        const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+        for (const [x, y, z, sx, sy, sz, rx, ry, rz] of rocks) {
+            const rock = new THREE.Mesh(rockGeo, rockMat);
+            rock.position.set(x, y, z);
+            rock.scale.set(sx, sy, sz);
+            rock.rotation.set(rx, ry, rz);
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            tagInteractable(rock);
+            entranceGroup.add(rock);
+        }
+
+        // Splintered mine-support beams wedged into the rubble
+        const timbers = [
+            // [x, y, z, w, h, d, rx, ry, rz]
+            [0.68, 0.34,  0.22, 0.10, 0.08, 0.82,  0.42, -0.55,  0.38],
+            [0.72, 0.26, -0.26, 0.09, 0.07, 0.74, -0.35,  0.48, -0.45],
+            [0.44, 0.08,  0.04, 0.08, 0.06, 0.58,  0.08,  0.95,  0.12],
+        ];
+        for (const [x, y, z, w, h, d, rx, ry, rz] of timbers) {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), timberMat);
+            beam.position.set(x, y, z);
+            beam.rotation.set(rx, ry, rz);
+            beam.castShadow = true;
+            beam.receiveShadow = true;
+            tagInteractable(beam);
+            entranceGroup.add(beam);
+        }
+    }
+
+    container.add(entranceGroup);
+}
+
 function addDroppedTorch(container, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
     loader.load(asset('/items/torch.glb'), (gltf) => {
         const model = gltf.scene;
@@ -3944,7 +4077,7 @@ export function spawnObjectsForLevel() {
         addCrystals, addBonePile, addDecoration, addBreakableProp, addInteractiveCauldron, addCrystalShrine, addHeroDoor,
         addPortal, addDisabledPortal, addPortcullis, addKeyhole,
         addStatue, addPortalActivatorStatue, addPartyConfirmNPC, addDialogueNPC, addCustomNPC,
-        addAnvil, addAlchemyWorkshop, addDroppedTorch, addEtherealEgg, addStairs,
+        addAnvil, addAlchemyWorkshop, addDroppedTorch, addCollapsedEntrance, addEtherealEgg, addStairs,
         addTrap1, addTrap, createWallButton, addArmourStand, addTrainingConsole, addPitLadder,
         addPlaque,
         // Level 1 state flags
