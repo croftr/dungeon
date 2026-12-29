@@ -1,4 +1,5 @@
 import { asset } from '../../assets.js';
+import { addBreakablePropPreset } from '../breakable-props.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  LEVEL 5 – Hall of Heroes
@@ -14,6 +15,8 @@ export function spawnLevel5Objects(ctx) {
         addPortcullis,
         createWallButton,
         addArmourStand,
+        addChest,
+        addBonePile,
     } = ctx;
 
     const C = 2; // CELL size in world units
@@ -195,4 +198,67 @@ export function spawnLevel5Objects(ctx) {
             leftHand: 'Storm-Reaver Greataxe',
             cloak: 'Storm-Reaver Pelt',
         }, 'Barbarian Armor Stand', -0.3);
+
+    // ── Webbed Outer Passages & Labyrinth — 4-hit breakable cobweb barriers ───
+    // Block player movement until slashed 4 times; the Dread Weaver spiders
+    // walk straight through intact cobwebs.
+    //
+    // Hall connectors
+    addBreakablePropPreset(ctx, 'cobweb', 12, 6,  0);           // North-Center near hall
+    addBreakablePropPreset(ctx, 'cobweb', 12, 3,  0);           // North-Center near North Gallery
+    addBreakablePropPreset(ctx, 'cobweb', 6,  12, Math.PI / 2); // West-Center near hall
+    addBreakablePropPreset(ctx, 'cobweb', 3,  12, Math.PI / 2); // West-Center near West Gallery
+    addBreakablePropPreset(ctx, 'cobweb', 19, 12, Math.PI / 2); // East-Center near hall
+
+    // Inner ring choke points
+    addBreakablePropPreset(ctx, 'cobweb', 7,  2,  Math.PI / 2); // North Gallery West
+    addBreakablePropPreset(ctx, 'cobweb', 17, 2,  Math.PI / 2); // North Gallery East
+    addBreakablePropPreset(ctx, 'cobweb', 2,  17, 0);           // West Gallery South
+    addBreakablePropPreset(ctx, 'cobweb', 22, 6,  0);           // East Gallery North
+    addBreakablePropPreset(ctx, 'cobweb', 12, 21, Math.PI / 2); // South Gallery Center
+
+    // Far-East Webbed Wing choke points
+    addBreakablePropPreset(ctx, 'cobweb', 25, 2,  Math.PI / 2); // NE outer corner
+    addBreakablePropPreset(ctx, 'cobweb', 24, 8,  Math.PI / 2); // Mid-NE cross-passage
+    addBreakablePropPreset(ctx, 'cobweb', 27, 10, 0);           // Outer East Spine north of Brood Chamber
+    addBreakablePropPreset(ctx, 'cobweb', 24, 16, Math.PI / 2); // Mid-SE cross-passage
+    addBreakablePropPreset(ctx, 'cobweb', 27, 19, 0);           // Outer East Spine south
+
+    // Far-South Webbed Wing choke points
+    addBreakablePropPreset(ctx, 'cobweb', 2,  24, 0);           // SW drop corridor
+    addBreakablePropPreset(ctx, 'cobweb', 9,  24, 0);           // Mid-SW drop corridor
+    addBreakablePropPreset(ctx, 'cobweb', 13, 23, 0);           // North entrance to South Nest Chamber
+    addBreakablePropPreset(ctx, 'cobweb', 17, 24, 0);           // Mid-SE drop corridor
+    addBreakablePropPreset(ctx, 'cobweb', 22, 24, 0);           // SE drop corridor
+    addBreakablePropPreset(ctx, 'cobweb', 6,  27, Math.PI / 2); // Outer South Spine West
+    addBreakablePropPreset(ctx, 'cobweb', 20, 27, Math.PI / 2); // Outer South Spine East
+
+    // ── Spider Hoards & Grim Remains ──────────────────────────────────────────
+    // NW Brood Nook
+    addChest(group, loader, 2, 1, 0, -0.45, [
+        'Healing Potion',
+        'Mana Potion',
+        'Poison Vial',
+        { name: 'Gold Coins', quantity: 60 },
+    ]);
+    addBonePile(group, loader, 3, 1, ['Poison Vial']);
+
+    // East Brood Chamber (rows 11-13, cols 25-27)
+    addChest(group, loader, 25, 12, Math.PI / 2, 0, [
+        'Vigor Potion',
+        'Cure Poison Potion',
+        'Poison Vial',
+        { name: 'Gold Coins', quantity: 80 },
+    ]);
+    addBonePile(group, loader, 25, 11, ['Life Essence']);
+
+    // South Nest Chamber (rows 24-26, cols 12-14)
+    addChest(group, loader, 13, 25, Math.PI, 0, [
+        'Vigor Potion',
+        'Cure Poison Potion',
+        'Mana Potion',
+        { name: 'Gold Coins', quantity: 100 },
+    ]);
+    addBonePile(group, loader, 12, 24, ['Poison Vial']);
+    addBonePile(group, loader, 22, 21, [{ name: 'Gold Coins', quantity: 25 }]);
 }

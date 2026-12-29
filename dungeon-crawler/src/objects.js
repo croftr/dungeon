@@ -286,6 +286,7 @@ let _armorStandPartyMemberIdx = 0;
 // ─────────────────────────────────────────────
 const _shopGridCells = new Set(); // "row,col" keys — treated as impassable
 const _statueGridCells = new Set();
+const _cobwebGridCells = new Set(); // "row,col" keys — blocks players & normal monsters, passable by spiders
 
 export function isShopAt(r, c) {
     return _shopGridCells.has(`${r},${c}`);
@@ -293,6 +294,10 @@ export function isShopAt(r, c) {
 
 export function isStatueAt(r, c) {
     return _statueGridCells.has(`${r},${c}`);
+}
+
+export function isCobwebAt(r, c) {
+    return _cobwebGridCells.has(`${r},${c}`);
 }
 
 // ─────────────────────────────────────────────
@@ -515,6 +520,7 @@ export function clearObjects(scene) {
     }
     _shopGridCells.clear();
     _statueGridCells.clear();
+    _cobwebGridCells.clear();
     for (const bp of _breakableProps) {
         if (bp.hitLabel) {
             if (bp.hitLabel.parent) bp.hitLabel.parent.remove(bp.hitLabel);
@@ -2852,6 +2858,7 @@ function _loadBreakablePropMesh(entry, modelPath, scale, offsetY, { hidden = fal
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     mats.forEach(mat => {
+                        if (entry.doubleSide) mat.side = THREE.DoubleSide;
                         ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
                             if (mat[mapName]) {
                                 mat[mapName].magFilter = THREE.LinearFilter;
@@ -3017,9 +3024,10 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
     const alreadySmashed = _collections.smashedProps.has(key);
     const blockCell = opts.blockCell ?? true;
     const unblockOnSmash = opts.unblockOnSmash ?? true;
+    const isCobweb = opts.isCobweb ?? false;
 
     if (blockCell && !(alreadySmashed && unblockOnSmash)) {
-        _statueGridCells.add(`${row},${col}`);
+        (isCobweb ? _cobwebGridCells : _statueGridCells).add(`${row},${col}`);
     }
 
     const scale = opts.scale ?? 0.72;
@@ -3048,6 +3056,8 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         smashedOffsetY,
         blockCell,
         unblockOnSmash,
+        isCobweb,
+        doubleSide: opts.doubleSide ?? false,
         hitsToBreak,
         hitsTaken: alreadySmashed ? hitsToBreak : 0,
         hitSound: opts.hitSound ?? null,
@@ -3111,7 +3121,7 @@ export function trySmashPropInFront(maxRange = 1) {
     _removeBreakableHitLabel(entry);
 
     if (entry.unblockOnSmash) {
-        _statueGridCells.delete(`${entry.row},${entry.col}`);
+        (entry.isCobweb ? _cobwebGridCells : _statueGridCells).delete(`${entry.row},${entry.col}`);
     }
 
     if (entry.smashSound) {

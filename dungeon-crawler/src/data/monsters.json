@@ -1638,5 +1638,94 @@
         "chance": 0.02
       }
     ]
+  },
+  "dread_weaver": {
+    "name": "Dread Weaver",
+    "family": "misc",
+    "corpseType": "slime",
+    "description": "A monstrous obsidian-shelled crypt spider lurking in the webbed passages around the Hall of Heroes. It glides effortlessly through its own dense silk barriers, ambushing unwary adventurers who get caught hacking through a web. Fire burns its carapace, but its venom and silk snares are lethal.",
+    "hp": 650,
+    "defence": 16,
+    "damageReduction": 0.12,
+    "xp": 450,
+    "attackSpeed": 1.4,
+    "stats": {
+      "strength": 30,
+      "dexterity": 24,
+      "vitality": 34,
+      "intelligence": 16,
+      "resilience": 22
+    },
+    "elementalResistances": {
+      "fire": -50,
+      "dark": 50,
+      "water": 25
+    },
+    "onHitEffects": [
+      {
+        "effectId": "poison",
+        "chance": 0.35
+      }
+    ],
+    "specialAttacks": [
+      {
+        "name": "spiderWebSnare",
+        "displayName": "Web Snare",
+        "description": "Shoots a torrent of thick sticky silk that slows the party and binds them in place for 6 seconds.",
+        "aoe": true,
+        "damageMultiplier": 0.5,
+        "onHitEffects": [
+          {
+            "effectId": "slow",
+            "chance": 0.7,
+            "durationSec": 12
+          }
+        ]
+      },
+      {
+        "name": "spiderVenomSpray",
+        "displayName": "Necrotic Venom Spray",
+        "description": "Reels back and spews corrosive dark venom across the entire party, inflicting deadly poison and dread.",
+        "aoe": true,
+        "damageMultiplier": 1.15,
+        "damageType": "dark",
+        "onHitEffects": [
+          {
+            "effectId": "deadly_poison",
+            "chance": 0.65
+          },
+          {
+            "effectId": "fear",
+            "chance": 0.3,
+            "durationSec": 8
+          }
+        ]
+      }
+    ],
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 1
+      },
+      {
+        "item": "Poison Vial",
+        "chance": 1
+      },
+      {
+        "item": "Mana Berry",
+        "chance": 0.5
+      },
+      {
+        "item": "Life Berry",
+        "chance": 0.5
+      },
+      {
+        "item": {
+          "name": "Gold Coins",
+          "quantity": 45
+        },
+        "chance": 1
+      }
+    ]
   }
 }

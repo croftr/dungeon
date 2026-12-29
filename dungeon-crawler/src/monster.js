@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
-import { tweenGroup, player, facingDir, triggerCameraFlinch } from './player.js';
+import { tweenGroup, player, facingDir, triggerCameraFlinch, setPlayerTrapped } from './player.js';
 import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
@@ -26,7 +26,7 @@ import { setInCombat, clearCombat, playCritSound, playActionSound, playHitSound,
 import { addLogEntry } from './battle-log.js';
 import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, showBattleStatsIcon } from './battle-stats.js';
 import { getItemDef } from './items.js';
-import { spawnDroppedItem, isStatueAt, spawnCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
+import { spawnDroppedItem, isStatueAt, isCobwebAt, spawnCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
 import { resolveCorpseType } from './corpse-types.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
@@ -37,6 +37,7 @@ import { level1Monsters } from './levels/level1/monsters.js';
 import { level2Monsters } from './levels/level2/monsters.js';
 import { level3Monsters } from './levels/level3/monsters.js';
 import { level4Monsters } from './levels/level4/monsters.js';
+import { level5Monsters } from './levels/level5/monsters.js';
 import { crowRealmMonsters } from './levels/crow-realm/monsters.js';
 import { flameZoneMonsters } from './levels/flame-zone/monsters.js';
 import { iceZoneMonsters } from './levels/ice-zone/monsters.js';
@@ -397,6 +398,7 @@ export const monsters = [
   ...level2Monsters,
   ...level3Monsters,
   ...level4Monsters,
+  ...level5Monsters,
   ...crowRealmMonsters,
   ...flameZoneMonsters,
   ...iceZoneMonsters,
@@ -626,7 +628,11 @@ function _setMoverLookAt(m, targetX, targetZ) {
       if (sub) sub.lookAt(targetX, sub.position.y, targetZ);
     }
   } else if (m.mesh) {
-    m.mesh.lookAt(targetX, m.mesh.position.y, targetZ);
+    if (m.proceduralAnim === 'spider') {
+      m.mesh.rotation.y = Math.atan2(targetX - m.mesh.position.x, targetZ - m.mesh.position.z);
+    } else {
+      m.mesh.lookAt(targetX, m.mesh.position.y, targetZ);
+    }
   }
 }
 
@@ -640,6 +646,38 @@ function _applyMultiAttacks(monsterName, attacks) {
     }
   });
 }
+
+_applyMultiAttacks('Dread Weaver', [
+  {
+    name: 'spiderBite',
+    displayName: 'Venomous Fangs',
+    sound: asset('/monsters/giant-spider/attack.mp3'),
+    weight: 5,
+  },
+  {
+    name: 'spiderWebSnare',
+    displayName: 'Web Snare',
+    sound: asset('/monsters/giant-spider/web-snare.mp3'),
+    weight: 3,
+    damageMultiplier: 0.5,
+    specialAttack: true,
+    trapsPartyMs: 6000,
+    specialOnHitEffects: [{ effectId: 'slow', chance: 0.7, durationSec: 12 }],
+  },
+  {
+    name: 'spiderVenomSpray',
+    displayName: 'Necrotic Venom Spray',
+    sound: asset('/monsters/giant-spider/venom-spit.mp3'),
+    weight: 2,
+    damageMultiplier: 1.15,
+    damageType: 'dark',
+    specialAttack: true,
+    specialOnHitEffects: [
+      { effectId: 'deadly_poison', chance: 0.65 },
+      { effectId: 'fear', chance: 0.3, durationSec: 8 },
+    ],
+  },
+]);
 
 _applyMultiAttacks('Crocodile Warrior', [
   {
@@ -1951,7 +1989,8 @@ function _loadMonster(m, scene) {
 
     const wx = m.gridCol * CELL + (m.offsetX ?? 0) + sx;
     const wz = m.gridRow * CELL + (m.offsetZ ?? 0) + sz;
-    model.position.set(wx, 0.0, wz);
+    const wy = m.offsetY ?? 0.0;
+    model.position.set(wx, wy, wz);
 
     // Apply initial facing direction before combat (lookAtPlayer takes over once engaged)
     if (m.faceNorth) model.lookAt(wx, 0, wz - 10);
@@ -1962,14 +2001,21 @@ function _loadMonster(m, scene) {
     // so it only affects the pre-combat / idle facing.
     if (m.idleYaw) model.rotation.y += m.idleYaw;
 
-    m.lookAtPlayer = (playerPos) => {
-      model.lookAt(playerPos.x, model.position.y, playerPos.z);
-      if (m.subMeshes) {
-        for (const sub of m.subMeshes) {
-          if (sub) sub.lookAt(playerPos.x, sub.position.y, playerPos.z);
+    if (m.proceduralAnim === 'spider') {
+      model.rotation.order = 'YXZ';
+      m.lookAtPlayer = (playerPos) => {
+        model.rotation.y = Math.atan2(playerPos.x - model.position.x, playerPos.z - model.position.z);
+      };
+    } else {
+      m.lookAtPlayer = (playerPos) => {
+        model.lookAt(playerPos.x, model.position.y, playerPos.z);
+        if (m.subMeshes) {
+          for (const sub of m.subMeshes) {
+            if (sub) sub.lookAt(playerPos.x, sub.position.y, playerPos.z);
+          }
         }
-      }
-    };
+      };
+    }
 
     if (isQuartet) _spawnQuartetSubMeshes(m, scene, baseGlb, SUB_OFFSETS);
 
@@ -1995,6 +2041,60 @@ function _loadMonster(m, scene) {
           if (m.name === 'Goblin' && child.material.color) {
             child.material.color.setHex(0x55aa55);
           }
+
+          // GPU vertex-shader leg gait & front-leg strike for procedural spider
+          if (m.proceduralAnim === 'spider') {
+            if (!m._spiderUniforms) {
+              m._spiderUniforms = {
+                uSpiderTime: { value: 0 },
+                uWalkWeight: { value: 0 },
+                uAttackRear: { value: 0 },
+              };
+            }
+            const uniforms = m._spiderUniforms;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uSpiderTime = uniforms.uSpiderTime;
+                shader.uniforms.uWalkWeight = uniforms.uWalkWeight;
+                shader.uniforms.uAttackRear = uniforms.uAttackRear;
+                shader.vertexShader = shader.vertexShader
+                  .replace(
+                    '#include <common>',
+                    `#include <common>
+                    uniform float uSpiderTime;
+                    uniform float uWalkWeight;
+                    uniform float uAttackRear;`
+                  )
+                  .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    {
+                      float radialLeg = smoothstep(0.22, 0.52, abs(transformed.x));
+                      float frontTipLeg = smoothstep(0.45, 0.62, transformed.z);
+                      float legMask = clamp(max(radialLeg, frontTipLeg), 0.0, 1.0);
+                      float side = transformed.x >= 0.0 ? 1.0 : -1.0;
+                      float pairPhase = transformed.z * 7.5 + (side > 0.0 ? 0.0 : 3.1415926);
+                      float walkPhase = uSpiderTime * 14.0 + pairPhase;
+                      // Alternating arachnid leg lift + stride while walking
+                      transformed.y += max(0.0, sin(walkPhase)) * 0.16 * legMask * uWalkWeight;
+                      transformed.z += cos(walkPhase) * 0.14 * legMask * uWalkWeight;
+                      // Subtle creepy idle leg shifting
+                      transformed.y += sin(uSpiderTime * 3.2 + pairPhase * 1.7) * 0.018 * legMask * (1.0 - uWalkWeight);
+                      // Attack: front legs rear up and slash forward
+                      float frontLegMask = legMask * smoothstep(0.05, 0.45, transformed.z);
+                      transformed.y += uAttackRear * 0.34 * frontLegMask;
+                      transformed.z += uAttackRear * 0.20 * frontLegMask;
+                      // Subtle abdomen breathing
+                      float abdomenMask = (1.0 - legMask) * smoothstep(-0.15, -0.55, transformed.z);
+                      transformed.y += sin(uSpiderTime * 2.8) * 0.025 * abdomenMask;
+                    }`
+                  );
+              };
+              mat.customProgramCacheKey = () => 'spider-leg-gait-v1';
+              mat.needsUpdate = true;
+            });
+          }
         }
       }
     });
@@ -2002,7 +2102,7 @@ function _loadMonster(m, scene) {
     const _blobS = m.scale ?? 1;
     const _blob = createBlobShadow(0.55);
     _blob.scale.setScalar(1 / _blobS);
-    _blob.position.y = 0.05 / _blobS;
+    _blob.position.y = (0.05 - wy) / _blobS;
     model.add(_blob);
     m.blobShadow = _blob;
 
@@ -2243,6 +2343,7 @@ function _loadMonster(m, scene) {
       // ── Multiple attack variants ──
       m.attackVariants = [];
       m.attacks.forEach((atkDef, idx) => {
+        if (!atkDef.glb) return;
         _gltfLoader.load(atkDef.glb, (animGltf) => {
           if (animGltf.animations && animGltf.animations.length > 0) {
             const clip = animGltf.animations[0];
@@ -2292,7 +2393,7 @@ function _loadMonster(m, scene) {
           m._animState = isMoving ? 'walk' : 'idle';
         }
       });
-    } else {
+    } else if (m.glbAttack) {
       // ── Legacy single-attack path ──
       _gltfLoader.load(m.glbAttack, (animGltf) => {
         if (animGltf.animations && animGltf.animations.length > 0) {
@@ -2551,11 +2652,15 @@ function _updatePatrol(m, dt) {
     for (const d of PATROL_DIRECTIONS) {
       const nr = m.gridRow + d.dr;
       const nc = m.gridCol + d.dc;
+      const ex = m.patrolExclude;
+      const inExcluded = ex && nr >= ex.minRow && nr <= ex.maxRow && nc >= ex.minCol && nc <= ex.maxCol;
       if (
         nr >= b.minRow && nr <= b.maxRow &&
         nc >= b.minCol && nc <= b.maxCol &&
+        !inExcluded &&
         isPassable(nr, nc) &&
         !isStatueAt(nr, nc) &&
+        (m.passThroughCobwebs || !isCobwebAt(nr, nc)) &&
         !_isCellReserved(nr, nc, m.id)
       ) {
         ps.targetRow = nr;
@@ -2631,7 +2736,7 @@ function _updateChase(m, dt) {
       if (d.dr === 0 && d.dc === 0) continue;
       const nr = m.gridRow + d.dr;
       const nc = m.gridCol + d.dc;
-      if (isPassable(nr, nc) && !isStatueAt(nr, nc) && !_isCellReserved(nr, nc, m.id)) {
+      if (isPassable(nr, nc) && !isStatueAt(nr, nc) && (m.passThroughCobwebs || !isCobwebAt(nr, nc)) && !_isCellReserved(nr, nc, m.id)) {
         cs.targetRow = nr;
         cs.targetCol = nc;
         cs.moving = true;
@@ -2854,6 +2959,11 @@ export function updateMonsters(dt, playerCamera, scene) {
       m.engaged = false;
     }
 
+    // Leash — monsters with a leashRange disengage once the party escapes far enough away
+    if (m.engaged && m.leashRange && (distRow > m.leashRange || distCol > m.leashRange)) {
+      m.engaged = false;
+    }
+
     // Prevent attacking through walls if monster is somehow in a wall or cornered
     if (inRange) {
       if (!isPassable(m.gridRow, m.gridCol) || !isPassable(player.gridRow, player.gridCol)) {
@@ -2867,8 +2977,9 @@ export function updateMonsters(dt, playerCamera, scene) {
 
     // Non-patrol monsters face the player when engaged or in range;
     // patrol monsters only turn to face the player once they are adjacent.
-    // Suppressed (sleeping) monsters don't track the player.
-    if (!isSuppressed && m.mesh && playerCamera && m.lookAtPlayer && ((!m.patrol && m.engaged) || inRange)) {
+    // Suppressed (sleeping) monsters don't track the player, and procedural
+    // attackers lock facing mid-lunge so lookAt doesn't zero out their pitch.
+    if (!isSuppressed && !m._procAttacking && m.mesh && playerCamera && m.lookAtPlayer && ((!m.patrol && m.engaged) || inRange)) {
       m.lookAtPlayer(playerCamera.position);
     }
 
@@ -2904,6 +3015,33 @@ export function updateMonsters(dt, playerCamera, scene) {
         // Not yet engaged — continue normal patrol
         _updatePatrol(m, dt);
         if (m._ps && m._ps.moving) isMoving = true;
+      }
+    }
+
+    // Handle procedural arachnid animation for unrigged spider models
+    if (m.proceduralAnim === 'spider' && m.alive && m.mesh) {
+      m._procClock = (m._procClock ?? Math.random() * 10) + dt;
+      if (m._spiderUniforms) {
+        m._spiderUniforms.uSpiderTime.value = m._procClock;
+        const targetWalk = isMoving ? 1.0 : 0.0;
+        const curWalk = m._spiderUniforms.uWalkWeight.value;
+        m._spiderUniforms.uWalkWeight.value = curWalk + (targetWalk - curWalk) * Math.min(1, dt * 10);
+      }
+      if (!m._procAttacking) {
+        const baseY = m.offsetY ?? 0.45;
+        if (isMoving) {
+          // Subtle scuttling body bob & roll to complement the moving legs
+          const phase = m._procClock * 14;
+          m.mesh.position.y = baseY + Math.abs(Math.sin(phase)) * 0.04;
+          m.mesh.rotation.z = Math.sin(phase) * 0.045;
+          m.mesh.rotation.x = 0.03;
+        } else {
+          // Slow predatory breathing heave
+          const phase = m._procClock * 2.5;
+          m.mesh.position.y = baseY + Math.sin(phase) * 0.018;
+          m.mesh.rotation.z *= 0.85;
+          m.mesh.rotation.x *= 0.85;
+        }
       }
     }
 
@@ -4227,6 +4365,112 @@ export function triggerMonsterAttack(monsterId) {
       }
     }
   }
+  // Procedural arachnid attack pipeline (weighted multi-attacks without skeletal clips)
+  if (m.proceduralAnim === 'spider' && m.attacks && m.attacks.length > 0) {
+    const totalWeight = m.attacks.reduce((sum, a) => sum + (a.weight ?? 1), 0);
+    let r = Math.random() * totalWeight;
+    let chosen = m.attacks[0];
+    for (const a of m.attacks) {
+      r -= (a.weight ?? 1);
+      if (r <= 0) { chosen = a; break; }
+    }
+
+    if (chosen.sound) {
+      const audio = new Audio(chosen.sound);
+      audio.volume = 0.85;
+      audio.preservesPitch = false;
+      audio.playbackRate = 0.92 + Math.random() * 0.16;
+      audio.play().catch(e => console.warn('Audio play prevented:', e));
+    }
+
+    if (m.mesh) {
+      m._procAttacking = true;
+      const baseY = m.offsetY ?? 0.45;
+      const startX = m.mesh.position.x;
+      const startZ = m.mesh.position.z;
+      const targetX = player.gridCol * CELL;
+      const targetZ = player.gridRow * CELL;
+      // Pure Y-axis yaw (order = 'YXZ') so pitch never flips the spider upside down
+      m.mesh.rotation.order = 'YXZ';
+      m.mesh.rotation.y = Math.atan2(targetX - startX, targetZ - startZ);
+      m.mesh.rotation.z = 0;
+      const fwd = new THREE.Vector3(targetX - startX, 0, targetZ - startZ);
+      if (fwd.lengthSq() > 0.0001) fwd.normalize();
+      else fwd.set(0, 0, 1);
+
+      const isSpecial = !!chosen.specialAttack;
+      const rearPitch = isSpecial ? -0.28 : -0.20;
+      const rearLift = isSpecial ? 0.14 : 0.09;
+      const lungeDist = isSpecial ? 0.30 : 0.46;
+
+      if (chosen.name === 'spiderWebSnare') {
+        showMessage(`<b>${m.name}</b> fires a torrent of sticky webbing!`, 2400);
+      } else if (chosen.name === 'spiderVenomSpray') {
+        showMessage(`<b>${m.name}</b> spews necrotic venom!`, 2400);
+      }
+
+      // Rear up (front legs raised) → forward fang lunge → settle back
+      const anim = { y: baseY, pitch: 0, lunge: 0, frontLegs: 0 };
+      new Tween(anim, tweenGroup)
+        .to({ y: baseY + rearLift, pitch: rearPitch, lunge: -0.08, frontLegs: 1.0 }, 220)
+        .easing(Easing.Quadratic.Out)
+        .onUpdate(() => {
+          if (!m.mesh || !m.alive) return;
+          m.mesh.position.set(startX + fwd.x * anim.lunge, anim.y, startZ + fwd.z * anim.lunge);
+          m.mesh.rotation.x = anim.pitch;
+          m.mesh.rotation.z = 0;
+          if (m._spiderUniforms) m._spiderUniforms.uAttackRear.value = anim.frontLegs;
+        })
+        .chain(
+          new Tween(anim, tweenGroup)
+            .to({ y: baseY + 0.02, pitch: 0.14, lunge: lungeDist, frontLegs: 0.25 }, 130)
+            .easing(Easing.Quadratic.In)
+            .onUpdate(() => {
+              if (!m.mesh || !m.alive) return;
+              m.mesh.position.set(startX + fwd.x * anim.lunge, anim.y, startZ + fwd.z * anim.lunge);
+              m.mesh.rotation.x = anim.pitch;
+              m.mesh.rotation.z = 0;
+              if (m._spiderUniforms) m._spiderUniforms.uAttackRear.value = anim.frontLegs;
+            })
+            .onComplete(() => {
+              if (!m.alive) return;
+              if (chosen.name === 'spiderVenomSpray' && m.mesh) {
+                createLizardVenomSpit(m.mesh.position, new THREE.Vector3(player.gridCol * CELL, 1.0, player.gridRow * CELL));
+                createPoisonCloud(new THREE.Vector3(player.gridCol * CELL, 0.8, player.gridRow * CELL));
+              }
+              if (chosen.specialAttack) {
+                _applyMonsterSpecialAttack(m, chosen);
+              } else {
+                _applyMonsterDamage(m);
+              }
+            })
+            .chain(
+              new Tween(anim, tweenGroup)
+                .to({ y: baseY, pitch: 0, lunge: 0, frontLegs: 0 }, 260)
+                .easing(Easing.Quadratic.Out)
+                .onUpdate(() => {
+                  if (!m.mesh || !m.alive) return;
+                  m.mesh.position.set(startX + fwd.x * anim.lunge, anim.y, startZ + fwd.z * anim.lunge);
+                  m.mesh.rotation.x = anim.pitch;
+                  m.mesh.rotation.z = 0;
+                  if (m._spiderUniforms) m._spiderUniforms.uAttackRear.value = anim.frontLegs;
+                })
+                .onComplete(() => {
+                  m._procAttacking = false;
+                })
+            )
+        )
+        .start();
+    } else {
+      setTimeout(() => {
+        if (!m.alive) return;
+        if (chosen.specialAttack) _applyMonsterSpecialAttack(m, chosen);
+        else _applyMonsterDamage(m);
+      }, 320);
+    }
+    return;
+  }
+
   // Legacy fallback
   if (!attackAction) {
     attackAction = m.actions.attack;
@@ -4383,6 +4627,31 @@ function _applyMonsterSpecialAttack(monster, variant) {
   }
 
   const specialName = variant.displayName ?? variant.name ?? null;
+
+  // Web-snare / immobilize special attacks bind the party in place for `trapsPartyMs`
+  if (variant.trapsPartyMs > 0) {
+    aliveMembers.forEach(target => {
+      applyStatusEffect(target.id, 'trapped', null, Math.round(variant.trapsPartyMs / 1000));
+      addLogEntry({
+        time: Date.now(),
+        type: 'status-effect',
+        actor: 'monster',
+        attacker: monster.name,
+        target: target.name,
+        effectId: 'trapped',
+        effectName: 'Webbed',
+        effectColor: '#d0d8e0',
+      });
+    });
+    setPlayerTrapped(true);
+    showMessage(`<b>${monster.name}</b> snares the party in thick sticky webbing!`, 3000);
+    if (monster._webTrapTimer) clearTimeout(monster._webTrapTimer);
+    monster._webTrapTimer = setTimeout(() => {
+      setPlayerTrapped(false);
+      monster._webTrapTimer = null;
+      showMessage('You tear free from the spider webbing and can move again.', 2200);
+    }, variant.trapsPartyMs);
+  }
 
   if (variant.specialAttackType === 'randomAny') {
     // Pick one random alive party member (ignoring formation rules)
@@ -4931,6 +5200,26 @@ function _playDeathAnimation(m) {
     setTimeout(() => {
       _startFadeOut(m);
     }, 1000);
+  } else if (m.proceduralAnim === 'spider') {
+    // Collapse downward onto the stones before fading out (no upside-down flip)
+    if (m._spiderUniforms) {
+      m._spiderUniforms.uWalkWeight.value = 0;
+      m._spiderUniforms.uAttackRear.value = 0;
+    }
+    const baseScale = m.scale ?? 0.9;
+    const deathAnim = { y: mesh.position.y, sy: baseScale, roll: mesh.rotation.z };
+    new Tween(deathAnim, tweenGroup)
+      .to({ y: Math.max(0.18, (m.offsetY ?? 0.45) * 0.45), sy: baseScale * 0.55, roll: 0.18 }, 420)
+      .easing(Easing.Quadratic.Out)
+      .onUpdate(() => {
+        mesh.position.y = deathAnim.y;
+        mesh.scale.set(baseScale, deathAnim.sy, baseScale);
+        mesh.rotation.z = deathAnim.roll;
+      })
+      .onComplete(() => {
+        setTimeout(() => _startFadeOut(m), 500);
+      })
+      .start();
   } else {
     _startFadeOut(m);
   }

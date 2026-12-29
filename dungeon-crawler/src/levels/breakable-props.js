@@ -160,6 +160,22 @@ export const BREAKABLE_PROPS = {
         smashMessage: 'The torture rack collapses into splintered wood and broken chains!',
         smashSound: '/sounds/torture-rack-smash.mp3',
     },
+    cobweb: {
+        intactPath: '/items/props/cobweb.glb',
+        smashedPath: '/items/props/cobweb-smashed.glb',
+        scale: 1.40,
+        smashedScale: 1.0,
+        offsetY: 1.33,
+        smashedOffsetY: 0.87,
+        hitsToBreak: 4,
+        isCobweb: true,
+        doubleSide: true,
+        hitSound: '/sounds/cobweb-hit.mp3',
+        inspectText: 'A dense curtain of thick, sticky giant spiderweb choking the passage. Slash through it with a weapon.',
+        smashedInspectText: 'Shredded ribbons of giant cobweb clinging to the flagstones.',
+        smashMessage: 'You slash the thick cobweb apart, clearing the passage!',
+        smashSound: '/sounds/cobweb-smash.mp3',
+    },
 };
 
 /**
