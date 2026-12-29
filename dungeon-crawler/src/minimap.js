@@ -445,9 +445,9 @@ function _drawMerchantMarker(ctx, cx, cy, s, shopType) {
     ctx.beginPath();
     ctx.arc(cx - r * 0.22, cy + r * 0.1, Math.max(0.7, r * 0.18), 0, Math.PI * 2);
     ctx.fill();
-  } else if (shopType === 'stances') {
-    // Golden-violet arcane scroll / tome
-    ctx.fillStyle = '#d49eff';
+  } else if (shopType === 'stances' || shopType === 'scrolls') {
+    // Arcane scroll / tome (golden-violet for stances, sky-blue for scrolls)
+    ctx.fillStyle = shopType === 'scrolls' ? '#88c8ff' : '#d49eff';
     ctx.strokeStyle = 'rgba(18, 10, 26, 0.95)';
     ctx.lineWidth = lw;
     ctx.beginPath();

@@ -9206,6 +9206,89 @@ body.game-over-active #battle-stats-btn {
   color: #7fd4ff;
 }
 
+/* ════════════════════════════════════════════════════════════════════════
+   CROW CHEST — gothic obsidian & raven-violet skin for any chest using the
+   crow-chest model. Scoped to .crow-chest-header (toggled in openChestModal).
+   ════════════════════════════════════════════════════════════════════════ */
+#chest-modal:has(.crow-chest-header) {
+  background:
+    radial-gradient(ellipse 75% 55% at 50% 0%, rgba(132, 92, 196, 0.30) 0%, transparent 62%),
+    radial-gradient(ellipse at 50% 120%, rgba(64, 38, 112, 0.28) 0%, transparent 58%),
+    linear-gradient(180deg, #13101a 0%, #0b0910 55%, #050408 100%);
+  border: 1px solid #4c3b68;
+  border-radius: 10px;
+  box-shadow:
+    0 0 42px 4px rgba(130, 92, 198, 0.22),
+    0 24px 78px rgba(0, 0, 0, 0.96),
+    inset 0 1px 0 rgba(210, 190, 255, 0.12);
+}
+
+#chest-header.crow-chest-header {
+  background-image: none;
+  background: linear-gradient(180deg, rgba(44, 32, 64, 0.94) 0%, rgba(14, 10, 22, 0.98) 100%);
+  border-bottom: 1px solid #5a467a;
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
+}
+
+#chest-modal:has(.crow-chest-header) #chest-close {
+  background: linear-gradient(180deg, rgba(52, 38, 76, 0.97) 0%, rgba(16, 11, 24, 0.99) 100%);
+  border: 1px solid rgba(186, 158, 232, 0.85);
+  color: #e4d6ff;
+}
+
+#chest-modal:has(.crow-chest-header) #chest-close:hover {
+  background: linear-gradient(180deg, rgba(78, 56, 112, 1) 0%, rgba(24, 16, 38, 1) 100%);
+  border-color: #e8dcff;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(168, 130, 235, 0.65);
+}
+
+#chest-modal:has(.crow-chest-header) #chest-sort-btn {
+  background: linear-gradient(180deg, rgba(46, 34, 68, 0.95) 0%, rgba(15, 11, 24, 0.97) 100%);
+  border-color: rgba(176, 146, 224, 0.65);
+  color: #d8c6f8;
+}
+
+#chest-modal:has(.crow-chest-header) #chest-body-header,
+#chest-modal:has(.crow-chest-header) #chest-party-inv-header {
+  background: linear-gradient(180deg, rgba(36, 26, 54, 0.65) 0%, rgba(10, 8, 16, 0.96) 100%);
+  border-bottom: 1px solid #4c3b68;
+}
+
+#chest-modal:has(.crow-chest-header) #chest-title,
+#chest-modal:has(.crow-chest-header) #chest-party-inv-label {
+  color: #d2b8ff;
+  text-shadow: 0 0 10px rgba(156, 118, 228, 0.55), 0 1px 2px #000;
+}
+
+#chest-modal:has(.crow-chest-header) #chest-body {
+  border-right: 1px solid #4c3b68;
+}
+
+#chest-modal:has(.crow-chest-header) .chest-slot,
+#chest-modal:has(.crow-chest-header) .chest-inv-slot {
+  border-color: #161022 #4e3d6c #4e3d6c #161022;
+  background:
+    radial-gradient(ellipse at 40% 30%, rgba(42, 30, 62, 0.94) 0%, rgba(10, 8, 16, 1) 84%);
+}
+
+#chest-modal:has(.crow-chest-header) .chest-slot:hover,
+#chest-modal:has(.crow-chest-header) .chest-inv-slot.occupied:hover {
+  border-color: #b894f6;
+  box-shadow: 0 0 10px rgba(164, 126, 232, 0.45);
+}
+
+#chest-modal:has(.crow-chest-header) .chest-party-tab.active {
+  border-color: #c2a0ff;
+  background: rgba(58, 42, 86, 0.58);
+  box-shadow: 0 0 12px rgba(156, 118, 228, 0.4), inset 0 0 8px rgba(156, 118, 228, 0.2);
+}
+
+#chest-modal:has(.crow-chest-header) #chest-sent-label {
+  color: #c8abff;
+}
+
 
 #chest-sent-label {
   flex: 1;

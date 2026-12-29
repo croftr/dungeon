@@ -2584,9 +2584,12 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
     // Likewise, any chest using the ice-chest model gets the frosted skin
     // (see openChestModal + the .ice-chest-header styles).
     const isIceChest = !!(modelPath && modelPath.includes('ice-chest.glb'));
+    // And any chest using the crow-chest model gets the obsidian crow-realm skin.
+    const isCrowChest = !!(modelPath && modelPath.includes('crow-chest.glb'));
     if (title === 'Chest') {
         if (isIceChest) title = 'Ice Chest';
         else if (isFireChest) title = 'Fire Chest';
+        else if (isCrowChest) title = 'Crow Chest';
     }
     // Type-prefixed so different container kinds at the same grid cell never
     // collide. offsetX is included when non-zero so two chests can share a
@@ -2630,8 +2633,8 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
         model.rotation.y = rotY;
 
         // Auto-align chests whose pivot is at their center (dark-red-chest,
-        // fire-chest, ice-chest) so they sit on the floor rather than half-sunk.
-        if (modelPath && (modelPath.includes('dark-red-chest.glb') || modelPath.includes('fire-chest.glb') || modelPath.includes('ice-chest.glb'))) {
+        // fire-chest, ice-chest, crow-chest) so they sit on the floor rather than half-sunk.
+        if (modelPath && (modelPath.includes('dark-red-chest.glb') || modelPath.includes('fire-chest.glb') || modelPath.includes('ice-chest.glb') || modelPath.includes('crow-chest.glb'))) {
             model.updateMatrixWorld(true);
             const box = new THREE.Box3().setFromObject(model);
             model.position.y = -box.min.y;
@@ -2652,6 +2655,7 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
                     if (isTreasurePile) child.userData.isTreasurePile = true;
                     if (isFireChest) child.userData.isFireChest = true;
                     if (isIceChest) child.userData.isIceChest = true;
+                    if (isCrowChest) child.userData.isCrowChest = true;
                     interactables.push(child);
                 }
 
@@ -4477,6 +4481,96 @@ function addPortalActivatorStatue(scene, loader, col, row, rotY = 0, scale = 0.4
     });
 }
 
+let _arcaneGlowTex = null;
+function _getArcaneGlowTexture() {
+    if (_arcaneGlowTex) return _arcaneGlowTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    g.addColorStop(0,    'rgba(176, 152, 255, 0.45)');
+    g.addColorStop(0.35, 'rgba(116, 168, 255, 0.22)');
+    g.addColorStop(0.7,  'rgba(92, 118, 235, 0.07)');
+    g.addColorStop(1,    'rgba(70, 90, 210, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    _arcaneGlowTex = new THREE.CanvasTexture(c);
+    return _arcaneGlowTex;
+}
+
+/**
+ * Attach a faint, gently pulsing arcane glow (soft point light, ground aura
+ * disc, and slow-drifting violet/blue motes) as a child of a wizard NPC model
+ * so it moves, scales, and despawns cleanly with the NPC.
+ */
+function _attachArcaneWizardGlow(model) {
+    const invScale = 1 / (model.scale.x || 1);
+    const auraGroup = new THREE.Group();
+    auraGroup.scale.setScalar(invScale);
+
+    // 1. Faint pulsing arcane point light
+    const light = new THREE.PointLight(0x8c78ff, 1.2, 4.2, 1.8);
+    light.position.set(0, 1.05, 0.15);
+    auraGroup.add(light);
+
+    // 2. Soft breathing ground aura disc
+    const tex = _getArcaneGlowTexture();
+    const discMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+    });
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), discMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.03;
+    auraGroup.add(disc);
+
+    // 3. Subtle floating arcane motes orbiting slowly upward around the wizard
+    const count = 12;
+    const positions = new Float32Array(count * 3);
+    const phases = new Float32Array(count);
+    const radii = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+        phases[i] = (i / count) * Math.PI * 2;
+        radii[i] = 0.34 + (i % 3) * 0.12;
+        positions[i * 3]     = Math.cos(phases[i]) * radii[i];
+        positions[i * 3 + 1] = 0.25 + (i / count) * 1.25;
+        positions[i * 3 + 2] = Math.sin(phases[i]) * radii[i];
+    }
+    const ptsGeo = new THREE.BufferGeometry();
+    ptsGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const ptsMat = new THREE.PointsMaterial({
+        map: tex,
+        color: 0xb8a8ff,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+    });
+    const motes = new THREE.Points(ptsGeo, ptsMat);
+    auraGroup.add(motes);
+
+    disc.onBeforeRender = () => {
+        const t = performance.now() * 0.0014;
+        light.intensity = 1.15 + Math.sin(t) * 0.28;
+        discMat.opacity = 0.45 + Math.sin(t * 0.9) * 0.14;
+        const posAttr = ptsGeo.attributes.position;
+        for (let i = 0; i < count; i++) {
+            const ang = phases[i] + t * 0.45;
+            const y = 0.2 + ((t * 0.22 + i / count) % 1) * 1.35;
+            posAttr.setXYZ(i, Math.cos(ang) * radii[i], y, Math.sin(ang) * radii[i]);
+        }
+        posAttr.needsUpdate = true;
+    };
+
+    model.add(auraGroup);
+}
+
 function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, shopType = 'weapons', modelPath = null, options = {}) {
     _shopGridCells.add(`${row},${col}`); // block player movement through this cell
     registerMinimapMarker({ type: 'merchant', shopType, row, col });
@@ -4564,6 +4658,9 @@ function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, sh
         const _mBlob = createBlobShadow(0.5);
         _mBlob.position.set(model.position.x, 0.05, model.position.z);
         scene.add(_mBlob);
+        if (shopType === 'scrolls' || (modelPath && modelPath.includes('scroll-merchant'))) {
+            _attachArcaneWizardGlow(model);
+        }
         scene.add(model);
     });
 }
@@ -5349,6 +5446,9 @@ function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, 
         const _cnBlob = createBlobShadow(0.5);
         _cnBlob.position.set(model.position.x, 0.05, model.position.z);
         scene.add(_cnBlob);
+        if (glbPath && glbPath.includes('scroll-merchant')) {
+            _attachArcaneWizardGlow(model);
+        }
         scene.add(model);
 
         const onModelLoaded = arguments[16];
@@ -5602,11 +5702,13 @@ export function openChestModal(chestObj) {
     document.getElementById('chest-header').classList.toggle('treasure-pile-header', isTreasurePile);
     document.getElementById('chest-header').classList.toggle('fire-chest-header', !!chestObj.userData.isFireChest);
     document.getElementById('chest-header').classList.toggle('ice-chest-header', !!chestObj.userData.isIceChest);
+    document.getElementById('chest-header').classList.toggle('crow-chest-header', !!chestObj.userData.isCrowChest);
     document.getElementById('chest-sent-label').textContent = '';
     let chestTitle = chestObj.userData.title || 'Chest';
     if (chestTitle === 'Chest') {
         if (chestObj.userData.isIceChest) chestTitle = 'Ice Chest';
         else if (chestObj.userData.isFireChest) chestTitle = 'Fire Chest';
+        else if (chestObj.userData.isCrowChest) chestTitle = 'Crow Chest';
     }
     document.getElementById('chest-title').textContent = chestTitle;
 
