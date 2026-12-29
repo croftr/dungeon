@@ -202,7 +202,7 @@ export function spawnLevel1Objects(ctx) {
 
     // Line of 5 Spiked Monster Heads guarding the NW Loop North Chamber chest at (13, 6)
     for (let c = 11; c <= 15; c++) {
-        addBreakablePropPreset(ctx, 'headOnSpike', c, 7, Math.PI);
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 7, Math.PI / 2);
     }
 
     // Bloated Slime Sac

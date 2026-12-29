@@ -204,7 +204,7 @@ export function spawnLevel2Objects(ctx) {
     addBreakablePropPreset(ctx, 'headOnSpike', 48, 14, -Math.PI * 0.75, { offsetX: 0.2, offsetZ: 0.2 }); // Far-East Pillared Hall
     // Line of 5 Spiked Monster Heads guarding the Far-East Dead-End Vault weapon rack at (42, 29)
     for (let c = 40; c <= 44; c++) {
-        addBreakablePropPreset(ctx, 'headOnSpike', c, 28, 0);
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 28, -Math.PI / 2);
     }
 
     // Bloated Slime Sac

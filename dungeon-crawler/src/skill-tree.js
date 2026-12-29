@@ -103,10 +103,32 @@ export function getAvailableNodes(tree, acquiredNodes) {
   return tree.nodes.filter(n => available.has(n.id));
 }
 
+const ACTION_SLOT_KEYS = ['skill', 'skill2', 'skill3', 'skill4', 'skill5', 'skill6'];
+
+/**
+ * Find the first empty party-panel action slot (`skill`..`skill6`) that
+ * accepts `preferredType` (e.g. `'skill'`, `'direct-damage'`, `'healing'`, `'buff'`, `'debuff'`).
+ * Prefers a slot explicitly typed for `preferredType`, then falls back to `'any'`.
+ * Returns the slot key, or null if no compatible empty slot exists.
+ */
+export function findEmptyActionSlot(m, preferredType) {
+  if (!m?.equipment) return null;
+  const types = m.actionSlotTypes ?? {};
+  if (preferredType) {
+    for (const key of ACTION_SLOT_KEYS) {
+      if (!m.equipment[key] && types[key] === preferredType) return key;
+    }
+  }
+  for (const key of ACTION_SLOT_KEYS) {
+    if (!m.equipment[key] && (types[key] ?? 'any') === 'any') return key;
+  }
+  return null;
+}
+
 /**
  * Apply a node's benefit to a party member.
  * - stat nodes: add to m.statBonuses
- * - skill nodes: hydrate and push to m.skills, auto-equip if slot free
+ * - skill nodes: hydrate and push to m.skills, auto-equip if an action slot is free
  * @param {object} m - party member
  * @param {object} node - skill tree node definition
  */
@@ -129,10 +151,16 @@ export function applyNodeBenefit(m, node) {
     if (!m.skills) m.skills = [];
     m.skills.push(skill);
 
-    // Auto-equip in skill slot if it's empty and skill is active
+    // Auto-equip in the first compatible empty party-panel slot if skill is active
     const def = SKILLS_DATA[skillName];
-    if (m.equipment && !m.equipment.skill && def && !def.isPassive) {
-      m.equipment.skill = { name: skillName, slot: 'skill', icon: skill.icon ?? null };
+    if (m.equipment && def && !def.isPassive) {
+      const alreadyEquipped = ACTION_SLOT_KEYS.some(k => m.equipment[k]?.name === skillName);
+      if (!alreadyEquipped) {
+        const emptySlot = findEmptyActionSlot(m, 'skill');
+        if (emptySlot) {
+          m.equipment[emptySlot] = { name: skillName, slot: 'skill', icon: skill.icon ?? null };
+        }
+      }
     }
   }
   // start nodes have no benefit

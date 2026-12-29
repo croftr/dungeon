@@ -27,7 +27,7 @@ import { playCritSound, playSkillSound, playItemSound, playLevelUpConfirmSound, 
 import { addLogEntry } from './battle-log.js';
 import { skillsState } from './skills-state.js';
 import { getNextLevelXP, getCurrentLevelThreshold, hydrateSkill } from './leveling.js';
-import { getSkillTree, applyNodeBenefit, renderSkillTree } from './skill-tree.js';
+import { getSkillTree, applyNodeBenefit, renderSkillTree, findEmptyActionSlot } from './skill-tree.js';
 import {
   triggerSanctuaryEffect,
   triggerHolyRadianceEffect,
@@ -2151,13 +2151,26 @@ function _learnSpell(memberIndex, invIndex) {
   // Grant the spell
   m.spells.push({ name: spellDef.name, type: spellDef.type, description: spellDef.description, icon: spellDef.icon });
 
-  // If the wizard has a Spellbook in the ammo slot and a hand is free, auto-equip the spell
+  // Auto-equip into a free hand (when holding a Spellbook) or an empty party-panel action slot
+  let equipped = false;
   const hasSpellbook = m.equipment?.ammo && getItemDef(m.equipment.ammo.name)?.isSpellBook;
   if (hasSpellbook) {
     if (!m.equipment.rightHand) {
       m.equipment.rightHand = { name: spellDef.name, slot: 'spell' };
+      equipped = true;
     } else if (!m.equipment.leftHand) {
       m.equipment.leftHand = { name: spellDef.name, slot: 'spell' };
+      equipped = true;
+    }
+  }
+  if (!equipped && m.equipment) {
+    const allSpellSlots = ['leftHand', 'rightHand', ...ACTION_SLOT_KEYS];
+    const alreadyEquipped = allSpellSlots.some(k => m.equipment[k]?.name === spellDef.name);
+    if (!alreadyEquipped) {
+      const emptySlot = findEmptyActionSlot(m, spellDef.type);
+      if (emptySlot) {
+        m.equipment[emptySlot] = { name: spellDef.name, slot: 'spell' };
+      }
     }
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { createBlobShadow } from './blob-shadow.js';
 import { gltfLoader as _gltfLoader } from './gltf-loader.js';
 import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
@@ -481,6 +482,13 @@ export function clearObjects(scene) {
     }
     _shopGridCells.clear();
     _statueGridCells.clear();
+    for (const bp of _breakableProps) {
+        if (bp.hitLabel) {
+            if (bp.hitLabel.parent) bp.hitLabel.parent.remove(bp.hitLabel);
+            bp.hitLabel.element?.remove();
+            bp.hitLabel = null;
+        }
+    }
     _breakableProps.length = 0;
     interactables.length = 0;
     clearMinimapMarkers();
@@ -2764,10 +2772,110 @@ function _completeBreakableSwap(entry) {
         .start();
 }
 
+function _removeBreakableHitLabel(entry) {
+    if (!entry.hitLabel) return;
+    if (entry.hitLabel.parent) entry.hitLabel.parent.remove(entry.hitLabel);
+    entry.hitLabel.element?.remove();
+    entry.hitLabel = null;
+}
+
+function _updateBreakableHitLabel(entry) {
+    if (typeof document === 'undefined') return;
+    const remaining = Math.max(0, entry.hitsToBreak - entry.hitsTaken);
+    if (!entry.hitLabel) {
+        const el = document.createElement('div');
+        el.style.cssText = [
+            'display:flex',
+            'gap:4px',
+            'padding:3px 6px',
+            'background:rgba(12,10,8,0.78)',
+            'border:1px solid rgba(190,155,100,0.45)',
+            'border-radius:3px',
+            'pointer-events:none',
+        ].join(';');
+        const label = new CSS2DObject(el);
+        label.position.set(
+            entry.col * CELL + entry.offsetX,
+            Math.min(1.65, entry.offsetY + 0.72),
+            entry.row * CELL + entry.offsetZ
+        );
+        entry.scene.add(label);
+        entry.hitLabel = label;
+    }
+    const el = entry.hitLabel.element;
+    el.innerHTML = '';
+    for (let i = 0; i < entry.hitsToBreak; i++) {
+        const pip = document.createElement('span');
+        const intact = i < remaining;
+        pip.style.cssText = [
+            'display:inline-block',
+            'width:7px',
+            'height:7px',
+            'border-radius:1px',
+            intact
+                ? 'background:#d4a259;border:1px solid #f0d090;'
+                : 'background:rgba(80,70,60,0.35);border:1px solid rgba(120,105,90,0.35);',
+        ].join('');
+        el.appendChild(pip);
+    }
+}
+
+function _playBreakableHitFeedback(entry) {
+    if (entry.hitSound) {
+        playSoundByUrl(asset(entry.hitSound), 0.9);
+    }
+    _updateBreakableHitLabel(entry);
+
+    const mesh = entry.mesh;
+    if (!mesh) return;
+
+    const baseX = entry.col * CELL + entry.offsetX;
+    const baseZ = entry.row * CELL + entry.offsetZ;
+    const s = entry.scale;
+    const dir = entry.hitsTaken % 2 === 1 ? 1 : -1;
+
+    // Quick recoil shake on position
+    mesh.position.x = baseX;
+    mesh.position.z = baseZ;
+    new Tween(mesh.position, tweenGroup)
+        .to({ x: baseX + 0.08 * dir, z: baseZ - 0.05 * dir }, 45)
+        .easing(Easing.Quadratic.Out)
+        .chain(
+            new Tween(mesh.position, tweenGroup)
+                .to({ x: baseX - 0.05 * dir, z: baseZ + 0.03 * dir }, 45)
+                .easing(Easing.Quadratic.InOut)
+                .chain(
+                    new Tween(mesh.position, tweenGroup)
+                        .to({ x: baseX, z: baseZ }, 55)
+                        .easing(Easing.Quadratic.Out)
+                )
+        )
+        .start();
+
+    // Quick tactile impact squash & spring back
+    mesh.scale.setScalar(s);
+    new Tween(mesh.scale, tweenGroup)
+        .to({ x: s * 1.09, y: s * 0.86, z: s * 1.09 }, 55)
+        .easing(Easing.Quadratic.Out)
+        .chain(
+            new Tween(mesh.scale, tweenGroup)
+                .to({ x: s, y: s, z: s }, 110)
+                .easing(Easing.Back.Out)
+        )
+        .start();
+
+    // Progressive permanent damage lean so the prop visibly tilts more with each hit
+    const tiltAmount = 0.075 * entry.hitsTaken * dir;
+    new Tween(mesh.rotation, tweenGroup)
+        .to({ z: tiltAmount }, 120)
+        .easing(Easing.Quadratic.Out)
+        .start();
+}
+
 /**
  * Spawns a breakable dungeon prop (e.g. barrels/crates) that can be inspected
- * by clicking and smashed by a normal weapon attack when facing it.
- * Preloads the smashed model hidden so the swap on hit is instant with zero gap.
+ * by clicking and smashed by normal weapon attacks when facing it.
+ * Preloads the smashed model hidden so the swap on break is instant with zero gap.
  * Smashed state persists in `_collections.smashedProps` keyed by "level,col,row".
  */
 export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, smashedPath, opts = {}) {
@@ -2787,6 +2895,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
     const offsetZ = opts.offsetZ ?? 0;
     const offsetY = opts.offsetY ?? 0.40;
     const smashedOffsetY = opts.smashedOffsetY ?? offsetY;
+    const hitsToBreak = Math.max(1, opts.hitsToBreak ?? 1);
 
     const entry = {
         key,
@@ -2806,6 +2915,9 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         smashedOffsetY,
         blockCell,
         unblockOnSmash,
+        hitsToBreak,
+        hitsTaken: alreadySmashed ? hitsToBreak : 0,
+        hitSound: opts.hitSound ?? null,
         inspectText: opts.inspectText ?? 'Empty wooden barrels.',
         smashedInspectText: opts.smashedInspectText ?? 'Smashed-up barrels and splintered rubble.',
         smashMessage: opts.smashMessage ?? 'You smash the barrels to splinters!',
@@ -2813,6 +2925,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         smashed: alreadySmashed,
         mesh: null,
         smashedMesh: null,
+        hitLabel: null,
         _pendingSwap: false,
     };
 
@@ -2837,9 +2950,10 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
 
 /**
  * Called on a normal weapon attack when no monster is targeted.
- * If an intact breakable prop occupies a cell in front of the player within maxRange,
- * plays a quick impact squash + particle burst, swaps seamlessly to the preloaded
- * smashed model, plays the smash SFX, and persists state.
+ * If an intact breakable prop occupies a cell in front of the player within maxRange:
+ * - On non-final hits: plays hitSound, shakes/tilts the prop, and updates its hit pips.
+ * - On the final hit: plays smashSound, squashes & seamlessly swaps to the smashed model,
+ *   unblocks the tile, and persists state in `_collections.smashedProps`.
  */
 export function trySmashPropInFront(maxRange = 1) {
     const inFront = _breakableProps.filter(p => !p.smashed && isInFrontOfPlayer(p.row, p.col, maxRange));
@@ -2850,8 +2964,18 @@ export function trySmashPropInFront(maxRange = 1) {
         return pd < bd ? p : best;
     });
 
+    entry.hitsTaken += 1;
+
+    // Non-final hit: tactile recoil, progressive damage lean, hit SFX, and durability pips
+    if (entry.hitsTaken < entry.hitsToBreak) {
+        _playBreakableHitFeedback(entry);
+        return true;
+    }
+
+    // Final hit: smash the prop
     entry.smashed = true;
     _collections.smashedProps.add(entry.key);
+    _removeBreakableHitLabel(entry);
 
     if (entry.unblockOnSmash) {
         _statueGridCells.delete(`${entry.row},${entry.col}`);
