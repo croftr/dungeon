@@ -15,8 +15,8 @@ export function spawnCrowRealmObjects(ctx) {
         group, loader,
         addChest,
         addPortcullis, addKeyhole, addCustomNPC,
-        stanceNpcDeparted,
-        setStanceNpcDeparted,
+        scrollNpcDeparted,
+        setScrollNpcDeparted,
         crowRealmPortcullisOpened,
         interactables,
     } = ctx;
@@ -53,14 +53,14 @@ export function spawnCrowRealmObjects(ctx) {
     // Keyhole next to the annex-corridor portcullis, placed on the west face of the east wall at col 35, row 6 (cell 34, 6)
     addKeyhole(group, loader, 34, 6, -Math.PI / 2, 0.85, 0, 4, 34, 'Crow Key');
 
-    // ── Stance NPC ─────────────────────────────────────────────────────────────
-    if (!stanceNpcDeparted) {
+    // ── Aldous Vane (Scroll Merchant) ─────────────────────────────────────────
+    if (!scrollNpcDeparted) {
         addCustomNPC(
             group,
             loader,
             34,          // col
             1,           // row
-            '/npcs/stance-npc/Meshy_AI_Dragonborn_Magier_mit_biped_Animation_Stand_and_Chat_withSkin.glb',
+            '/npcs/scroll-merchant/idle.glb',
             null,
             0.55,
             0.4,
@@ -68,8 +68,8 @@ export function spawnCrowRealmObjects(ctx) {
             0,
             null,
             2,
-            '/npcs/stance-npc/intro.mp3',
-            '/npcs/stance-npc/Meshy_AI_Dragonborn_Magier_mit_biped_Animation_Talk_with_Left_Hand_on_Hip_withSkin.glb',
+            '/npcs/scroll-merchant/intro.mp3',
+            '/npcs/scroll-merchant/greeting.glb',
             null,
             null,
             (model) => {
@@ -81,16 +81,16 @@ export function spawnCrowRealmObjects(ctx) {
                             model.userData.talkAction.reset().fadeIn(0.2).play();
                         }
                         setTimeout(() => {
-                            playNpcDialogue(1, 34, '/npcs/stance-npc/outro.mp3', 0.8, () => {
+                            playNpcDialogue(1, 34, '/npcs/scroll-merchant/outro.mp3', 0.8, () => {
                                 _despawnWithFlash(model, group, () => {
-                                    setStanceNpcDeparted(true);
+                                    setScrollNpcDeparted(true);
                                     showDramaticUnlock(
-                                        'Stances Unlocked',
-                                        'A new tutor has set up shop in town — visit him to learn combat stances'
+                                        'Arcane Scrolls Unlocked',
+                                        'Aldous Vane has set up shop in the starter room — visit him to buy magic scrolls'
                                     );
                                 });
                             });
-                        }, 2000);
+                        }, 1500);
                     };
                 });
             }

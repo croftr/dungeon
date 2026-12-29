@@ -105,6 +105,37 @@ export const NPC_DIALOGUE_TRANSCRIPTS = {
     fallbackDurationMs: 4200,
   },
 
+  // ── Aldous Vane (Crow Realm & Level 0) ────────────────────────────────────
+  'npcs/scroll-merchant/intro.mp3': {
+    speaker: 'Aldous Vane',
+    fallbackDurationMs: 25500,
+    cues: [
+      { at: 0,    text: 'By the ink of the ancients — rescuers! That infernal bird had me penned up here for days, pecking at my satchel and rattling my nerves!' },
+      { at: 12.0, text: 'You have my deepest gratitude, my friends.' },
+      { at: 16.0, text: 'A humble scholar has little gold to spare, but my finest arcane scrolls are yours for the taking.' },
+    ],
+  },
+  'npcs/scroll-merchant/outro.mp3': {
+    speaker: 'Aldous Vane',
+    text: "I'm teleporting back to the entrance hall to set up my lectern. Seek me out there whenever you need a fresh spell scroll!",
+    fallbackDurationMs: 8500,
+  },
+  'npcs/scroll-merchant/bark1.mp3': {
+    speaker: 'Aldous Vane',
+    text: 'Ah, a seeker of the arcane! Careful with the parchment — some of these inkings still bite.',
+    fallbackDurationMs: 6500,
+  },
+  'npcs/scroll-merchant/bark2.mp3': {
+    speaker: 'Aldous Vane',
+    text: 'Steel dulls in the dark, friend, but a well-scribed spell? That burns eternal.',
+    fallbackDurationMs: 5800,
+  },
+  'npcs/scroll-merchant/bark3.mp3': {
+    speaker: 'Aldous Vane',
+    text: 'Freshly bound and sealed in wax. Come, let us see what incantations suit your purse.',
+    fallbackDurationMs: 6200,
+  },
+
   // ── Barnaby (Level 1 pit & Level 0) ───────────────────────────────────────
   'npcs/monster-npc/help.mp3': {
     speaker: 'Barnaby',

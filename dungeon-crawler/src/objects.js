@@ -15,6 +15,7 @@ import { setPortalIdleLoop, playHealSound, playBoneSound, playPortalSound, playF
 import MERCHANT_DATA from './data/merchant.json';
 import POTION_MERCHANT_DATA from './data/potion-merchant.json';
 import STANCE_MERCHANT_DATA from './data/stance-npc-merchant.json';
+import SCROLL_MERCHANT_DATA from './data/scroll-merchant.json';
 import POTIONS_DATA from './data/items/potions.json';
 import FORGE_DATA from './data/forge.json';
 import { rollCraftOutcome, isEssenceIngredient, hqDisplayName } from './crafting.js';
@@ -135,6 +136,7 @@ const _state = {
   level1HoleRoomSpawned: false,
   monsterNpcSaved: false,
   stanceNpcDeparted: false,
+  scrollNpcDeparted: false,
   level1BtnPortcullisOpened: false,
   level1OgrePortcullisOpened: false,
   level1ShrineGateOpened: false,
@@ -290,6 +292,7 @@ const _WEAPON_TAB_NAMES = new Set([
 const MERCHANT_STOCK = MERCHANT_DATA.stock.map(_normStock).filter(Boolean);
 const POTION_MERCHANT_STOCK = POTION_MERCHANT_DATA.stock.map(_normStock).filter(Boolean);
 const STANCE_MERCHANT_STOCK = STANCE_MERCHANT_DATA.stock.map(_normStock).filter(Boolean);
+const SCROLL_MERCHANT_STOCK = SCROLL_MERCHANT_DATA.stock.map(_normStock).filter(Boolean);
 
 // Initial-count map per (name|hq) key — caps how high replenishment can refill the potion merchant
 const POTION_MERCHANT_INITIAL_COUNTS = new Map();
@@ -313,6 +316,7 @@ let _potionMerchantUnlockedLevels = new Set();
 let _merchantAvailable = [...MERCHANT_STOCK];
 let _potionMerchantAvailable = [...POTION_MERCHANT_STOCK];
 let _stanceMerchantAvailable = [...STANCE_MERCHANT_STOCK];
+let _scrollMerchantAvailable = [...SCROLL_MERCHANT_STOCK];
 
 // Points to whichever stock array is active for the currently open merchant
 let _activeMerchantAvailable = _merchantAvailable;
@@ -3949,6 +3953,8 @@ export function spawnObjectsForLevel() {
         monsterNpcSaved: _state.monsterNpcSaved,
         stanceNpcDeparted: _state.stanceNpcDeparted,
         setStanceNpcDeparted: (val) => { _state.stanceNpcDeparted = val; },
+        scrollNpcDeparted: _state.scrollNpcDeparted,
+        setScrollNpcDeparted: (val) => { _state.scrollNpcDeparted = val; },
         crowRealmPortcullisOpened: _state.crowRealmPortcullisOpened,
         // Level 2 state flags
         level2PortcullisOpened: _state.level2PortcullisOpened,
@@ -6172,21 +6178,24 @@ export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
     _merchantShopTab = 'weapons';
     if (shopType === 'potions') _activeMerchantAvailable = _potionMerchantAvailable;
     else if (shopType === 'stances') _activeMerchantAvailable = _stanceMerchantAvailable;
+    else if (shopType === 'scrolls') _activeMerchantAvailable = _scrollMerchantAvailable;
     else _activeMerchantAvailable = _merchantAvailable;
 
     let title = 'Quartermaster';
     if (shopType === 'potions') title = 'Apothecary';
     else if (shopType === 'stances') title = 'Stance Master';
+    else if (shopType === 'scrolls') title = 'Aldous Vane';
     else if (shopType === 'none' || shopType === 'barnaby') title = 'Barnaby';
 
     document.getElementById('merchant-title').textContent = title;
 
     const header = document.getElementById('merchant-header');
     if (header) {
-        header.classList.remove('merchant-header-weapons', 'merchant-header-potions', 'merchant-header-stances', 'merchant-header-barnaby');
+        header.classList.remove('merchant-header-weapons', 'merchant-header-potions', 'merchant-header-stances', 'merchant-header-scrolls', 'merchant-header-barnaby');
         if (questNpcId === 'monster-npc' || shopType === 'barnaby') header.classList.add('merchant-header-barnaby');
         else if (shopType === 'potions') header.classList.add('merchant-header-potions');
         else if (shopType === 'stances') header.classList.add('merchant-header-stances');
+        else if (shopType === 'scrolls') header.classList.add('merchant-header-scrolls');
         else if (shopType === 'weapons') header.classList.add('merchant-header-weapons');
     }
 
@@ -6196,6 +6205,7 @@ export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
         if (questNpcId === 'monster-npc' || shopType === 'barnaby') portraitSrc = asset('/icons/npc-profile/monster-npc-barnaby.webp');
         else if (shopType === 'potions') portraitSrc = asset('/icons/npc-profile/potion-merchant.webp');
         else if (shopType === 'stances') portraitSrc = asset('/icons/npc-profile/stance-npc.webp');
+        else if (shopType === 'scrolls') portraitSrc = asset('/icons/npc-profile/scroll-merchant.webp');
         else if (shopType === 'weapons') portraitSrc = asset('/icons/npc-profile/merchant.webp');
         if (portraitSrc) {
             portrait.src = portraitSrc;
@@ -7544,6 +7554,7 @@ export function getWorldFlags() {
 
 export function setLevel1HoleRoomSpawned(val) { _state.level1HoleRoomSpawned = val; }
 export function setStanceNpcDeparted(val) { _state.stanceNpcDeparted = val; }
+export function setScrollNpcDeparted(val) { _state.scrollNpcDeparted = val; }
 
 /** Restores gate/portal flags. Call BEFORE spawnObjectsForLevel(). */
 export function setWorldFlags(flags) {
@@ -7681,6 +7692,12 @@ export function getStanceMerchantStock() { return _stanceMerchantAvailable.map(e
 
 /** Restores stance merchant stock. */
 export function setStanceMerchantStock(stock) { if (stock) _stanceMerchantAvailable = stock.map(_normStock).filter(Boolean); }
+
+/** Returns a snapshot of scroll merchant stock. */
+export function getScrollMerchantStock() { return _scrollMerchantAvailable.map(e => ({ ...e })); }
+
+/** Restores scroll merchant stock. */
+export function setScrollMerchantStock(stock) { if (stock) _scrollMerchantAvailable = stock.map(_normStock).filter(Boolean); }
 
 // ─────────────────────────────────────────────
 //  KNOWN RECIPES — RENDER
@@ -8168,6 +8185,7 @@ export function captureWorldState() {
         potionMerchantStock: getPotionMerchantStock(),
         potionMerchantUnlockedLevels: [..._potionMerchantUnlockedLevels],
         stanceMerchantStock: getStanceMerchantStock(),
+        scrollMerchantStock: getScrollMerchantStock(),
         knownAlchemyRecipes: [..._collections.knownAlchemyRecipes],
         knownForgeRecipes: [..._collections.knownForgeRecipes],
         eggEmptied: Array.from(_collections.eggEmptied),
@@ -8188,6 +8206,7 @@ export function restoreWorldState(data) {
     _potionMerchantUnlockedLevels = new Set(data.potionMerchantUnlockedLevels ?? []);
     for (const level of _potionMerchantUnlockedLevels) _applyPotionLevelUnlock(level, false);
     if (data.stanceMerchantStock) setStanceMerchantStock(data.stanceMerchantStock);
+    if (data.scrollMerchantStock) setScrollMerchantStock(data.scrollMerchantStock);
     _collections.knownAlchemyRecipes = new Set(data.knownAlchemyRecipes ?? []);
     _collections.knownForgeRecipes = new Set(data.knownForgeRecipes ?? []);
     _collections.eggEmptied = new Set(data.eggEmptied ?? []);

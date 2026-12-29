@@ -461,6 +461,19 @@ function _drawMerchantMarker(ctx, cx, cy, s, shopType) {
     ctx.moveTo(cx, cy - r * 0.62);
     ctx.lineTo(cx, cy + r * 0.62);
     ctx.stroke();
+  } else if (shopType === 'scrolls') {
+    // Sapphire arcane parchment scroll with crimson wax seal
+    ctx.fillStyle = '#7bb8ff';
+    ctx.strokeStyle = 'rgba(10, 18, 34, 0.95)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.rect(cx - r * 0.78, cy - r * 0.56, r * 1.56, r * 1.12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e04858';
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1.1, r * 0.28), 0, Math.PI * 2);
+    ctx.fill();
   } else if (shopType === 'barnaby') {
     // Warm amber essence gem
     ctx.fillStyle = '#f2a048';

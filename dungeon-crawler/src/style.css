@@ -10617,11 +10617,29 @@ body.game-over-active #battle-stats-btn {
 }
 
 #merchant-header.merchant-header-stances,
+#merchant-header.merchant-header-scrolls,
 #merchant-header.merchant-header-barnaby {
   background-image: url('/images/stance-npc-header.webp');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+}
+
+#merchant-header.merchant-header-scrolls #merchant-close {
+  background: linear-gradient(145deg, #5a7ec8 0%, #345294 35%, #1e3262 65%, #0e1a38 100%);
+  border-color: #081024;
+  color: #eef4ff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.6);
+}
+
+#merchant-header.merchant-header-scrolls #merchant-close:hover {
+  background: linear-gradient(145deg, #6e92dc 0%, #4464a8 35%, #2a4276 65%, #18264a 100%);
+  border-color: #162448;
+  color: #ffffff;
+}
+
+#merchant-header.merchant-header-scrolls #merchant-close:active {
+  background: linear-gradient(145deg, #0e1a38 0%, #1e3262 35%, #345294 65%, #5a7ec8 100%);
 }
 
 
@@ -10703,6 +10721,12 @@ body.game-over-active #battle-stats-btn {
 #merchant-header.merchant-header-stances #merchant-title {
   font-family: 'IM Fell English SC', 'Cinzel', Georgia, serif;
   color: #e8d090;
+  letter-spacing: 2px;
+}
+
+#merchant-header.merchant-header-scrolls #merchant-title {
+  font-family: 'IM Fell English SC', 'Cinzel', Georgia, serif;
+  color: #a8ccff;
   letter-spacing: 2px;
 }
 

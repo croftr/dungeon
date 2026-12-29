@@ -22,6 +22,7 @@ export function spawnLevel0Objects(ctx) {
         setStarterGate,
         monsterNpcSaved,
         stanceNpcDeparted,
+        scrollNpcDeparted,
         interactables,
     } = ctx;
 
@@ -76,6 +77,23 @@ export function spawnLevel0Objects(ctx) {
     // ── Party Confirm NPC — skip if gate was already opened ───────────────────
     if (!starterGateOpened) {
         addPartyConfirmNPC(group, loader, 9, 13, Math.PI / 2, -1, 0);
+    }
+
+    // ── Aldous Vane + arcane scribing lectern — only appear after rescuing him from the Crow Realm
+    if (scrollNpcDeparted) {
+        addShop(group, loader, 9, 9, Math.PI / 4, 0, 0, 'scrolls',
+            asset('/npcs/scroll-merchant/idle.glb'),
+            {
+                scale: 0.55,
+                greetingModel: asset('/npcs/scroll-merchant/greeting.glb'),
+                greetingAudio: [
+                    asset('/npcs/scroll-merchant/bark1.mp3'),
+                    asset('/npcs/scroll-merchant/bark2.mp3'),
+                    asset('/npcs/scroll-merchant/bark3.mp3'),
+                ],
+            }
+        );
+        addDecoration(group, loader, 10, 9, 0.15, asset('/items/scribing-lectern.glb'), 0.40, true, -1.25, -0.35, 0.38);
     }
 
     // ── Weapons & Armour merchant (east wall, centre) ─────────────────────────
