@@ -8,7 +8,6 @@ import {
     resolveCorpseType,
     getCorpseConfig,
     applyCorpseMaterialStyle,
-    buildCorpseAccents,
 } from '../src/corpse-types.js';
 
 describe('corpse-types', () => {
@@ -72,29 +71,13 @@ describe('corpse-types', () => {
         }
     });
 
-    it('builds valid procedural accent groups for all non-default corpse types', () => {
-        for (const [id, cfg] of Object.entries(CORPSE_TYPES)) {
-            const accents = buildCorpseAccents(id, THREE);
-            if (cfg.accentBuilder) {
-                expect(accents).toBeInstanceOf(THREE.Group);
-                let meshCount = 0;
-                accents.traverse((child) => {
-                    if (child.isMesh) meshCount++;
-                });
-                expect(meshCount, `Expected procedural meshes for "${id}"`).toBeGreaterThan(0);
-            } else {
-                expect(accents).toBeNull();
-            }
-        }
-    });
-
     it('clones materials when applying tint/emissive without mutating the original', () => {
         const origMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), origMat);
         const group = new THREE.Group();
         group.add(mesh);
 
-        const cfg = getCorpseConfig('demon');
+        const cfg = getCorpseConfig('ice_fungal');
         applyCorpseMaterialStyle(group, cfg, THREE);
 
         expect(mesh.material).not.toBe(origMat);

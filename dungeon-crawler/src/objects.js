@@ -12,7 +12,7 @@ import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
 import { setPortalIdleLoop, playHealSound, playBoneSound, playCorpseSound, playPortalSound, playFloorPortalSound, playShopkeeperSound, playAlchemySound, playAlchemyFailSound, playAnvilSound, playKeyLockSound, playGateOpeningSound, playItemSound, playChestOpenSound, playTreasurePileOpenSound, playWeaponRackSound, playSpellCabinetSound, playButtonClickSound, playTrapSound, playSuccessSound, playLearntSound, playSoundByUrl, playQuestAudio, fadeOutQuestAudio, playPartyHitSound, playInventorySortSound, playCraftFailSound, playCraftHqSound, playNpcDialogue, isNpcDialoguePlaying } from './audio.js';
-import { getCorpseConfig, applyCorpseMaterialStyle, buildCorpseAccents } from './corpse-types.js';
+import { getCorpseConfig, applyCorpseMaterialStyle } from './corpse-types.js';
 import MERCHANT_DATA from './data/merchant.json';
 import POTION_MERCHANT_DATA from './data/potion-merchant.json';
 import STANCE_MERCHANT_DATA from './data/stance-npc-merchant.json';
@@ -7806,15 +7806,27 @@ function _mountCorpseModel(parentScene, loader, col, row, contents, pileId, stag
         wrapper.rotation.y = Math.random() * Math.PI * 2;
 
         const model = gltf.scene;
-        model.scale.setScalar(cfg.scale);
-        model.position.set(0, cfg.offsetY, 0);
+        if (cfg.targetSize != null) {
+            model.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(model);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            const maxHoriz = Math.max(rawSize.x, rawSize.z);
+            const scaleFactor = maxHoriz > 1e-4 ? cfg.targetSize / maxHoriz : (cfg.scale ?? 0.45);
+            model.scale.setScalar(scaleFactor);
+        } else {
+            model.scale.setScalar(cfg.scale ?? 0.4);
+        }
+        if (cfg.autoGround) {
+            model.updateMatrixWorld(true);
+            const groundedBox = new THREE.Box3().setFromObject(model);
+            const minY = Number.isFinite(groundedBox.min.y) ? groundedBox.min.y : 0;
+            model.position.set(0, -minY + (cfg.offsetY ?? 0.01), 0);
+        } else {
+            model.position.set(0, cfg.offsetY ?? 0.05, 0);
+        }
         applyCorpseMaterialStyle(model, cfg, THREE);
         wrapper.add(model);
-
-        const accents = buildCorpseAccents(cfg.id, THREE);
-        if (accents) {
-            wrapper.add(accents);
-        }
 
         wrapper.traverse((child) => {
             if (child.isMesh) {
