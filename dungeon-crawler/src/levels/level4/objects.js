@@ -1,8 +1,9 @@
 import { asset } from '../../assets.js';
+import { addBreakablePropPreset } from '../breakable-props.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  LEVEL 4 – The Forgotten Vault
-//  Object/container/portal placement.
+//  LEVEL 4 – The Forgotten Vault (Expanded 44×54 layout)
+//  Object/container/portal/breakable-prop placement.
 //  Called by spawnObjectsForLevel() in objects.js with a ctx containing all
 //  helper functions and level-state flags.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,64 +16,84 @@ export function spawnLevel4Objects(ctx) {
     } = ctx;
 
     // ── Blue Portal ───────────────────────────────────────────────────────────
-    // South area of the entry room (col 10, row 15).
-    // Transports party to level 0 (col 11, row 13), facing north.
+    // South area of the entry room (col 10, row 15) → Level 0 (col 11, row 13), facing north.
     addPortal(group, loader, 10, 15, 0, 0, 0, 0.4, 13, 11, 0);
 
     // ── Otter NPC ─────────────────────────────────────────────────────────────
-    // Stands next to the blue portal.
     addCustomNPC(group, loader, 9, 15, '/npcs/otter/Meshy_AI_Animation_Idle_withSkin.glb', null, 0.55, -Math.PI / 2, 0, 0, null, 2, '/npcs/otter/post-minotaur.mp3', '/npcs/otter/talking.glb', '/npcs/otter/post-mino-bark.mp3');
 
     // ── Trap ──────────────────────────────────────────────────────────────────
-    // Centre of the narrow passage — guards the route to the vault.
-    addTrap1(group, loader, 10, 7);
+    // Centre of the narrow N-passage (row 7, col 10) — guards the route to the vault.
+    addTrap1(group, loader, 7, 10);
 
-    // ── Chests ────────────────────────────────────────────────────────────────
-    // The 4 Ancient Demon Blood needed to feed the demon-room cauldron are scattered
-    // across the level (the chests + spell cabinet below, one each), mirroring how
-    // Levels 2/3 distribute their offering item. Collect all 4 to open the cauldron's
-    // hidden reward room. (None are placed inside that room — it can't be opened
-    // without the bloods, so one locked inside would be a dead end.)
+    // ── Chests & Spell Cabinets (exact same Level 4 item pool, spread across wings) ─
+    // The 4 Ancient Demon Blood offerings are scattered across the Vault, Lizard Man
+    // lair, Demon Ogre lair, and Far-NE Chamber in the Obsidian Citadel.
 
-    // North-east corner of the vault room — contains Aether-Glass Silt.
-    addChest(group, loader, 13, 3, 0, -0.8, ['Aether-Glass Silt', "Trapper's Manual", "Trapper's Manual", "Ancient Demon Blood"]);
+    // North-east corner of the Vault room
+    addChest(group, loader, 13, 3, 0, -0.8, ['Aether-Glass Silt', 'Ancient Demon Blood']);
 
-    // West boss room (Lizard Man lair) — against the north wall.
-    addChest(group, loader, 5, 17, 0, -0.8, ["Ancient Demon Blood", "Crescent Moon Charm"]);
+    // West boss room (Lizard Man lair) — against the north wall
+    addChest(group, loader, 5, 17, 0, -0.8, ['Ancient Demon Blood']);
 
-    // East room — against the north wall.
-    addChest(group, loader, 22, 3, 0, -0.8, ["Ancient Demon Blood"]);
-
-    // ── Spell Cabinet ─────────────────────────────────────────────────────────
-    // In the Demon Ogre room (vault guardian lair), against the East wall
+    // Demon Ogre room — Spell Cabinet against east wall
     addSpellCabinet(group, loader, 32, 5, -Math.PI / 2, 0.7, 0, [
-        "Scroll of Holybolt", "Scroll of Darkbolt", "Ancient Demon Blood"
+        'Scroll of Holybolt', 'Ancient Demon Blood',
     ]);
 
-    // ── Decorations ───────────────────────────────────────────────────────────
-    if (ctx.addDecoration) {
-        // Skull column in the demon's alcove.
-        ctx.addDecoration(group, loader, 19, 7, 0, '/items/skull-column.glb', 0.65, true, 0.5, 0.5, 0);
+    // Far-NE Chamber (Obsidian Citadel) — 4th Ancient Demon Blood
+    addChest(group, loader, 49, 2, 0, -0.7, ['Ancient Demon Blood']);
 
-        // Torture statue — north-west corner of the vault room.
-        ctx.addDecoration(group, loader, 6, 3, Math.PI / 3, '/items/torture-statue.glb', 0.65, true, -0.3, -0.3, 0);
-    }
+    // South-Central Guarded Vault (col 18, row 41) — behind the line of 5 spiked heads
+    addChest(group, loader, 18, 41, Math.PI, 0.7, ['Crescent Moon Charm', "Trapper's Manual"]);
+
+    // SW Obsidian Vault (col 8, row 29) — Spell Cabinet
+    addSpellCabinet(group, loader, 8, 29, 0, 0, -0.7, ['Scroll of Darkbolt']);
+
+    // Far-East Crypt (col 52, row 23) — Chest
+    addChest(group, loader, 52, 23, -Math.PI / 2, 0, ["Trapper's Manual"], undefined, true, 0.65);
 
     // ── Demon-room cauldron (alcove off the Demon Ogre room's south wall) ──────
-    // Mirrors the Level 2/3 cauldrons. An alcove is recessed into the south wall
-    // (row 10, cols 29-31). Two torches flank an interactive cauldron at its centre
-    // (interaction cell (10,30)). Feeding it 4 Ancient Demon Blood opens the
-    // rear-wall grid at (11,30), revealing a south passage (col 30, rows 12-13)
-    // into the reward room (rows 14-16, cols 29-31). See the isCauldron handler in
-    // objects.js (cauldronLevel = 4).
     addDroppedTorch(group, loader, 29, 10, 0, 0, 0.6);
     addDroppedTorch(group, loader, 31, 10, 0, 0, 0.6);
     addInteractiveCauldron(group, loader, 30, 10, 0, 0.5, 0, -0.1, 0, 10, 30, 4);
 
-    // Reward room weapon rack against the east wall (col 32), revealed behind the
-    // cauldron passage.
+    // Reward room weapon rack against the east wall (col 31, row 15), behind the cauldron
     addWeaponRack(group, loader, 31, 15, Math.PI / 2, 0.75, 0, [
-        "Holy Dagger", "Holy Arrows", "Holy Bolts",
-        "Dark Dagger", "Dark Arrows", "Dark Bolts"
+        'Holy Dagger', 'Holy Arrows', 'Holy Bolts',
+        'Dark Dagger', 'Dark Arrows', 'Dark Bolts',
     ]);
+
+    // ── Breakable Demonic Props & Smashable Barricades ────────────────────────
+    // Obsidian Blood Braziers (3 hits)
+    addBreakablePropPreset(ctx, 'bloodBrazier', 25, 12, 0.2, { offsetX: 0.15, offsetZ: -0.15 });      // Obsidian Antechamber
+    addBreakablePropPreset(ctx, 'bloodBrazier', 37, 2, Math.PI / 4, { offsetX: -0.15, offsetZ: -0.15 }); // NE Obsidian Sanctum
+    addBreakablePropPreset(ctx, 'bloodBrazier', 46, 41, -Math.PI / 3, { offsetX: 0.15, offsetZ: 0.15 }); // Deep SE Obsidian Vault
+
+    // Torture Racks (3 hits — replaces old static torture-statue in Vault NW + new wings)
+    addBreakablePropPreset(ctx, 'tortureRack', 6, 3, Math.PI / 3, { offsetX: -0.2, offsetZ: -0.2 });  // Vault NW corner
+    addBreakablePropPreset(ctx, 'tortureRack', 15, 19, Math.PI / 5, { offsetX: -0.15, offsetZ: -0.15 }); // Torture Hall
+    addBreakablePropPreset(ctx, 'tortureRack', 33, 28, -Math.PI / 4, { offsetX: 0.15, offsetZ: -0.15 }); // SE Ritual Hall
+
+    // Skull & Bone Totems (3 hits — replaces old static skull-column in Demon Alcove + Ossuary)
+    addBreakablePropPreset(ctx, 'skullTotem', 19, 7, 0, { offsetX: 0.15, offsetZ: 0.15 });            // Demon Alcove
+    addBreakablePropPreset(ctx, 'skullTotem', 32, 20, -Math.PI / 4, { offsetX: 0.15, offsetZ: -0.15 }); // Demon Ossuary
+
+    // Cracked Stone Crypt Urns (2 hits)
+    addBreakablePropPreset(ctx, 'stoneUrn', 22, 3, 0.2, { offsetZ: -0.2 });                           // East Room
+    addBreakablePropPreset(ctx, 'stoneUrn', 46, 13, -0.4, { offsetX: 0.15, offsetZ: -0.15 });         // East Pillared Hall
+
+    // Bloated Slime Sacs (1 hit — organic corners of the Lizard Man lair)
+    addBreakablePropPreset(ctx, 'slimeBlob', 0, 17, 0.3, { offsetX: -0.15, offsetZ: -0.15 });
+    addBreakablePropPreset(ctx, 'slimeBlob', 10, 25, -0.5, { offsetX: 0.15, offsetZ: 0.15 });
+
+    // Corridor Barricades (must be smashed to pass)
+    addBreakablePropPreset(ctx, 'rustyCage', 17, 14, Math.PI / 2);                                    // Heavy 4-hit barricade off Entry Room east
+    addBreakablePropPreset(ctx, 'skullTotem', 36, 22, 0);                                             // 3-hit barricade entering Far-East Citadel
+    addBreakablePropPreset(ctx, 'barrels', 10, 35, 0.2);                                              // 2-hit barricade on SW Southern Spine
+
+    // Line of 5 Spiked Monster Heads (3 hits each) facing North toward party entering South-Central Vault
+    for (let c = 16; c <= 20; c++) {
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 39, Math.PI);
+    }
 }

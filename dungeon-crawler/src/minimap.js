@@ -36,9 +36,10 @@ let panOffset = { x: 0, y: 0 };
 
 const SIZE_MIN = 160;
 const SIZE_MAX = 480;
-const SIZE_STEP = 32;
+const SIZE_STEP = 64;
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 4.0;
+const ZOOM_STEP = 0.25;
 
 // ─────────────────────────────────────────────
 //  DETERMINISTIC HASH & RAGGED INK GEOMETRY
@@ -658,7 +659,8 @@ function _updateCellSize() {
   canvas.style.height = canvasCssH + 'px';
 }
 
-// Position canvas inside viewport: player-centered + pan offset
+// Position canvas inside viewport: player-centered (or map-centered when smaller) + pan offset.
+// Panning works at EVERY zoom level, clamped so the map can never be dragged completely off-screen.
 function _centerCanvas() {
   const canvas = document.getElementById('minimap');
   const vp = document.getElementById('mm-viewport');
@@ -667,22 +669,31 @@ function _centerCanvas() {
   const px = player.gridCol * MM_CELL + MM_CELL / 2;
   const py = player.gridRow * MM_CELL + MM_CELL / 2;
 
-  let left = vpSize / 2 - px + panOffset.x;
-  let top = vpSize / 2 - py + panOffset.y;
+  const baseX = canvasCssW <= vpSize ? (vpSize - canvasCssW) / 2 : (vpSize / 2 - px);
+  const baseY = canvasCssH <= vpSize ? (vpSize - canvasCssH) / 2 : (vpSize / 2 - py);
 
-  // X axis — clamp, or center when map is smaller than viewport
-  if (canvasCssW <= vpSize) {
-    left = (vpSize - canvasCssW) / 2;
-  } else {
-    left = Math.max(vpSize - canvasCssW, Math.min(0, left));
-  }
+  const padX = Math.min(vpSize * 0.25, 64);
+  const padY = Math.min(vpSize * 0.25, 64);
+  const minLeft = canvasCssW <= vpSize
+    ? Math.min(canvasCssW * 0.35, vpSize * 0.35) - canvasCssW
+    : vpSize - canvasCssW - padX;
+  const maxLeft = canvasCssW <= vpSize
+    ? vpSize - Math.min(canvasCssW * 0.35, vpSize * 0.35)
+    : padX;
 
-  // Y axis
-  if (canvasCssH <= vpSize) {
-    top = (vpSize - canvasCssH) / 2;
-  } else {
-    top = Math.max(vpSize - canvasCssH, Math.min(0, top));
-  }
+  const minTop = canvasCssH <= vpSize
+    ? Math.min(canvasCssH * 0.35, vpSize * 0.35) - canvasCssH
+    : vpSize - canvasCssH - padY;
+  const maxTop = canvasCssH <= vpSize
+    ? vpSize - Math.min(canvasCssH * 0.35, vpSize * 0.35)
+    : padY;
+
+  const left = Math.max(minLeft, Math.min(maxLeft, baseX + panOffset.x));
+  const top  = Math.max(minTop,  Math.min(maxTop,  baseY + panOffset.y));
+
+  // Keep panOffset clamped in sync so dragging back from an edge responds immediately
+  panOffset.x = left - baseX;
+  panOffset.y = top - baseY;
 
   canvas.style.left = left + 'px';
   canvas.style.top = top + 'px';
@@ -694,8 +705,8 @@ export function initMinimap() {
   _updateCellSize();
   mmCtx = canvas.getContext('2d');
 
-  document.getElementById('mm-zoom-in')?.addEventListener('click', () => changeZoom(0.25));
-  document.getElementById('mm-zoom-out')?.addEventListener('click', () => changeZoom(-0.25));
+  document.getElementById('mm-zoom-in')?.addEventListener('click', () => changeZoom(ZOOM_STEP));
+  document.getElementById('mm-zoom-out')?.addEventListener('click', () => changeZoom(-ZOOM_STEP));
   document.getElementById('mm-size-up')?.addEventListener('click', () => changeSize(SIZE_STEP));
   document.getElementById('mm-size-down')?.addEventListener('click', () => changeSize(-SIZE_STEP));
   document.getElementById('mm-fullscreen')?.addEventListener('click', () => toggleFullscreen());
@@ -703,7 +714,28 @@ export function initMinimap() {
   document.getElementById('minimap-btn')?.addEventListener('click', () => toggleMinimap());
 
   _initPanDrag();
+  _initWheelZoom();
   _initNoteUI();
+}
+
+function _initWheelZoom() {
+  const wrap = document.getElementById('minimap-wrap');
+  const vp = document.getElementById('mm-viewport');
+  if (!wrap || !vp) return;
+
+  window.addEventListener('wheel', (e) => {
+    if (e.deltaY === 0) return;
+    if (wrap.classList.contains('hud-hidden')) return;
+
+    if (isFullscreen) {
+      if (e.target?.closest?.('#mm-note-editor')) return;
+      e.preventDefault();
+      changeZoom(e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
+    } else if (vp.contains(e.target)) {
+      e.preventDefault();
+      changeZoom(e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP);
+    }
+  }, { passive: false });
 }
 
 // ─────────────────────────────────────────────
@@ -953,6 +985,11 @@ function _initPanDrag() {
     _updateNoteTooltip(e.clientX, e.clientY);
   });
   vp.addEventListener('mouseleave', () => _hideNoteTooltip());
+
+  // Double-click in compact minimap mode snaps pan back to center on the party
+  vp.addEventListener('dblclick', () => {
+    if (!isFullscreen) resetPan();
+  });
 
   vp.addEventListener('touchstart', (e) => {
     const t = e.touches[0];

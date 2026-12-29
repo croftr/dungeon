@@ -56,3 +56,47 @@ export const level4Map = [
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], // row 26  south wall
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], // row 27  south boundary
 ];
+
+// ── Level 4 Expansion Wings (44×54, 844 walkable tiles) ──────────────────────
+// Keeps all existing set-pieces at their exact coordinates (Entry + Otter NPC,
+// Vault, Lizard Man lair, Demon Ogre lair, Demon-Blood Cauldron at (10,30) +
+// sealed wall (11,30) + reward room) and carves Central-South Demonic Catacombs
+// and a Far-East Obsidian Citadel.
+{
+  const TARGET_ROWS = 44;
+  const TARGET_COLS = 54;
+  for (let r = 0; r < level4Map.length; r++) {
+    while (level4Map[r].length < TARGET_COLS) level4Map[r].push(1);
+  }
+  while (level4Map.length < TARGET_ROWS) level4Map.push(Array(TARGET_COLS).fill(1));
+
+  const carveRect = (r1, c1, r2, c2, val = 0) => {
+    for (let r = r1; r <= r2; r++)
+      for (let c = c1; c <= c2; c++)
+        level4Map[r][c] = val;
+  };
+
+  // 1. Central-South Demonic Catacombs
+  carveRect(14, 15, 14, 19, 0); // Entry room east doorway
+  carveRect(8, 19, 13, 19, 0);  // Connect north to Demon Alcove
+  carveRect(12, 20, 16, 25, 0); level4Map[14][21] = 1; level4Map[14][24] = 1; // Obsidian Antechamber
+  carveRect(17, 22, 35, 22, 0); // Central spine
+  carveRect(19, 14, 35, 14, 0); // Inner-west spine
+  carveRect(19, 15, 24, 20, 0); level4Map[21][17] = 1; level4Map[21][19] = 1; level4Map[21][21] = 0; // Torture Hall
+  carveRect(20, 25, 25, 32, 0); level4Map[22][27] = 1; level4Map[22][30] = 1; carveRect(22, 23, 22, 24, 0); // Demon Ossuary
+  carveRect(28, 25, 33, 33, 0); level4Map[30][27] = 1; level4Map[30][31] = 1; carveRect(26, 29, 27, 29, 0); level4Map[34][29] = 0; // SE Ritual Hall
+  carveRect(35, 6, 35, 48, 0); // Grand Southern Spine
+  carveRect(29, 6, 33, 11, 0); level4Map[31][8] = 1; level4Map[31][10] = 1; level4Map[34][8] = 0; // SW Obsidian Vault
+  // South-Central Guarded Vault (5 spiked heads at row 39, cols 16..20, chest at (41,18))
+  carveRect(37, 16, 41, 20, 0); level4Map[36][18] = 0;
+
+  // 2. Far-East Obsidian Citadel
+  carveRect(22, 33, 22, 39, 0); // Connect from Demon Ossuary east
+  carveRect(8, 40, 35, 40, 0);  // Far-East inner spine
+  carveRect(12, 48, 35, 48, 0); // Far-East outer spine
+  carveRect(2, 37, 7, 45, 0); level4Map[4][39] = 1; level4Map[4][43] = 1; // NE Obsidian Sanctum
+  carveRect(2, 47, 7, 51, 0); level4Map[5][46] = 0; // Far-NE Chamber
+  carveRect(13, 42, 18, 46, 0); level4Map[15][41] = 0; level4Map[15][47] = 0; // East Pillared Hall
+  carveRect(21, 49, 26, 52, 0); // Far-East Crypt
+  carveRect(37, 38, 41, 46, 0); level4Map[39][40] = 1; level4Map[39][44] = 1; level4Map[36][42] = 0; // Deep SE Obsidian Vault
+}

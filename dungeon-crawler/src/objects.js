@@ -189,9 +189,12 @@ export function cancelPartyConfirmDialogueIfFar(playerRow, playerCol, maxDist = 
 function _renderPartyConfirmFormation() {
     const formationEl = document.getElementById('party-confirm-formation');
     if (!formationEl) return;
-    const renderRow = (label, members) => `
-        <div class="pcf-row">
-            <div class="pcf-row-label">${label}</div>
+    const renderRow = (label, sub, rowClass, members) => `
+        <div class="pcf-row ${rowClass}">
+            <div class="pcf-row-header">
+                <span class="pcf-row-label">${label}</span>
+                <span class="pcf-row-sub">${sub}</span>
+            </div>
             <div class="pcf-row-cards">
                 ${members.map(m => m && !m.isEmpty ? `
                     <div class="pcf-member">
@@ -201,13 +204,13 @@ function _renderPartyConfirmFormation() {
                             <div class="pcf-job">${m.job || ''}</div>
                         </div>
                     </div>
-                ` : `<div class="pcf-member pcf-member--empty">Empty</div>`).join('')}
+                ` : `<div class="pcf-member pcf-member--empty">Empty Slot</div>`).join('')}
             </div>
         </div>
     `;
     formationEl.innerHTML =
-        renderRow('Front Row', [party[0], party[1]]) +
-        renderRow('Back Row', [party[2], party[3]]);
+        renderRow('Front Row', 'Melee', 'pcf-row--front', [party[0], party[1]]) +
+        renderRow('Back Row', 'Ranged & Magic', 'pcf-row--back', [party[2], party[3]]);
 }
 
 function _openPartyConfirmModal() {
@@ -938,12 +941,49 @@ function _warpThroughMist(obj) {
 //  TELEPORT MENU  — shown when the warp button in the starter room is pressed.
 // ─────────────────────────────────────────────────────────────────────────────
 const _TELEPORT_DESTINATIONS = [
-    { label: 'Level 2 — The Tomb',            level: 2  },
-    { label: 'Level 3 — The Abyssal Crypts',  level: 3  },
-    { label: 'Level 4 — The Egg Chamber',     level: 4  },
-    { label: 'Hall of Heroes',                level: 5  },
-    { label: 'Level 50 — Schematic Trials',   level: 50 },
+    { label: 'Level 1 — The Dungeon',         level: 1                 },
+    { label: 'Level 2 — The Tomb',            level: 2                 },
+    { label: 'Level 3 — The Abyssal Crypts',  level: 3                 },
+    { label: 'Level 4 — The Egg Chamber',     level: 4                 },
+    { label: 'Level 5 — Hall of Heroes',      level: 5                 },
+    { label: 'Level 50 — Schematic Trials',   level: 50                },
+    { label: 'Crow Realm',                    level: CROW_REALM_LEVEL  },
+    { label: 'Flame Zone',                    level: FLAME_ZONE_LEVEL  },
+    { label: 'Ice Zone',                      level: ICE_ZONE_LEVEL    },
 ];
+
+let _godStatsEnabled = false;
+
+function _applyGodStats(enabled) {
+    _godStatsEnabled = enabled;
+    for (const m of party) {
+        if (!m || m.isEmpty) continue;
+        if (enabled) {
+            if (!m._preGodStatBonuses) {
+                m._preGodStatBonuses = { ...(m.statBonuses ?? {}) };
+            }
+            m.statBonuses = {
+                strength: 9999,
+                dexterity: 9999,
+                vitality: 9999,
+                intelligence: 9999,
+                resilience: 9999,
+            };
+            m.isDead = false;
+            equip.updateEffectiveStats(m);
+            m.hp = m.hpMax;
+            m.mp = m.mpMax;
+            m.sp = m.spMax ?? 100;
+        } else if (m._preGodStatBonuses) {
+            m.statBonuses = { ...m._preGodStatBonuses };
+            delete m._preGodStatBonuses;
+            equip.updateEffectiveStats(m);
+            m.hp = Math.min(m.hp, m.hpMax);
+            m.mp = Math.min(m.mp, m.mpMax);
+        }
+    }
+    refreshPartyCards();
+}
 
 function _showTeleportMenu() {
     let menu = document.getElementById('teleport-menu');
@@ -951,10 +991,23 @@ function _showTeleportMenu() {
         menu = document.createElement('div');
         menu.id = 'teleport-menu';
         menu.className = 'hidden';
-        menu.innerHTML = `<div class="tm-title">⟡ Warp Stone</div><div id="tm-options"></div><div class="tm-cancel">✕  Cancel  (Esc)</div>`;
+        menu.innerHTML =
+            `<div class="tm-title">⟡ Test Warp</div>` +
+            `<label style="display:flex;align-items:center;gap:8px;padding:6px 10px 10px;cursor:pointer;font-size:13px;color:#ffd27d;border-bottom:1px solid rgba(255,255,255,0.12);margin-bottom:6px;">` +
+            `  <input id="tm-god-stats" type="checkbox" style="width:15px;height:15px;cursor:pointer;">` +
+            `  <span>God-Level Stats (1-shot mobs)</span>` +
+            `</label>` +
+            `<div id="tm-options"></div>` +
+            `<div class="tm-cancel">✕  Cancel  (Esc)</div>`;
         document.body.appendChild(menu);
         menu.querySelector('.tm-cancel').addEventListener('click', _hideTeleportMenu);
+        menu.querySelector('#tm-god-stats').addEventListener('change', (e) => {
+            _applyGodStats(e.target.checked);
+        });
     }
+
+    const godCb = menu.querySelector('#tm-god-stats');
+    if (godCb) godCb.checked = _godStatsEnabled;
 
     const optionsEl = menu.querySelector('#tm-options');
     optionsEl.innerHTML = '';
@@ -1120,9 +1173,10 @@ export function initObjects(scene, camera) {
                         showMessage("You can't reach that from here.");
                     }
                 } else if (obj.userData.target === 'teleport_level4_test') {
-                    // WARP BUTTON — pillar west face at (row 11, col 11) in the starter room.
-                    // Player at (row 11, col 10) facing east presses it.
-                    if (isInFrontOfPlayer(11, 11, 1)) {
+                    // TEMPORARY TEST WARP BUTTON — east wall beside Starter Stash at (row 9, col 14)
+                    // (also supports the dev pillar button at (row 11, col 11)).
+                    const nearStashBtn = Math.abs(player.gridRow - 9) <= 2 && Math.abs(player.gridCol - 14) <= 2;
+                    if (nearStashBtn || isInFrontOfPlayer(11, 11, 1)) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
                         _showTeleportMenu();

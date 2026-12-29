@@ -70,4 +70,25 @@ export const level4Monsters = [
     null,
     asset('/monsters/demon-ogre/combat-idle.glb')
   ),
+
+  // ── Expansion Wing Patrolling Hellspawn (5 guards across Central-South & Far-East) ─
+  // Torture Hall (rows 19–24, cols 15–20)
+  _makeDemonSpawn(409, 22, 18,
+    { bounds: { minRow: 19, maxRow: 24, minCol: 15, maxCol: 20 }, speed: 0.5, waitTime: 1.8 }),
+
+  // SE Ritual Hall (rows 28–33, cols 25–33)
+  _makeDemonSpawn(410, 31, 29,
+    { bounds: { minRow: 28, maxRow: 33, minCol: 25, maxCol: 33 }, speed: 0.5, waitTime: 1.8 }),
+
+  // Grand Southern Spine (row 35, cols 14–34)
+  _makeDemonSpawn(411, 35, 24,
+    { bounds: { minRow: 35, maxRow: 35, minCol: 14, maxCol: 34 }, speed: 0.5, waitTime: 1.6 }),
+
+  // NE Obsidian Sanctum (rows 2–7, cols 37–45)
+  _makeDemonSpawn(412, 5, 41,
+    { bounds: { minRow: 2, maxRow: 7, minCol: 37, maxCol: 45 }, speed: 0.5, waitTime: 1.8 }),
+
+  // Deep SE Obsidian Vault (rows 37–41, cols 38–46)
+  _makeDemonSpawn(413, 39, 42,
+    { bounds: { minRow: 37, maxRow: 41, minCol: 38, maxCol: 46 }, speed: 0.5, waitTime: 1.8 }),
 ];

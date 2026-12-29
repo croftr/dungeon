@@ -35,6 +35,13 @@ export function spawnLevel0Objects(ctx) {
     ] : [];
     addChest(group, loader, 13.4, 10, Math.PI / 2, -0.1, starterStashItems, asset('/items/containers/stash.glb'), true, 0, 'Stash');
 
+    // ── TEMPORARY TEST WARP BUTTON — east wall right beside Starter Stash ────
+    // West face of wall at (row 9, col 14). Opens level warp + god-stats toggle.
+    // Remove once testing is finished.
+    const { group: stashWarpBtn } = createWallButton(-1, { target: 'teleport_level4_test' }, 'x');
+    stashWarpBtn.position.set(14 * CELL - 1.0, 1.25, 9 * CELL);
+    group.add(stashWarpBtn);
+
     // ── Crystals in the east room (center) ────────────────────────────────────
     addCrystals(group, loader, 19, 11, 0);
 

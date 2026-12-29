@@ -1413,17 +1413,19 @@
         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.36 0 0 0 0.12  0 0.26 0 0 0.08  0 0 0.15 0 0.03  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
         radial-gradient(ellipse at 50% 42%, rgba(44, 30, 17, 0.985) 0%, rgba(18, 12, 7, 0.99) 60%, rgba(10, 6, 4, 0.995) 100%);
       border: none;
-      padding: 20px 28px 24px;
+      padding: 18px 26px 22px;
       box-sizing: border-box;
       border-radius: 0;
       color: #e0d0b0;
-      width: 690px;
+      width: 680px;
       max-width: 94vw;
+      max-height: 92vh;
       margin: auto;
       text-align: center;
       position: relative;
       font-family: 'Georgia', serif;
       overflow: hidden;
+      filter: drop-shadow(0 20px 48px rgba(0, 0, 0, 0.92));
       -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
       mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
       -webkit-mask-size: 100% 100%;
@@ -1442,77 +1444,105 @@
     }
 
     #party-confirm-header {
-      background: rgba(0, 0, 0, 0.4);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.14) 100%);
       margin: 0;
-      padding: 15px;
-      border-bottom: 2px solid #3a2e18;
-      color: #f0d8a0;
+      padding: 13px 18px 12px;
+      border-bottom: 1px solid rgba(200, 168, 74, 0.32);
+      color: #f4dca4;
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 2px;
-      font-size: 20px;
+      letter-spacing: 2.5px;
+      font-size: 19px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.92);
     }
 
     #party-confirm-image-banner {
       width: 100%;
-      height: 185px;
+      height: 160px;
       background-repeat: no-repeat;
-      background-position: center center;
+      background-position: center 54%;
       background-size: cover;
-      border-bottom: 2px solid #3a2e18;
-      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.8);
+      border-bottom: 1px solid rgba(200, 168, 74, 0.28);
+      box-shadow:
+        inset 0 12px 24px rgba(0, 0, 0, 0.65),
+        inset 0 -26px 32px rgba(12, 8, 4, 0.92),
+        inset 0 0 40px rgba(0, 0, 0, 0.55);
     }
 
     #party-confirm-body {
-      padding: 22px 32px 26px;
+      padding: 16px 14px 12px;
       background: transparent;
     }
 
     #party-confirm-body p {
-      font-size: 15px;
-      line-height: 1.55;
-      margin: 0 0 18px 0;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: #dfd0b4;
+      max-width: 520px;
+      margin: 0 auto 14px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
     }
 
     #party-confirm-buttons {
       display: flex;
       justify-content: center;
       flex-wrap: wrap;
-      gap: 14px;
-      margin-top: 18px;
+      gap: 12px;
+      margin-top: 16px;
     }
 
     #party-confirm-buttons button {
-      background: #3a2e18;
-      border: 1px solid #7a6030;
-      color: #e8c87a;
-      padding: 10px 22px;
-      font-family: 'Georgia', serif;
-      font-size: 14px;
+      background: linear-gradient(180deg, #433219 0%, #2a1f10 100%);
+      border: 1px solid #8a6c34;
+      color: #ebd089;
+      padding: 10px 20px;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
       border-radius: 4px;
-      transition: all 0.2s;
+      transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.15s ease;
       text-transform: uppercase;
-      letter-spacing: 1px;
+      letter-spacing: 1.3px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 224, 150, 0.14);
+    }
+
+    #party-confirm-buttons button:hover {
+      transform: translateY(-1px);
+    }
+
+    #party-confirm-buttons button#party-confirm-yes {
+      background: linear-gradient(180deg, #3f643a 0%, #253d22 100%);
+      border-color: #7ca86c;
+      color: #f4f2e2;
+      padding: 10px 24px;
     }
 
     #party-confirm-buttons button#party-confirm-yes:hover {
-      background: #508050;
-      border-color: #70c070;
-      box-shadow: 0 0 15px rgba(112, 192, 112, 0.4);
+      background: linear-gradient(180deg, #4f7e49 0%, #31522d 100%);
+      border-color: #9cd48a;
+      box-shadow: 0 4px 16px rgba(112, 192, 112, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
       color: #fff;
     }
 
     #party-confirm-buttons button#party-confirm-tactics:hover {
-      background: #4e3d20;
+      background: linear-gradient(180deg, #564122 0%, #392a15 100%);
       border-color: #d8b86a;
-      box-shadow: 0 0 15px rgba(216, 184, 106, 0.35);
+      box-shadow: 0 4px 15px rgba(216, 184, 106, 0.32), inset 0 1px 0 rgba(255, 232, 170, 0.22);
       color: #fff3cc;
     }
 
+    #party-confirm-buttons button#party-confirm-no {
+      background: rgba(24, 16, 11, 0.85);
+      border-color: rgba(138, 108, 68, 0.45);
+      color: rgba(224, 208, 176, 0.78);
+    }
+
     #party-confirm-buttons button#party-confirm-no:hover {
-      background: #804040;
+      background: linear-gradient(180deg, #6e3232 0%, #4a2020 100%);
       border-color: #c07070;
-      box-shadow: 0 0 15px rgba(192, 112, 112, 0.4);
+      box-shadow: 0 4px 15px rgba(192, 112, 112, 0.35);
       color: #fff;
     }
   </style>

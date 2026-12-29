@@ -13285,81 +13285,125 @@ body.cursor-interact #renderer-canvas {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   text-align: left;
 }
 
 .pcf-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(0, 0, 0, 0.35);
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.34);
   border: 1px solid rgba(200, 168, 74, 0.22);
-  border-radius: 5px;
-  padding: 8px 12px;
+  border-radius: 6px;
+  padding: 9px 12px 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 150, 0.05);
+}
+
+.pcf-row--front {
+  border-left: 3px solid rgba(220, 168, 76, 0.68);
+}
+
+.pcf-row--back {
+  border-left: 3px solid rgba(132, 156, 178, 0.55);
+}
+
+.pcf-row-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(200, 168, 74, 0.16);
 }
 
 .pcf-row-label {
-  width: 78px;
-  flex-shrink: 0;
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.8px;
   text-transform: uppercase;
-  color: rgba(232, 200, 122, 0.72);
+  color: #e8c87a;
+  white-space: nowrap;
+}
+
+.pcf-row--back .pcf-row-label {
+  color: #c8d3dc;
+}
+
+.pcf-row-sub {
+  font-family: Georgia, serif;
+  font-size: 11px;
+  font-style: italic;
+  color: rgba(232, 214, 178, 0.58);
+  white-space: nowrap;
 }
 
 .pcf-row-cards {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-  flex: 1;
 }
 
 .pcf-member {
   display: flex;
   align-items: center;
-  gap: 9px;
-  background: rgba(24, 18, 12, 0.85);
-  border: 1px solid rgba(122, 96, 48, 0.45);
-  border-radius: 4px;
-  padding: 5px 8px;
+  gap: 10px;
+  min-width: 0;
+  background: linear-gradient(135deg, rgba(32, 23, 14, 0.92), rgba(18, 13, 8, 0.92));
+  border: 1px solid rgba(138, 108, 56, 0.42);
+  border-radius: 5px;
+  padding: 6px 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .pcf-member--empty {
   justify-content: center;
-  color: rgba(232, 200, 122, 0.35);
+  min-height: 54px;
+  box-sizing: border-box;
+  border-style: dashed;
+  border-color: rgba(138, 108, 56, 0.25);
+  background: rgba(14, 10, 6, 0.45);
+  color: rgba(232, 200, 122, 0.38);
   font-size: 12px;
   font-style: italic;
 }
 
 .pcf-portrait {
-  width: 36px;
-  height: 36px;
-  border-radius: 3px;
+  width: 42px;
+  height: 42px;
+  border-radius: 4px;
   object-fit: cover;
-  border: 1px solid rgba(200, 168, 74, 0.5);
+  border: 1px solid rgba(208, 174, 88, 0.55);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   flex-shrink: 0;
 }
 
 .pcf-meta {
   min-width: 0;
+  flex: 1;
 }
 
 .pcf-name {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
-  color: #f0d8a0;
-  line-height: 1.2;
+  color: #f4dca4;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pcf-job {
   font-family: Georgia, serif;
-  font-size: 11px;
-  color: rgba(232, 214, 178, 0.7);
-  line-height: 1.2;
+  font-size: 11.5px;
+  color: rgba(232, 214, 178, 0.72);
+  line-height: 1.25;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 
