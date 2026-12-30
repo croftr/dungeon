@@ -242,19 +242,54 @@ body {
   cursor: grabbing;
 }
 
+/* Subtle torn, charred dark-parchment note hover tooltip */
 #mm-note-tooltip {
   position: absolute;
   z-index: 40;
   max-width: 240px;
-  padding: 10px 14px;
-  background: radial-gradient(ellipse at 50% 45%, rgba(56, 38, 22, 0.97) 0%, rgba(20, 13, 7, 0.98) 100%);
-  border: 1px solid rgba(212, 168, 84, 0.55);
-  border-radius: 4px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.92);
+  padding: 11px 15px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  isolation: isolate;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
   pointer-events: none;
   opacity: 0;
   transform: translateY(4px);
   transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+#mm-note-tooltip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.38 0 0 0 0.14  0 0.28 0 0 0.09  0 0 0.16 0 0.04  0 0 0 0.19 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 45%, rgba(56, 38, 22, 0.96) 0%, rgba(24, 16, 9, 0.98) 64%, rgba(12, 8, 4, 0.995) 100%);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+#mm-note-tooltip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='mntb1' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeGaussianBlur stdDeviation='2.6'/%3E%3C/filter%3E%3Cfilter id='mntb2' x='-8%25' y='-8%25' width='116%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='1.1'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23080401' stroke-width='8' filter='url(%23mntb1)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(158,96,38,0.58)' stroke-width='2.6' filter='url(%23mntb2)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(22,11,4,0.92)' stroke-width='1.4' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 #mm-note-tooltip.is-visible {
@@ -5457,15 +5492,19 @@ label.mm-setting-label {
   position: fixed;
   inset: 0;
   z-index: 1010;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.94) 70%);
+  backdrop-filter: blur(2px);
   display: flex;
-  align-items: stretch;
-  justify-content: stretch;
+  align-items: center;
+  justify-content: center;
 }
 
 #char-dev-modal {
-  flex: 1;
-  background: rgba(12, 10, 8, 0.99);
-  border-top: 2px solid #6a5030;
+  flex: 0 1 auto;
+  width: min(1360px, 96vw);
+  height: 90vh;
+  padding: 18px 24px 20px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   font-family: monospace;
@@ -5473,11 +5512,11 @@ label.mm-setting-label {
   position: relative;
 }
 
-/* ── Floating nav cluster (top-left, over the modal) ── */
+/* ── Floating nav cluster (top-right, over the modal) ── */
 #char-dev-nav {
   position: absolute;
-  top: 6px;
-  right: 16px;
+  top: 22px;
+  right: 28px;
   z-index: 30;
   display: flex;
   gap: 4px;
@@ -7141,24 +7180,57 @@ label.mm-setting-label {
    Fixed floating panel positioned near the cursor by JS.
    Triggered by hovering over any inventory cell or equipped paperdoll slot.
 ───────────────────────────────────────────────────────────────────────────── */
+/* Subtle torn, charred dark-parchment floating tooltip */
 #item-detail-panel {
   position: fixed;
   width: 220px;
-  background: rgba(8, 6, 3, 0.97);
-  border: 1px solid #6a5030;
-  border-radius: 4px;
-  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 7px;
-  box-shadow:
-    0 6px 24px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 220, 120, 0.07);
+  box-shadow: none;
+  isolation: isolate;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
   pointer-events: none;
   z-index: 10002;
   /* fade in smoothly */
   opacity: 1;
   transition: opacity 0.1s ease;
+}
+
+#item-detail-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.38 0 0 0 0.14  0 0.28 0 0 0.09  0 0 0.16 0 0.04  0 0 0 0.19 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 46% 38%, rgba(54, 37, 21, 0.96) 0%, rgba(24, 16, 9, 0.98) 62%, rgba(12, 8, 4, 0.995) 100%);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+#item-detail-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='idtb1' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeGaussianBlur stdDeviation='2.6'/%3E%3C/filter%3E%3Cfilter id='idtb2' x='-8%25' y='-8%25' width='116%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='1.1'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23080401' stroke-width='8' filter='url(%23idtb1)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(158,96,38,0.58)' stroke-width='2.6' filter='url(%23idtb2)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(22,11,4,0.92)' stroke-width='1.4' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
 }
 
 #item-detail-panel.detail-hidden {
@@ -10713,22 +10785,61 @@ body.game-over-active #battle-stats-btn {
   display: none !important;
 }
 
+/* Merchant modal — torn, charred dark parchment (portrait protrudes top-left) */
 #merchant-modal {
-  width: 760px;
-  height: 540px;
-  max-height: 85vh;
-  background: rgba(10, 7, 4, 0.97);
-  border: 1px solid #5a4a30;
-  border-radius: 6px;
-  box-shadow: 0 0 50px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 220, 120, 0.07);
+  position: relative;
+  isolation: isolate;
+  width: 790px;
+  max-width: 96vw;
+  height: 576px;
+  max-height: 86vh;
+  padding: 16px 22px 20px;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.94));
   display: flex;
   flex-direction: column;
   overflow: visible;
   font-family: monospace;
 }
 
+#merchant-modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.36 0 0 0 0.12  0 0.26 0 0 0.08  0 0 0.15 0 0.03  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 42%, rgba(44, 30, 17, 0.985) 0%, rgba(18, 12, 7, 0.99) 60%, rgba(10, 6, 4, 0.995) 100%);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+#merchant-modal::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='mcb1' x='-6%25' y='-8%25' width='112%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cfilter id='mcb2' x='-4%25' y='-6%25' width='108%25' height='112%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23070301' stroke-width='20' filter='url(%23mcb1)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(154,94,38,0.55)' stroke-width='6' filter='url(%23mcb2)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(20,10,4,0.92)' stroke-width='2.5' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
 #merchant-modal.merchant-has-quests {
-  width: 1020px;
+  width: 1050px;
 }
 
 #merchant-header {
@@ -10736,8 +10847,9 @@ body.game-over-active #battle-stats-btn {
   align-items: center;
   justify-content: space-between;
   padding: 10px 14px;
-  border-bottom: 1px solid #3a2e18;
-  background: rgba(0, 0, 0, 0.4);
+  border-bottom: 1px solid rgba(212, 168, 84, 0.28);
+  background: rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.65);
   flex-shrink: 0;
 }
 
@@ -10752,6 +10864,8 @@ body.game-over-active #battle-stats-btn {
 }
 
 #merchant-portrait {
+  position: relative;
+  z-index: 10;
   width: 110px;
   height: 110px;
   border-radius: 50%;
@@ -15706,6 +15820,280 @@ body.cursor-interact #renderer-canvas {
 
 #teleport-menu .tm-option:hover {
   background: rgba(200, 168, 74, 0.18);
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   UNIFIED TORN, CHARRED DARK-PARCHMENT MODALS & SUBTLE POPOVERS
+   Covers:
+   - NPC / Quest / Confirmation Dialogs
+   - Loot & Container Modals (preserving bespoke Treasure Pile skin)
+   - Crafting & Bench Modals / Pickers (preserving Forge amber & Alchemy green)
+   - Character Dev, Action Slot Picker, Teleport Menu & Context Popovers
+   ═════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Standard & Large Torn Parchment Modals ──────────────────────────── */
+#npc-choice-modal,
+#quest-dialog-modal,
+#quest-complete-modal,
+#quest-log-modal,
+#drop-confirm-modal,
+.boss-gate-modal,
+#chest-modal:not(:has(.treasure-pile-header)),
+#cabinet-modal,
+#weapon-rack-modal,
+#corpse-modal,
+#armor-stand-modal,
+#sarcophagus-modal,
+#anvil-modal,
+#alchemy-modal,
+#char-dev-modal,
+#action-slot-picker-modal,
+#teleport-menu {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.94));
+}
+
+/* Keep fixed positioning on #teleport-menu (overridden by position: relative above) */
+#teleport-menu {
+  position: fixed;
+  padding: 14px 16px 16px;
+}
+
+/* Outer breathing room so headers & content sit cleanly inside the charred rim */
+#quest-dialog-modal,
+#quest-log-modal,
+#drop-confirm-modal,
+#cabinet-modal,
+#weapon-rack-modal,
+#corpse-modal,
+#armor-stand-modal,
+#sarcophagus-modal,
+#action-slot-picker-modal {
+  padding: 14px 18px 16px;
+}
+
+#chest-modal:not(:has(.treasure-pile-header)),
+#anvil-modal,
+#alchemy-modal {
+  padding: 16px 22px 20px;
+}
+
+#anvil-modal,
+#alchemy-modal {
+  width: 996px;
+  max-width: 96vw;
+  height: 696px;
+  max-height: 90vh;
+}
+
+#chest-modal:not(:has(.treasure-pile-header)) {
+  width: 856px;
+  max-width: 96vw;
+}
+
+#npc-choice-modal {
+  padding: 32px 42px;
+}
+
+#quest-complete-modal {
+  padding: 34px 44px;
+  filter: drop-shadow(0 16px 38px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 24px rgba(180, 120, 20, 0.28));
+}
+
+.boss-gate-modal {
+  padding: 32px 38px 30px;
+  filter: drop-shadow(0 20px 48px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 32px rgba(160, 24, 18, 0.42));
+}
+
+#npc-choice-modal::before,
+#quest-dialog-modal::before,
+#quest-complete-modal::before,
+#quest-log-modal::before,
+#drop-confirm-modal::before,
+.boss-gate-modal::before,
+#chest-modal:not(:has(.treasure-pile-header))::before,
+#cabinet-modal::before,
+#weapon-rack-modal::before,
+#corpse-modal::before,
+#armor-stand-modal::before,
+#sarcophagus-modal::before,
+#anvil-modal::before,
+#alchemy-modal::before,
+#char-dev-modal::before,
+#action-slot-picker-modal::before,
+#teleport-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.36 0 0 0 0.12  0 0.26 0 0 0.08  0 0 0.15 0 0.03  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 42%, rgba(44, 30, 17, 0.985) 0%, rgba(18, 12, 7, 0.99) 60%, rgba(10, 6, 4, 0.995) 100%);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Themed parchment tints for Boss Gate (crimson), Forge (amber), Alchemy (emerald) */
+.boss-gate-modal::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.36 0 0 0 0.14  0 0.18 0 0 0.04  0 0 0.12 0 0.03  0 0 0 0.18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 12%, rgba(120, 24, 16, 0.34) 0%, transparent 58%),
+    radial-gradient(ellipse at 50% 45%, rgba(46, 20, 14, 0.985) 0%, rgba(20, 9, 7, 0.99) 60%, rgba(11, 5, 4, 0.995) 100%);
+}
+
+#anvil-modal::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.38 0 0 0 0.14  0 0.25 0 0 0.07  0 0 0.12 0 0.02  0 0 0 0.17 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%, rgba(54, 32, 14, 0.985) 0%, rgba(22, 12, 5, 0.99) 60%, rgba(12, 6, 3, 0.995) 100%);
+}
+
+#alchemy-modal::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.22 0 0 0 0.05  0 0.34 0 0 0.10  0 0 0.18 0 0.05  0 0 0 0.17 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 40%, rgba(24, 42, 24, 0.985) 0%, rgba(11, 21, 12, 0.99) 60%, rgba(6, 12, 7, 0.995) 100%);
+}
+
+#npc-choice-modal::after,
+#quest-dialog-modal::after,
+#quest-complete-modal::after,
+#quest-log-modal::after,
+#drop-confirm-modal::after,
+.boss-gate-modal::after,
+#chest-modal:not(:has(.treasure-pile-header))::after,
+#cabinet-modal::after,
+#weapon-rack-modal::after,
+#corpse-modal::after,
+#armor-stand-modal::after,
+#sarcophagus-modal::after,
+#anvil-modal::after,
+#alchemy-modal::after,
+#char-dev-modal::after,
+#action-slot-picker-modal::after,
+#teleport-menu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='upb1' x='-6%25' y='-8%25' width='112%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cfilter id='upb2' x='-4%25' y='-6%25' width='108%25' height='112%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23070301' stroke-width='20' filter='url(%23upb1)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(154,94,38,0.55)' stroke-width='6' filter='url(%23upb2)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(20,10,4,0.92)' stroke-width='2.5' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Alchemy Workshop — mossy emerald-green charred rim */
+#alchemy-modal::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='alcb1' x='-6%25' y='-8%25' width='112%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cfilter id='alcb2' x='-4%25' y='-6%25' width='108%25' height='112%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23020803' stroke-width='20' filter='url(%23alcb1)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(58,148,72,0.58)' stroke-width='6' filter='url(%23alcb2)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(8,24,10,0.94)' stroke-width='2.5' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+/* ── 2. Subtle Deckled-Parchment Pickers, Small Loot & Context Popovers ── */
+#shrine-loot-modal,
+#anvil-picker,
+#alchemy-picker,
+#anvil-parchment-picker,
+#alchemy-parchment-picker,
+#inv-context-menu,
+#skill-switch-menu,
+#chest-ctx-menu {
+  isolation: isolate;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  box-sizing: border-box;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.92));
+}
+
+#shrine-loot-modal {
+  position: relative;
+  padding: 16px 18px 20px;
+}
+
+#anvil-picker,
+#alchemy-picker,
+#anvil-parchment-picker,
+#alchemy-parchment-picker {
+  padding: 10px 12px 12px;
+}
+
+#inv-context-menu,
+#skill-switch-menu,
+#chest-ctx-menu {
+  padding: 8px 4px;
+}
+
+#shrine-loot-modal::before,
+#anvil-picker::before,
+#alchemy-picker::before,
+#anvil-parchment-picker::before,
+#alchemy-parchment-picker::before,
+#inv-context-menu::before,
+#skill-switch-menu::before,
+#chest-ctx-menu::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.38 0 0 0 0.14  0 0.28 0 0 0.09  0 0 0.16 0 0.04  0 0 0 0.19 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 46% 38%, rgba(54, 37, 21, 0.96) 0%, rgba(24, 16, 9, 0.98) 62%, rgba(12, 8, 4, 0.995) 100%);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Alchemy pickers preserve subtle emerald tint */
+#alchemy-picker::before,
+#alchemy-parchment-picker::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.22 0 0 0 0.05  0 0.34 0 0 0.10  0 0 0.18 0 0.05  0 0 0 0.18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 46% 38%, rgba(24, 44, 24, 0.96) 0%, rgba(11, 22, 12, 0.98) 62%, rgba(6, 12, 7, 0.995) 100%);
+}
+
+#shrine-loot-modal::after,
+#anvil-picker::after,
+#alchemy-picker::after,
+#anvil-parchment-picker::after,
+#alchemy-parchment-picker::after,
+#inv-context-menu::after,
+#skill-switch-menu::after,
+#chest-ctx-menu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='spb1' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeGaussianBlur stdDeviation='2.6'/%3E%3C/filter%3E%3Cfilter id='spb2' x='-8%25' y='-8%25' width='116%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='1.1'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23080401' stroke-width='8' filter='url(%23spb1)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(158,96,38,0.58)' stroke-width='2.6' filter='url(%23spb2)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(22,11,4,0.92)' stroke-width='1.4' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+/* Alchemy pickers — matching subtle emerald-green rim */
+#alchemy-picker::after,
+#alchemy-parchment-picker::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='alcp1' x='-10%25' y='-10%25' width='120%25' height='120%25'%3E%3CfeGaussianBlur stdDeviation='2.6'/%3E%3C/filter%3E%3Cfilter id='alcp2' x='-8%25' y='-8%25' width='116%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='1.1'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23020803' stroke-width='8' filter='url(%23alcp1)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(58,148,72,0.6)' stroke-width='2.6' filter='url(%23alcp2)' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3Cpath fill='none' stroke='rgba(8,24,10,0.94)' stroke-width='1.4' d='M5,4 C38,2 72,4.5 110,2.5 C148,1.5 182,4.5 215,5 C217.5,24 216,46 218,68 L214.5,73 L218,79 C217,104 218.5,128 216.5,150 L213.5,155 L217.5,162 C217,178 217.5,190 214,195 C192,197.5 162,196 130,197.5 C94,196 58,198 26,196.5 C13,196 6,195 4.5,191 C2.5,176 3.5,158 2.5,140 L5.5,134 L2,128 C3,102 1.8,76 3.5,52 L6,46 L2.5,40 C3.5,22 2.5,10 5,4 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 
 #teleport-menu .tm-cancel {

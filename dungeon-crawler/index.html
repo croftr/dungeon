@@ -1824,15 +1824,17 @@
 
   <!-- ── THE ESSENTIARY ── -->
   <style>
-    /* ── Essentiary Overlay (Epic Dark Fantasy) ─────────────────────────── */
+    /* ── Essentiary Overlay (Torn, charred dark parchment) ─────────────────── */
     #essentiary-overlay {
       position: fixed;
       inset: 0;
       z-index: 10001;
-      background: #000;
+      background:
+        radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.94) 70%);
+      backdrop-filter: blur(2px);
       display: flex;
-      flex-direction: column;
-      align-items: stretch;
+      align-items: center;
+      justify-content: center;
       overflow: hidden;
     }
 
@@ -1840,14 +1842,48 @@
       display: none;
     }
 
+    #essentiary-modal {
+      position: relative;
+      width: min(1360px, 96vw);
+      height: 90vh;
+      padding: 20px 28px 22px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      overflow: hidden;
+      border: none;
+      border-radius: 0;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.36 0 0 0 0.12  0 0.26 0 0 0.08  0 0 0.15 0 0.03  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(ellipse at 50% 42%, rgba(44, 30, 17, 0.985) 0%, rgba(18, 12, 7, 0.99) 60%, rgba(10, 6, 4, 0.995) 100%);
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E");
+      -webkit-mask-size: 100% 100%;
+      mask-size: 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+
+    #essentiary-modal::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='esb1' x='-6%25' y='-8%25' width='112%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cfilter id='esb2' x='-4%25' y='-6%25' width='108%25' height='112%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23070301' stroke-width='20' filter='url(%23esb1)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(154,94,38,0.55)' stroke-width='6' filter='url(%23esb2)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(20,10,4,0.92)' stroke-width='2.5' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    }
+
     /* ── Header ── */
     #essentiary-header {
       width: 100%;
+      box-sizing: border-box;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 36px 10px;
-      border-bottom: 2px solid #8b6914;
+      padding: 12px 24px 12px;
+      border-bottom: 1px solid rgba(212, 168, 84, 0.32);
+      background: linear-gradient(180deg, rgba(46, 31, 16, 0.55) 0%, rgba(20, 13, 7, 0.25) 100%);
       flex-shrink: 0;
     }
 
@@ -1897,9 +1933,10 @@
     /* ── Monster List Grid ── */
     #essentiary-list {
       width: 100%;
+      box-sizing: border-box;
       flex: 1;
       overflow-y: auto;
-      padding: 24px 36px;
+      padding: 20px 24px;
     }
 
     #essentiary-list::-webkit-scrollbar {
@@ -1976,9 +2013,9 @@
     .essentiary-card {
       display: flex;
       gap: 18px;
-      background: linear-gradient(135deg, #0e0b07 0%, #1a1308 100%);
-      border: 1px solid #5a3e0a;
-      border-radius: 4px;
+      background: linear-gradient(135deg, rgba(16, 11, 6, 0.78) 0%, rgba(28, 20, 10, 0.84) 100%);
+      border: 1px solid rgba(164, 120, 42, 0.42);
+      border-radius: 3px;
       padding: 18px;
       cursor: pointer;
       transition: border-color 0.2s, box-shadow 0.2s, transform 0.15s;
@@ -2112,13 +2149,14 @@
     /* ── Detail Screen ── */
     #essentiary-detail {
       width: 100%;
+      box-sizing: border-box;
       max-width: 2200px;
       align-self: center;
       flex: 1;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
-      padding: 24px 36px;
+      padding: 20px 24px;
     }
 
     #essentiary-detail::-webkit-scrollbar {
@@ -2137,12 +2175,13 @@
     /* ── Breadcrumb nav bar ── */
     #essentiary-nav {
       width: 100%;
-      padding: 7px 36px;
+      box-sizing: border-box;
+      padding: 7px 24px;
       display: flex;
       align-items: center;
       gap: 8px;
-      border-bottom: 1px solid #1e1606;
-      background: #050402;
+      border-bottom: 1px solid rgba(212, 168, 84, 0.2);
+      background: rgba(10, 6, 3, 0.42);
       flex-shrink: 0;
     }
 
@@ -2698,6 +2737,7 @@
   </style>
 
   <div id="essentiary-overlay" class="essentiary-hidden">
+    <div id="essentiary-modal">
     <div id="essentiary-header">
       <div id="essentiary-title-wrap">
         <span id="essentiary-title">The Essentiary</span>
@@ -2756,6 +2796,7 @@
         <div id="essentiary-col-abilities"></div>
 
       </div>
+    </div>
     </div>
   </div>
 

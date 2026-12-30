@@ -237,8 +237,28 @@ export function spawnLevel1Objects(ctx) {
     });
     addBossGateDecor(group, loader, 3, 8, { isBossDead: ogreDead });
 
-    // Button on east face of col-4 wall at row 9 — player at (9, 3) faces east
-    const { group: ogrePortcullisBtn } = createWallButton(-1, { target: 'portcullis_ogre_room' });
+    // Custom Ogre Boss Button on west face of col-4 wall at row 9 — player at (9, 3) faces east
+    const { group: ogrePortcullisBtn } = createWallButton(
+        -1,
+        { target: 'portcullis_ogre_room' },
+        'x',
+        {
+            modelPath: '/items/props/ogre-boss-button.glb',
+            targetSize: 0.38,
+            hitRadius: 0.21,
+            offsetY: -0.10,
+            embedDepth: 0.01,
+            glowColor: ogreDead ? 0xe8c87a : 0xff3818,
+            glowIntensity: 0.75,
+            baseEmissive: ogreDead ? 0x1a0e06 : 0x380804,
+            baseEmissiveIntensity: ogreDead ? 0.2 : 0.35,
+            accentLight: {
+                color: ogreDead ? 0xff8c3a : 0xff3416,
+                intensity: ogreDead ? 0.45 : 0.85,
+                distance: 1.9,
+            },
+        }
+    );
     ogrePortcullisBtn.position.set(4 * CELL - 1.0, 1.25, 9 * CELL);
     group.add(ogrePortcullisBtn);
 

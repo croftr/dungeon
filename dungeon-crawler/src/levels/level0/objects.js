@@ -111,17 +111,17 @@ export function spawnLevel0Objects(ctx) {
         questNpcId: 'weapons-merchant',
     });
 
-    // ── Decorative chest beside the weapons merchant ───────────────────────────
-    addChest(group, loader, 23, 10, -Math.PI / 2, -1.0, [], asset('/items/containers/treasure-chest.glb'), false);
+    // ── Weapons & armour display rack behind the quartermaster ────────────────
+    addDecoration(group, loader, 23, 9, -Math.PI / 2, asset('/items/quartermaster-rack.glb'), 0.75, false, 0.68, 0, 0.543);
 
     // ── Collapsed dungeon entrance (east wall, behind initial spawn) ──────────
     addCollapsedEntrance(group, loader, 23, 11);
 
-    // ── Magic chest beside the apothecary ─────────────────────────────────────
-    addChest(group, loader, 16, 14, Math.PI, -0.1, [], asset('/items/containers/magic-chest.glb'), true, 1.5, 'Chest', 0.22);
+    // ── Potion & herb display stand behind the apothecary ─────────────────────
+    addDecoration(group, loader, 17, 14, Math.PI, asset('/items/apothecary-stand.glb'), 0.65, false, 0, 0.68, 0.618);
 
     // ── Apothecary (SW corner of east room) — potions, scrolls & ingredients ──
-    addShop(group, loader, 17, 14, Math.PI, 0, 0, 'potions',
+    addShop(group, loader, 17, 14, Math.PI, 0, -0.2, 'potions',
         asset('/npcs/potion-merchant/Meshy_AI_Verdant_Veil_Enchantr_biped_Animation_Idle_9_withSkin.glb'),
         {
             greetingAudio: [

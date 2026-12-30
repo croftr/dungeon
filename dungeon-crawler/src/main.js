@@ -3673,12 +3673,16 @@ let _hoveredButtonSphere = null; // tracks which button is currently glowing
 function _setButtonGlow(sphere, on) {
   const meshes = sphere?.userData?.glowMeshes;
   if (!meshes?.length) return;
+  const hoverColor = sphere.userData.glowColor ?? 0xe8c87a;
+  const hoverIntensity = sphere.userData.glowIntensity ?? 0.6;
+  const restColor = sphere.userData.baseEmissive ?? 0x000000;
+  const restIntensity = sphere.userData.baseEmissiveIntensity ?? 0;
   for (const m of meshes) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mat of mats) {
       if (mat.emissive !== undefined) {
-        mat.emissive.setHex(on ? 0xe8c87a : 0x000000);
-        mat.emissiveIntensity = on ? 0.6 : 0;
+        mat.emissive.setHex(on ? hoverColor : restColor);
+        mat.emissiveIntensity = on ? hoverIntensity : restIntensity;
       }
     }
   }

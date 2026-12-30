@@ -4305,50 +4305,141 @@ export function spawnObjectsForLevel() {
 //                 -1 = button face points west  (-X) or north (-Z)
 //  userData       merged onto the interactive sphere (must include `target`)
 //  axis           'x' (default, east/west wall) or 'z' (north/south wall)
+//  opts           optional customization for special wall buttons:
+//                 { modelPath, targetSize, hitRadius, offsetY, embedDepth,
+//                   glowColor, glowIntensity, baseEmissive, baseEmissiveIntensity,
+//                   accentLight: { color, intensity, distance } }
 // ─────────────────────────────────────────────────────────────────────────────
-function createWallButton(protrusionDir, userData, axis = 'x') {
+function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
     const group = new THREE.Group();
+    const isCustomModel = Boolean(opts.modelPath);
+    const hitRadius = opts.hitRadius ?? (isCustomModel ? 0.21 : 0.10);
+    const offsetY = opts.offsetY ?? (isCustomModel ? -0.10 : -0.2);
 
     // ── Invisible interaction hitbox (available immediately for raycasting) ──
-    const hitGeo = new THREE.SphereGeometry(0.10, 8, 6);
+    const hitGeo = new THREE.SphereGeometry(hitRadius, 8, 6);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     const btn = new THREE.Mesh(hitGeo, hitMat);
-    if (axis === 'z') btn.position.z = protrusionDir * 0.04;
-    else btn.position.x = protrusionDir * 0.04;
-    btn.position.y = -0.2;
+    const hitOffset = isCustomModel ? 0.06 : 0.04;
+    if (axis === 'z') btn.position.z = protrusionDir * hitOffset;
+    else btn.position.x = protrusionDir * hitOffset;
+    btn.position.y = offsetY;
+
+    // Container for custom 3D button visual so _animateButtonPress visibly depresses it
+    const visualGroup = isCustomModel ? new THREE.Group() : null;
+    if (visualGroup) {
+        visualGroup.position.y = offsetY;
+        group.add(visualGroup);
+    }
+
     btn.userData = {
         isButton: true, animAxis: axis, animDir: protrusionDir, ...userData,
-        pressTarget: btn, glowMeshes: []
+        pressTarget: visualGroup ?? btn,
+        glowMeshes: [],
+        ...(opts.glowColor !== undefined ? { glowColor: opts.glowColor } : {}),
+        ...(opts.glowIntensity !== undefined ? { glowIntensity: opts.glowIntensity } : {}),
+        ...(opts.baseEmissive !== undefined ? { baseEmissive: opts.baseEmissive } : {}),
+        ...(opts.baseEmissiveIntensity !== undefined ? { baseEmissiveIntensity: opts.baseEmissiveIntensity } : {}),
     };
     interactables.push(btn);
     group.add(btn);
 
-    // ── Load GLB model asynchronously ──
-    _gltfLoader.load(asset('/items/button.glb'), (gltf) => {
-        const model = gltf.scene;
-        model.scale.setScalar(0.12);
-
-        // Rotate model so the button face points in protrusionDir along the correct axis.
-        // GLB default: assume button face points +Z.
-        if (axis === 'z' && protrusionDir === +1) { /* default — faces south (+Z) */ }
-        else if (axis === 'z' && protrusionDir === -1) model.rotation.y = Math.PI;
-        else if (axis === 'x' && protrusionDir === +1) model.rotation.y = -Math.PI / 2;
-        else if (axis === 'x' && protrusionDir === -1) model.rotation.y = Math.PI / 2;
-
-        const glowMeshes = [];
-        model.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                glowMeshes.push(child);
-            }
+    // Optional subtle point light in front of a special boss button (flickers with boss gate lights)
+    if (opts.accentLight) {
+        const light = new THREE.PointLight(
+            opts.accentLight.color ?? 0xff3416,
+            opts.accentLight.intensity ?? 0.65,
+            opts.accentLight.distance ?? 1.8,
+            1.8
+        );
+        if (axis === 'z') light.position.set(0, offsetY, protrusionDir * 0.28);
+        else light.position.set(protrusionDir * 0.28, offsetY, 0);
+        group.add(light);
+        registerBossGateLight(light, {
+            baseIntensity: opts.accentLight.intensity ?? 0.65,
+            isSpill: false,
         });
+    }
 
-        // Update hitbox userData with loaded glow meshes
-        btn.userData.glowMeshes = glowMeshes;
+    // ── Load GLB model asynchronously ──
+    const gen = _spawnGeneration;
+    _gltfLoader.load(asset(opts.modelPath ?? '/items/button.glb'), (gltf) => {
+        if (gen !== _spawnGeneration) return;
+        const model = gltf.scene;
 
-        model.position.y = -0.2;
-        group.add(model);
+        if (isCustomModel) {
+            // Normalize scale to targetSize and align flat backplate (-Z) flush with wall
+            const rawBox = new THREE.Box3().setFromObject(model);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.001);
+            model.scale.setScalar((opts.targetSize ?? 0.38) / maxDim);
+
+            const scaledBox = new THREE.Box3().setFromObject(model);
+            const center = new THREE.Vector3();
+            scaledBox.getCenter(center);
+            const embedDepth = opts.embedDepth ?? 0.01;
+            model.position.set(-center.x, -center.y, -scaledBox.min.z - embedDepth);
+
+            // Orient +Z front relief outward along protrusionDir
+            const rotGroup = new THREE.Group();
+            if (axis === 'z' && protrusionDir === +1) rotGroup.rotation.y = 0;
+            else if (axis === 'z' && protrusionDir === -1) rotGroup.rotation.y = Math.PI;
+            else if (axis === 'x' && protrusionDir === +1) rotGroup.rotation.y = Math.PI / 2;
+            else if (axis === 'x' && protrusionDir === -1) rotGroup.rotation.y = -Math.PI / 2;
+            rotGroup.add(model);
+
+            const glowMeshes = [];
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    if (child.material) {
+                        const mats = Array.isArray(child.material) ? child.material : [child.material];
+                        child.material = Array.isArray(child.material)
+                            ? mats.map(m => m.clone())
+                            : mats[0].clone();
+                        const cloned = Array.isArray(child.material) ? child.material : [child.material];
+                        if (opts.baseEmissive !== undefined) {
+                            cloned.forEach(m => {
+                                if (m.emissive !== undefined) {
+                                    m.emissive.setHex(opts.baseEmissive);
+                                    m.emissiveIntensity = opts.baseEmissiveIntensity ?? 0.3;
+                                }
+                            });
+                        }
+                    }
+                    glowMeshes.push(child);
+                }
+            });
+
+            btn.userData.glowMeshes = glowMeshes;
+            visualGroup.add(rotGroup);
+        } else {
+            model.scale.setScalar(0.12);
+
+            // Rotate model so the button face points in protrusionDir along the correct axis.
+            // GLB default: assume button face points +Z.
+            if (axis === 'z' && protrusionDir === +1) { /* default — faces south (+Z) */ }
+            else if (axis === 'z' && protrusionDir === -1) model.rotation.y = Math.PI;
+            else if (axis === 'x' && protrusionDir === +1) model.rotation.y = -Math.PI / 2;
+            else if (axis === 'x' && protrusionDir === -1) model.rotation.y = Math.PI / 2;
+
+            const glowMeshes = [];
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    glowMeshes.push(child);
+                }
+            });
+
+            // Update hitbox userData with loaded glow meshes
+            btn.userData.glowMeshes = glowMeshes;
+
+            model.position.y = offsetY;
+            group.add(model);
+        }
     });
 
     return { group, btn };
