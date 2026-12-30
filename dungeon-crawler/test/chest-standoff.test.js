@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { changeMapArray, CELL, cellToWorld } from '../src/map.js';
 import { addChest, addWeaponRack, addSpellCabinet, getChestCameraOffset, clearObjects } from '../src/objects.js';
-import { initPlayer, setCallbacks, playerWorldPos, moveForward, player, tweenGroup } from '../src/player.js';
+import { initPlayer, setCallbacks, playerWorldPos, moveForward, turnPlayer, player, tweenGroup } from '../src/player.js';
 
 // Small synthetic map:
 //   row 0: all walls
@@ -136,6 +136,85 @@ describe('wall-chest half-square camera standoff', () => {
     // Weapon rack in 1-tile-wide corridor (walls N and S) must not offset into opposite wall
     addWeaponRack(noopScene, noopLoader, 2, 5, 0, 0, -0.7, ['Iron Sword']);
     expect(getChestCameraOffset(5, 2)).toBeNull();
+
+    clearObjects(noopScene);
+  });
+
+  it('does not shift the camera when walking past a wall chest side-on or with back to it', () => {
+    changeMapArray(TEST_MAP);
+    clearObjects(noopScene);
+    // North wall chest at (row=1, col=2), facing South
+    addChest(noopScene, noopLoader, 2, 1, 0, -0.7, ['Gold Coins']);
+
+    setCallbacks({
+      moved: () => {},
+      reached: () => {},
+      blocked: () => false,
+      cellCameraOffset: getChestCameraOffset,
+    });
+
+    const camera = makeCamera();
+    const chestCellCenter = cellToWorld(1, 2);
+
+    // Side-on: start at (1, 1) facing East (1) and walk straight past (1, 2) to (1, 3)
+    initPlayer(1, 1, camera, 1);
+    expect(camera.position.z).toBe(chestCellCenter.z);
+
+    moveForward(camera, 1);
+    tweenGroup.update(performance.now() + 1000);
+    expect(player.gridRow).toBe(1);
+    expect(player.gridCol).toBe(2);
+    expect(camera.position.x).toBe(chestCellCenter.x);
+    expect(camera.position.z).toBe(chestCellCenter.z);
+
+    moveForward(camera, 1);
+    tweenGroup.update(performance.now() + 2000);
+    expect(player.gridRow).toBe(1);
+    expect(player.gridCol).toBe(3);
+    expect(camera.position.z).toBe(chestCellCenter.z);
+
+    // Back to chest: start at (2, 2) facing South (2) and step backward onto (1, 2)
+    initPlayer(2, 2, camera, 2);
+    moveForward(camera, -1);
+    tweenGroup.update(performance.now() + 3000);
+    expect(player.gridRow).toBe(1);
+    expect(player.gridCol).toBe(2);
+    expect(camera.position.z).toBe(chestCellCenter.z);
+
+    clearObjects(noopScene);
+  });
+
+  it('eases to/from the half-square standoff when turning to face or look away from a wall chest', () => {
+    changeMapArray(TEST_MAP);
+    clearObjects(noopScene);
+    // North wall chest at (row=1, col=2), facing South
+    addChest(noopScene, noopLoader, 2, 1, 0, -0.7, ['Gold Coins']);
+
+    setCallbacks({
+      moved: () => {},
+      reached: () => {},
+      blocked: () => false,
+      cellCameraOffset: getChestCameraOffset,
+    });
+
+    const camera = makeCamera();
+    const chestCellCenter = cellToWorld(1, 2);
+
+    // Standing on (1, 2) facing East (side-on) -> centered on tile
+    initPlayer(1, 2, camera, 1);
+    expect(camera.position.z).toBe(chestCellCenter.z);
+
+    // Turn left to face North (facing the chest) -> eases to half-square standoff
+    turnPlayer(camera, -1);
+    tweenGroup.update(performance.now() + 1000);
+    expect(player.facing).toBe(0);
+    expect(camera.position.z).toBe(chestCellCenter.z + CELL * 0.5);
+
+    // Turn right back to East (side-on) -> eases back to tile center
+    turnPlayer(camera, 1);
+    tweenGroup.update(performance.now() + 2000);
+    expect(player.facing).toBe(1);
+    expect(camera.position.z).toBe(chestCellCenter.z);
 
     clearObjects(noopScene);
   });

@@ -131,12 +131,17 @@ export function setCallbacks({ moved, reached, blocked, cellCameraOffset }) {
 }
 
 // Resolves the resting world-space camera position for a grid cell, applying
-// any per-cell standoff offset (e.g. half-square standoff for wall-adjacent chests).
-export function playerWorldPos(row, col) {
+// any per-cell standoff offset (e.g. half-square standoff for wall-adjacent
+// chests/racks/cabinets) only when the player is facing the container. Walking
+// past side-on or with back to the container stays centered on the tile.
+export function playerWorldPos(row, col, facing = player.facing) {
   const w = cellToWorld(row, col);
   const off = getCellCameraOffset(row, col);
   if (off) {
-    return { x: w.x + off.dx, y: w.y, z: w.z + off.dz };
+    const dir = DIR[facing];
+    if (dir && (dir.dx * off.dx + dir.dz * off.dz) < 0) {
+      return { x: w.x + off.dx, y: w.y, z: w.z + off.dz };
+    }
   }
   return w;
 }
@@ -298,6 +303,11 @@ export function turnPlayer(camera, sign = 1) {
   while (delta > Math.PI) delta -= Math.PI * 2;
   while (delta < -Math.PI) delta += Math.PI * 2;
 
+  const startX = camera.position.x;
+  const startZ = camera.position.z;
+  const targetPos = playerWorldPos(player.gridRow, player.gridCol, player.facing);
+  const movePos = Math.abs(targetPos.x - startX) > 1e-4 || Math.abs(targetPos.z - startZ) > 1e-4;
+
   const turnMs = Math.round(moveMs * 0.72);
   const progress = { t: 0 };
   new Tween(progress, tweenGroup)
@@ -306,10 +316,18 @@ export function turnPlayer(camera, sign = 1) {
     .onUpdate(() => {
       camera.rotation.y = currentY + delta * progress.t;
       camera.rotation.z = -sign * Math.sin(progress.t * Math.PI) * 0.009;
+      if (movePos) {
+        camera.position.x = startX + (targetPos.x - startX) * progress.t;
+        camera.position.z = startZ + (targetPos.z - startZ) * progress.t;
+      }
     })
     .onComplete(() => {
       camera.rotation.y = targetY; // snap to exact value
       camera.rotation.z = 0;
+      if (movePos) {
+        camera.position.x = targetPos.x;
+        camera.position.z = targetPos.z;
+      }
       player.moving = false;
       onMoved();
       _drainQueuedOrHeldMove(camera);

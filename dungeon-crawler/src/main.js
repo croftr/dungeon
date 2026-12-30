@@ -2915,12 +2915,15 @@ function applyLevel1Textures(scene) {
   buildFloorZone(
     scene,
     mFloors,
-    asset('/textures/fungal-floor.webp')
+    asset('/textures/fungal-floor.webp'),
+    null,
+    { blendEdges: true }
   );
   buildInnerTextureZone(
     scene,
     mFloors,
-    asset('/textures/fungus-wall.webp')
+    asset('/textures/fungus-wall.webp'),
+    { blendEdges: true }
   );
 }
 

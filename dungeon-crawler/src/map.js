@@ -116,7 +116,7 @@ const floorPatternTex = textureLoader.load(asset('/textures/floor1.webp'));
 floorPatternTex.wrapS = floorPatternTex.wrapT = THREE.RepeatWrapping;
 floorPatternTex.anisotropy = 16;
 
-// Matching flagstone-aligned cracked floor variant (blended across world space in floorMat)
+// Matching flagstone-aligned cracked & mossy floor variants (blended across world space in floorMat)
 const floorCrackedTex = textureLoader.load(asset('/textures/floor1-cracked.webp'));
 floorCrackedTex.wrapS = floorCrackedTex.wrapT = THREE.RepeatWrapping;
 floorCrackedTex.anisotropy = 16;
@@ -130,9 +130,49 @@ const floorCrackedAoTex = textureLoader.load(asset('/textures/pbr/floor1-cracked
 floorCrackedAoTex.wrapS = floorCrackedAoTex.wrapT = THREE.RepeatWrapping;
 floorCrackedAoTex.anisotropy = 16;
 
+const floorMossyTex = textureLoader.load(asset('/textures/floor1-mossy.webp'));
+floorMossyTex.wrapS = floorMossyTex.wrapT = THREE.RepeatWrapping;
+floorMossyTex.anisotropy = 16;
+const floorMossyNormalTex = textureLoader.load(asset('/textures/pbr/floor1-mossy-normal.webp'));
+floorMossyNormalTex.wrapS = floorMossyNormalTex.wrapT = THREE.RepeatWrapping;
+floorMossyNormalTex.anisotropy = 16;
+const floorMossyRoughTex = textureLoader.load(asset('/textures/pbr/floor1-mossy-roughness.webp'));
+floorMossyRoughTex.wrapS = floorMossyRoughTex.wrapT = THREE.RepeatWrapping;
+floorMossyRoughTex.anisotropy = 16;
+const floorMossyAoTex = textureLoader.load(asset('/textures/pbr/floor1-mossy-ao.webp'));
+floorMossyAoTex.wrapS = floorMossyAoTex.wrapT = THREE.RepeatWrapping;
+floorMossyAoTex.anisotropy = 16;
+
 const ceilPatternTex = textureLoader.load(asset('/textures/ceiling.webp'));
 ceilPatternTex.wrapS = ceilPatternTex.wrapT = THREE.RepeatWrapping;
 ceilPatternTex.anisotropy = 16;
+
+// Matching coffer-aligned weathered & rotted ceiling variants (blended across world space in ceilMat)
+const ceilWeatheredTex = textureLoader.load(asset('/textures/ceiling-weathered.webp'));
+ceilWeatheredTex.wrapS = ceilWeatheredTex.wrapT = THREE.RepeatWrapping;
+ceilWeatheredTex.anisotropy = 16;
+const ceilWeatheredNormalTex = textureLoader.load(asset('/textures/pbr/ceiling-weathered-normal.webp'));
+ceilWeatheredNormalTex.wrapS = ceilWeatheredNormalTex.wrapT = THREE.RepeatWrapping;
+ceilWeatheredNormalTex.anisotropy = 16;
+const ceilWeatheredRoughTex = textureLoader.load(asset('/textures/pbr/ceiling-weathered-roughness.webp'));
+ceilWeatheredRoughTex.wrapS = ceilWeatheredRoughTex.wrapT = THREE.RepeatWrapping;
+ceilWeatheredRoughTex.anisotropy = 16;
+const ceilWeatheredAoTex = textureLoader.load(asset('/textures/pbr/ceiling-weathered-ao.webp'));
+ceilWeatheredAoTex.wrapS = ceilWeatheredAoTex.wrapT = THREE.RepeatWrapping;
+ceilWeatheredAoTex.anisotropy = 16;
+
+const ceilRottedTex = textureLoader.load(asset('/textures/ceiling-rotted.webp'));
+ceilRottedTex.wrapS = ceilRottedTex.wrapT = THREE.RepeatWrapping;
+ceilRottedTex.anisotropy = 16;
+const ceilRottedNormalTex = textureLoader.load(asset('/textures/pbr/ceiling-rotted-normal.webp'));
+ceilRottedNormalTex.wrapS = ceilRottedNormalTex.wrapT = THREE.RepeatWrapping;
+ceilRottedNormalTex.anisotropy = 16;
+const ceilRottedRoughTex = textureLoader.load(asset('/textures/pbr/ceiling-rotted-roughness.webp'));
+ceilRottedRoughTex.wrapS = ceilRottedRoughTex.wrapT = THREE.RepeatWrapping;
+ceilRottedRoughTex.anisotropy = 16;
+const ceilRottedAoTex = textureLoader.load(asset('/textures/pbr/ceiling-rotted-ao.webp'));
+ceilRottedAoTex.wrapS = ceilRottedAoTex.wrapT = THREE.RepeatWrapping;
+ceilRottedAoTex.anisotropy = 16;
 
 export function invalidateWallTextures() {
   stoneWallTex.needsUpdate = true;
@@ -149,7 +189,19 @@ export function invalidateWallTextures() {
   floorCrackedNormalTex.needsUpdate = true;
   floorCrackedRoughTex.needsUpdate = true;
   floorCrackedAoTex.needsUpdate = true;
+  floorMossyTex.needsUpdate = true;
+  floorMossyNormalTex.needsUpdate = true;
+  floorMossyRoughTex.needsUpdate = true;
+  floorMossyAoTex.needsUpdate = true;
   ceilPatternTex.needsUpdate = true;
+  ceilWeatheredTex.needsUpdate = true;
+  ceilWeatheredNormalTex.needsUpdate = true;
+  ceilWeatheredRoughTex.needsUpdate = true;
+  ceilWeatheredAoTex.needsUpdate = true;
+  ceilRottedTex.needsUpdate = true;
+  ceilRottedNormalTex.needsUpdate = true;
+  ceilRottedRoughTex.needsUpdate = true;
+  ceilRottedAoTex.needsUpdate = true;
 }
 
 // ─────────────────────────────────────────────
@@ -188,14 +240,14 @@ const VAR_NOISE_GLSL = [
   '}',
 ].join('\n');
 
-function injectVariationShader(material, { isWall = false, wallVariants = null, surfaceVariant = null } = {}) {
-  const hasVariants = Boolean(isWall && wallVariants);
-  const hasSurfaceVariant = Boolean(!isWall && surfaceVariant);
+function injectVariationShader(material, { isWall = false, isCeiling = false, wallVariants = null, surfaceVariant = null } = {}) {
+  const hasVariants = Boolean(wallVariants);
+  const hasSurfaceVariant = Boolean(!hasVariants && surfaceVariant);
   material.customProgramCacheKey = () =>
     hasVariants
-      ? 'dungeon-var-wall-pbr-v2'
+      ? (isWall ? 'dungeon-var-wall-pbr-v2' : isCeiling ? 'dungeon-var-ceil-3way-pbr-v1' : 'dungeon-var-floor-3way-pbr-v2')
       : hasSurfaceVariant
-        ? 'dungeon-var-floor-pbr-v1'
+        ? 'dungeon-var-ceil-pbr-v1'
         : isWall
           ? 'dungeon-var-wall-v1'
           : 'dungeon-var-surface-v1';
@@ -255,11 +307,31 @@ function injectVariationShader(material, { isWall = false, wallVariants = null, 
           'uniform sampler2D uWallMossyRoughMap;',
           'uniform sampler2D uWallMossyAoMap;',
           'vec3 varWallBlendWeights(vec3 wp, float wallH) {',
-          '  float hNorm = clamp(wp.y / max(wallH, 0.001), 0.0, 1.0);',
-          '  float crackN = varFbm3(wp * 0.28 + vec3(11.4, 2.1, 7.8));',
-          '  float mossN  = varFbm3(wp * 0.30 + vec3(37.2, 5.9, 19.6));',
-          '  float wCracked = smoothstep(0.42, 0.72, crackN);',
-          '  float wMossy   = smoothstep(0.46, 0.76, mossN + 0.14 * (1.0 - hNorm));',
+          isWall
+            ? [
+                '  float hNorm = clamp(wp.y / max(wallH, 0.001), 0.0, 1.0);',
+                '  float crackN = varFbm3(wp * 0.28 + vec3(11.4, 2.1, 7.8));',
+                '  float mossN  = varFbm3(wp * 0.30 + vec3(37.2, 5.9, 19.6));',
+                '  float wCracked = smoothstep(0.45, 0.62, crackN);',
+                '  float wMossy   = smoothstep(0.48, 0.65, mossN + 0.10 * (1.0 - hNorm));',
+              ].join('\n')
+            : isCeiling
+              ? [
+                  '  // Occasional weathered & rotted-wood ceiling patches (calibrated to varFbm3 range)',
+                  '  float weatherN = varFbm3(wp * 0.26 + vec3(15.3, 6.1, 22.8));',
+                  '  float rotN     = varFbm3(wp * 0.34 + vec3(53.7, 9.4, 31.2));',
+                  '  float wCracked = smoothstep(0.48, 0.62, weatherN);',
+                  '  float wMossy   = smoothstep(0.52, 0.64, rotN);',
+                ].join('\n')
+              : [
+                  '  // Two-tier floor moss: wide flanking ring of light moss around rare lush overgrown cores',
+                  '  float crackN = varFbm3(wp * 0.28 + vec3(21.7, 4.3, 13.9));',
+                  '  float mossN  = varFbm3(wp * 0.26 + vec3(47.1, 8.2, 27.4));',
+                  '  float wCracked  = smoothstep(0.49, 0.63, crackN);',
+                  '  float lightMoss = smoothstep(0.50, 0.60, mossN) * 0.38;',
+                  '  float heavyMoss = smoothstep(0.64, 0.73, mossN) * 0.62;',
+                  '  float wMossy    = lightMoss + heavyMoss;',
+                ].join('\n'),
           '  float total = wCracked + wMossy;',
           '  if (total > 1.0) { wCracked /= total; wMossy /= total; }',
           '  float wBase = max(0.0, 1.0 - wCracked - wMossy);',
@@ -561,15 +633,40 @@ injectVariationShader(wallMat, {
 const floorMat = createPbrSurfaceMaterial(asset('/textures/floor1.webp'), { roughness: 0.88, metalness: 0.04 }, { cache: false, existingMap: floorPatternTex });
 injectVariationShader(floorMat, {
   isWall: false,
-  surfaceVariant: {
-    map: floorCrackedTex,
-    normalMap: floorCrackedNormalTex,
-    roughnessMap: floorCrackedRoughTex,
-    aoMap: floorCrackedAoTex,
+  wallVariants: {
+    cracked: {
+      map: floorCrackedTex,
+      normalMap: floorCrackedNormalTex,
+      roughnessMap: floorCrackedRoughTex,
+      aoMap: floorCrackedAoTex,
+    },
+    mossy: {
+      map: floorMossyTex,
+      normalMap: floorMossyNormalTex,
+      roughnessMap: floorMossyRoughTex,
+      aoMap: floorMossyAoTex,
+    },
   },
 });
 const ceilMat = createPbrSurfaceMaterial(asset('/textures/ceiling.webp'), { roughness: 0.90, metalness: 0.10 }, { cache: false, existingMap: ceilPatternTex });
-injectVariationShader(ceilMat, { isWall: false });
+injectVariationShader(ceilMat, {
+  isWall: false,
+  isCeiling: true,
+  wallVariants: {
+    cracked: {
+      map: ceilWeatheredTex,
+      normalMap: ceilWeatheredNormalTex,
+      roughnessMap: ceilWeatheredRoughTex,
+      aoMap: ceilWeatheredAoTex,
+    },
+    mossy: {
+      map: ceilRottedTex,
+      normalMap: ceilRottedNormalTex,
+      roughnessMap: ceilRottedRoughTex,
+      aoMap: ceilRottedAoTex,
+    },
+  },
+});
 const exitMat = new THREE.MeshStandardMaterial({ color: 0x226622, emissive: 0x113311, roughness: 0.7 });
 const blackWallMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
 const pitShaftMat = createPbrSurfaceMaterial(
@@ -1085,9 +1182,106 @@ export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floo
   }
 }
 
-export function buildFloorZone(scene, floorCells, texPath, zoneType = null) {
-  const mat = createPbrSurfaceMaterial(texPath);
+const _blendedZoneMatCache = new Map();
+
+/**
+ * Create (or reuse) a PBR zone material that organically feathers its alpha along
+ * specified UV edges (fadeX0, fadeX1, fadeY0, fadeY1) using world-space noise so
+ * themed zones (like Level 1's fungal area) blend smoothly into normal dungeon stone
+ * instead of ending in a razor-sharp straight line.
+ */
+function createEdgeBlendedZoneMaterial(texPath, extraOpts, fadeX0, fadeX1, fadeY0, fadeY1) {
+  const maskKey = `${fadeX0 ? 1 : 0}${fadeX1 ? 1 : 0}${fadeY0 ? 1 : 0}${fadeY1 ? 1 : 0}`;
+  if (maskKey === '0000') return createPbrSurfaceMaterial(texPath, extraOpts);
+
+  const cacheKey = `${texPath}|${maskKey}|${JSON.stringify(extraOpts)}`;
+  if (_blendedZoneMatCache.has(cacheKey)) return _blendedZoneMatCache.get(cacheKey);
+
+  const mat = createPbrSurfaceMaterial(
+    texPath,
+    {
+      ...extraOpts,
+      transparent: true,
+      depthWrite: false,
+    },
+    { cache: false }
+  );
+
+  mat.customProgramCacheKey = () => `zone-edge-blend-v1-${maskKey}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uEdgeFade = {
+      value: new THREE.Vector4(fadeX0 ? 1 : 0, fadeX1 ? 1 : 0, fadeY0 ? 1 : 0, fadeY1 ? 1 : 0),
+    };
+
+    shader.vertexShader = shader.vertexShader.replace(
+      'void main() {',
+      [
+        'varying vec3 vZoneWPos;',
+        'varying vec2 vZoneUv;',
+        'void main() {',
+        '  vZoneUv = uv;',
+      ].join('\n')
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      [
+        '#include <begin_vertex>',
+        'vZoneWPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;',
+      ].join('\n')
+    );
+
+    shader.fragmentShader = [
+      'uniform vec4 uEdgeFade;',
+      'varying vec3 vZoneWPos;',
+      'varying vec2 vZoneUv;',
+      VAR_NOISE_GLSL,
+    ].join('\n') + '\n' + shader.fragmentShader;
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      [
+        '#include <map_fragment>',
+        '{',
+        '  float zN = varFbm3(vZoneWPos * 1.45 + vec3(9.1, 3.7, 15.3));',
+        '  float edgeJitter = (zN - 0.5) * 0.34;',
+        '  float alphaMask = 1.0;',
+        '  if (uEdgeFade.x > 0.5) alphaMask *= smoothstep(0.02, 0.56, vZoneUv.x + edgeJitter);',
+        '  if (uEdgeFade.y > 0.5) alphaMask *= smoothstep(0.02, 0.56, (1.0 - vZoneUv.x) + edgeJitter);',
+        '  if (uEdgeFade.z > 0.5) alphaMask *= smoothstep(0.02, 0.56, vZoneUv.y + edgeJitter);',
+        '  if (uEdgeFade.w > 0.5) alphaMask *= smoothstep(0.02, 0.56, (1.0 - vZoneUv.y) + edgeJitter);',
+        '  diffuseColor.a *= alphaMask;',
+        '  if (diffuseColor.a < 0.01) discard;',
+        '}',
+      ].join('\n')
+    );
+  };
+
+  _blendedZoneMatCache.set(cacheKey, mat);
+  return mat;
+}
+
+export function buildFloorZone(scene, floorCells, texPath, zoneType = null, { blendEdges = false } = {}) {
+  const cellSet = blendEdges ? new Set(floorCells.map(([r, c]) => `${r},${c}`)) : null;
+  const isOpenNonZone = (r, c) => {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+    if (cellSet.has(`${r},${c}`)) return false;
+    const v = dungeonMap[r][c];
+    return v !== CELL_WALL && v !== CELL_BLACK_WALL && v !== CELL_CHASM;
+  };
+
+  const baseMat = blendEdges ? null : createPbrSurfaceMaterial(texPath);
+
   for (const [r, c] of floorCells) {
+    let mat = baseMat;
+    if (blendEdges) {
+      // PlaneGeometry rotated -PI/2 around X: uv.x=0 is West, uv.x=1 is East, uv.y=0 is South, uv.y=1 is North
+      const fadeW = isOpenNonZone(r, c - 1);
+      const fadeE = isOpenNonZone(r, c + 1);
+      const fadeS = isOpenNonZone(r + 1, c);
+      const fadeN = isOpenNonZone(r - 1, c);
+      mat = createEdgeBlendedZoneMaterial(texPath, {}, fadeW, fadeE, fadeS, fadeN);
+    }
     const tile = new THREE.Mesh(tileGeo, mat);
     tile.receiveShadow = true;
     tile.rotation.set(-Math.PI / 2, 0, 0);
@@ -1109,12 +1303,14 @@ export function buildCeilingZone(scene, floorCells, texPath) {
 }
 
 
-export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPortcullis = false } = {}) {
-  const wM = createPbrSurfaceMaterial(wallTexPath, {
+export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPortcullis = false, blendEdges = false } = {}) {
+  const baseOpts = {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-  });
+  };
+  const baseMat = blendEdges ? null : createPbrSurfaceMaterial(wallTexPath, baseOpts);
+  const cellSet = blendEdges ? new Set(floorCells.map(([r, c]) => `${r},${c}`)) : null;
 
   const planeGeo = new THREE.PlaneGeometry(CELL, WALL_H);
   planeGeo.setAttribute('uv1', planeGeo.attributes.uv);
@@ -1126,34 +1322,49 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
     return cell === CELL_WALL || cell === CELL_BLACK_WALL || cell === CELL_PORTCULLIS;
   };
 
+  // True when the neighboring cell along a wall continues outside the themed zone
+  const isZoneBoundary = (nr, nc) => !cellSet.has(`${nr},${nc}`) && !isWall(nr, nc);
+
   for (const [r, c] of floorCells) {
-    // North Wall
+    // North Wall (rotY=0: uv.x=0 is West, uv.x=1 is East)
     if (isWall(r - 1, c)) {
-      const m = new THREE.Mesh(planeGeo, wM);
+      const mat = blendEdges
+        ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r, c - 1), isZoneBoundary(r, c + 1), false, false)
+        : baseMat;
+      const m = new THREE.Mesh(planeGeo, mat);
       m.receiveShadow = true;
       m.position.set(c * CELL, WALL_H / 2, (r - 0.5) * CELL + 0.01);
       m.rotation.set(0, 0, 0);
       scene.add(m); currentMapMeshes.push(m);
     }
-    // South Wall
+    // South Wall (rotY=PI: uv.x=0 is East, uv.x=1 is West)
     if (isWall(r + 1, c)) {
-      const m = new THREE.Mesh(planeGeo, wM);
+      const mat = blendEdges
+        ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r, c + 1), isZoneBoundary(r, c - 1), false, false)
+        : baseMat;
+      const m = new THREE.Mesh(planeGeo, mat);
       m.receiveShadow = true;
       m.position.set(c * CELL, WALL_H / 2, (r + 0.5) * CELL - 0.01);
       m.rotation.set(0, Math.PI, 0);
       scene.add(m); currentMapMeshes.push(m);
     }
-    // West Wall
+    // West Wall (rotY=PI/2: uv.x=0 is South, uv.x=1 is North)
     if (isWall(r, c - 1)) {
-      const m = new THREE.Mesh(planeGeo, wM);
+      const mat = blendEdges
+        ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r + 1, c), isZoneBoundary(r - 1, c), false, false)
+        : baseMat;
+      const m = new THREE.Mesh(planeGeo, mat);
       m.receiveShadow = true;
       m.position.set((c - 0.5) * CELL + 0.01, WALL_H / 2, r * CELL);
       m.rotation.set(0, Math.PI / 2, 0);
       scene.add(m); currentMapMeshes.push(m);
     }
-    // East Wall
+    // East Wall (rotY=-PI/2: uv.x=0 is North, uv.x=1 is South)
     if (isWall(r, c + 1)) {
-      const m = new THREE.Mesh(planeGeo, wM);
+      const mat = blendEdges
+        ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r - 1, c), isZoneBoundary(r + 1, c), false, false)
+        : baseMat;
+      const m = new THREE.Mesh(planeGeo, mat);
       m.receiveShadow = true;
       m.position.set((c + 0.5) * CELL - 0.01, WALL_H / 2, r * CELL);
       m.rotation.set(0, -Math.PI / 2, 0);
