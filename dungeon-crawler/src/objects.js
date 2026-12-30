@@ -287,6 +287,11 @@ let _armorStandPartyMemberIdx = 0;
 const _shopGridCells = new Set(); // "row,col" keys — treated as impassable
 const _statueGridCells = new Set();
 const _cobwebGridCells = new Set(); // "row,col" keys — blocks players & normal monsters, passable by spiders
+// "row,col" -> { dx, dz } world-space camera standoff for wall-adjacent chests.
+// Stepping onto a chest's cell stops half a grid square in front of the chest
+// (half a square forward from the adjacent tile) so the full chest is visible
+// and clickable without standing right on top of it.
+const _chestCameraOffsets = new Map();
 
 export function isShopAt(r, c) {
     return _shopGridCells.has(`${r},${c}`);
@@ -298,6 +303,53 @@ export function isStatueAt(r, c) {
 
 export function isCobwebAt(r, c) {
     return _cobwebGridCells.has(`${r},${c}`);
+}
+
+export function getChestCameraOffset(r, c) {
+    return _chestCameraOffsets.get(`${r},${c}`) ?? null;
+}
+
+function _registerChestCameraOffset(col, row, rotY, offsetX, offsetZ) {
+    const gridRow = Math.round(row);
+    const gridCol = Math.round(col);
+    let frontDc = Math.round(Math.sin(rotY));
+    let frontDr = Math.round(Math.cos(rotY));
+
+    // Only apply to cardinal orientations
+    if (Math.abs(frontDc) + Math.abs(frontDr) !== 1) return;
+
+    // Fractional-coord wall-huggers (e.g. Starter Stash at col=13.4 against east wall):
+    // if the fractional coordinate pushes the container against an impassable wall,
+    // orient the standoff away from that wall.
+    const fracCol = col - gridCol;
+    const fracRow = row - gridRow;
+    if (Math.abs(fracCol) > 0.2) {
+        const wallDir = Math.sign(fracCol);
+        if (!isPassable(gridRow, gridCol + wallDir) && isPassable(gridRow, gridCol - wallDir)) {
+            frontDc = -wallDir;
+            frontDr = 0;
+        }
+    } else if (Math.abs(fracRow) > 0.2) {
+        const wallDir = Math.sign(fracRow);
+        if (!isPassable(gridRow + wallDir, gridCol) && isPassable(gridRow - wallDir, gridCol)) {
+            frontDc = 0;
+            frontDr = -wallDir;
+        }
+    }
+
+    const backWall = !isPassable(gridRow - frontDr, gridCol - frontDc);
+    const pushedBack = (frontDr !== 0 && offsetZ * frontDr < -0.2) ||
+                       (frontDc !== 0 && offsetX * frontDc < -0.2);
+
+    // Require the chest to sit against a wall (or pushed to its cell's back edge)
+    // AND the cell in front of the chest to be passable so the camera never shifts
+    // into an opposite wall in a 1-tile-wide corridor.
+    if ((backWall || pushedBack) && isPassable(gridRow + frontDr, gridCol + frontDc)) {
+        _chestCameraOffsets.set(`${gridRow},${gridCol}`, {
+            dx: frontDc * CELL * 0.5,
+            dz: frontDr * CELL * 0.5,
+        });
+    }
 }
 
 // ─────────────────────────────────────────────
@@ -521,6 +573,7 @@ export function clearObjects(scene) {
     _shopGridCells.clear();
     _statueGridCells.clear();
     _cobwebGridCells.clear();
+    _chestCameraOffsets.clear();
     for (const bp of _breakableProps) {
         if (bp.hitLabel) {
             if (bp.hitLabel.parent) bp.hitLabel.parent.remove(bp.hitLabel);
@@ -1696,6 +1749,9 @@ export function initObjects(scene, camera) {
                     const distCol = Math.abs(player.gridCol - entry.col);
                     if (distRow <= 2 && distCol <= 2) {
                         showMessage(entry.smashed ? entry.smashedInspectText : entry.inspectText);
+                        if (entry.inspectSound) {
+                            playSoundByUrl(asset(entry.inspectSound), 0.75);
+                        }
                     } else {
                         showMessage("You are too far away to inspect that.");
                     }
@@ -2097,7 +2153,7 @@ export function initObjects(scene, camera) {
                         if (partyFull) {
                             _cancelPartyConfirmPending();
                             _partyConfirmOrigin = { row: data.gridRow, col: data.gridCol };
-                            playNpcDialogue(data.gridRow, data.gridCol, '/sounds/npcs/party-chosen.mp3').then(source => {
+                            playNpcDialogue(data.gridRow, data.gridCol, '/npcs/otter/intro.mp3').then(source => {
                                 if (source?.buffer && _partyConfirmOrigin) {
                                     const delay = Math.max(0, (source.buffer.duration - 0.8) * 1000);
                                     _partyConfirmModalTimer = setTimeout(() => {
@@ -2680,6 +2736,7 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
     const persistenceKey = `${keyPrefix}:${window.currentLevel},${col},${row}${offsetSuffix}`;
 
     if (interactive) {
+        _registerChestCameraOffset(col, row, rotY, offsetX, offsetZ);
         if (isStarterStash && _persistedStarterStashItems !== null) {
             contents = [..._persistedStarterStashItems];
         } else if (_containerContentsPersistence.hasOwnProperty(persistenceKey)) {
@@ -3061,6 +3118,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         hitsToBreak,
         hitsTaken: alreadySmashed ? hitsToBreak : 0,
         hitSound: opts.hitSound ?? null,
+        inspectSound: opts.inspectSound ?? null,
         inspectText: opts.inspectText ?? 'Empty wooden barrels.',
         smashedInspectText: opts.smashedInspectText ?? 'Smashed-up barrels and splintered rubble.',
         smashMessage: opts.smashMessage ?? 'You smash the barrels to splinters!',

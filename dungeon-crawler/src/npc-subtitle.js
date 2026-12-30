@@ -18,10 +18,14 @@
  */
 export const NPC_DIALOGUE_TRANSCRIPTS = {
   // ── The Gatekeeper (Level 0 & Level 4) ────────────────────────────────────
-  'sounds/npcs/party-chosen.mp3': {
+  'npcs/otter/intro.mp3': {
     speaker: 'The Gatekeeper',
-    text: 'So this is the lot of you. A bold choice, or a desperate one.',
-    fallbackDurationMs: 6200,
+    fallbackDurationMs: 26000,
+    cues: [
+      { at: 0,    text: "Well, look at the lot of you. I hope you're fond of the company — because that rubble behind you isn't moving anytime soon." },
+      { at: 9.3,  text: "There's no climbing back out the way you came. The only way back to the surface is straight through this gate, all the way to the true exit." },
+      { at: 18.6, text: "Just one small problem: something down there doesn't care to let anyone leave. Ready to see what it is?" },
+    ],
   },
   'sounds/npcs/incomplete-party.mp3': {
     speaker: 'The Gatekeeper',

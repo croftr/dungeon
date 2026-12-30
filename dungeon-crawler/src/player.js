@@ -3,7 +3,7 @@ import { changeZoom, changeSize, toggleFullscreen, resetPan, toggleMinimap } fro
 import { getPartyMoveMs } from './equipment.js';
 
 export const tweenGroup = new Group();
-import { isPassable, cellToWorld, CELL_EXIT, dungeonMap, getFloorZoneAtCell } from './map.js';
+import { isPassable, cellToWorld, CELL, CELL_EXIT, dungeonMap, getFloorZoneAtCell } from './map.js';
 import { playSoundByUrl } from './audio.js';
 import { asset } from './assets.js';
 
@@ -121,11 +121,24 @@ export function setPlayerTrapped(val) { playerTrapped = val; }
 let onMoved = () => { };
 let onReached = () => { };
 let isBlocked = () => false;
+let getCellCameraOffset = () => null;
 
-export function setCallbacks({ moved, reached, blocked }) {
+export function setCallbacks({ moved, reached, blocked, cellCameraOffset }) {
   onMoved = moved ?? onMoved;
   onReached = reached ?? onReached;
   isBlocked = blocked ?? isBlocked;
+  getCellCameraOffset = cellCameraOffset ?? getCellCameraOffset;
+}
+
+// Resolves the resting world-space camera position for a grid cell, applying
+// any per-cell standoff offset (e.g. half-square standoff for wall-adjacent chests).
+export function playerWorldPos(row, col) {
+  const w = cellToWorld(row, col);
+  const off = getCellCameraOffset(row, col);
+  if (off) {
+    return { x: w.x + off.dx, y: w.y, z: w.z + off.dz };
+  }
+  return w;
 }
 
 // ─────────────────────────────────────────────
@@ -145,7 +158,7 @@ export function restorePlayerState(data, camera) {
   player.gridCol = data.gridCol ?? player.gridCol;
   player.facing = data.facing ?? player.facing;
   if (camera) {
-    const w = cellToWorld(player.gridRow, player.gridCol);
+    const w = playerWorldPos(player.gridRow, player.gridCol);
     camera.position.set(w.x, w.y, w.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = FACING_ANGLES[player.facing];
@@ -192,7 +205,7 @@ export function initPlayer(startRow, startCol, camera, facing = 0) {
   player.gridCol = startCol;
   player.facing = facing;
 
-  const w = cellToWorld(startRow, startCol);
+  const w = playerWorldPos(startRow, startCol);
   camera.position.set(w.x, w.y, w.z);
   camera.rotation.order = 'YXZ';
   camera.rotation.y = FACING_ANGLES[player.facing];
@@ -223,14 +236,16 @@ export function moveForward(camera, sign = 1) {
 
   playMoveSound(newRow, newCol);
 
-  const target = cellToWorld(newRow, newCol);
+  const target = playerWorldPos(newRow, newCol);
   const baseY = target.y;
   const startX = camera.position.x;
   const startZ = camera.position.z;
+  const dist = Math.hypot(target.x - startX, target.z - startZ);
+  const stepMs = Math.max(80, Math.round(moveMs * Math.min(1, Math.max(0.5, dist / CELL))));
   const progress = { t: 0 };
 
   const moveTween = new Tween(progress, tweenGroup)
-    .to({ t: 1 }, moveMs)
+    .to({ t: 1 }, stepMs)
     .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
     .onUpdate(() => {
       camera.position.x = startX + (target.x - startX) * progress.t;
@@ -332,14 +347,16 @@ export function strafePlayer(camera, sign = 1) {
 
   playMoveSound(newRow, newCol);
 
-  const target = cellToWorld(newRow, newCol);
+  const target = playerWorldPos(newRow, newCol);
   const baseY = target.y;
   const startX = camera.position.x;
   const startZ = camera.position.z;
+  const dist = Math.hypot(target.x - startX, target.z - startZ);
+  const stepMs = Math.max(80, Math.round(moveMs * Math.min(1, Math.max(0.5, dist / CELL))));
   const progress = { t: 0 };
 
   const strafeTween = new Tween(progress, tweenGroup)
-    .to({ t: 1 }, moveMs)
+    .to({ t: 1 }, stepMs)
     .easing(_isContinuousMoveHeld() ? Easing.Linear.None : Easing.Quadratic.InOut)
     .onUpdate(() => {
       camera.position.x = startX + (target.x - startX) * progress.t;
@@ -377,7 +394,7 @@ function bumpFeedback(camera) {
   _bumping = true;
   const dir = DIR[player.facing];
   const bump = 0.12;
-  const origin = cellToWorld(player.gridRow, player.gridCol);
+  const origin = playerWorldPos(player.gridRow, player.gridCol);
 
   new Tween(camera.position, tweenGroup)
     .to({ x: origin.x + dir.dx * bump, z: origin.z + dir.dz * bump }, 80)
