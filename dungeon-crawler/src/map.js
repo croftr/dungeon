@@ -85,6 +85,33 @@ const stoneWallTex = textureLoader.load(asset('/textures/wall.webp'));
 stoneWallTex.wrapS = stoneWallTex.wrapT = THREE.RepeatWrapping;
 stoneWallTex.anisotropy = 16;
 
+// Matching seamless wall variants (blended across world space in wallMat's shader)
+const wallCrackedTex = textureLoader.load(asset('/textures/wall-cracked.webp'));
+wallCrackedTex.wrapS = wallCrackedTex.wrapT = THREE.RepeatWrapping;
+wallCrackedTex.anisotropy = 16;
+const wallCrackedNormalTex = textureLoader.load(asset('/textures/pbr/wall-cracked-normal.webp'));
+wallCrackedNormalTex.wrapS = wallCrackedNormalTex.wrapT = THREE.RepeatWrapping;
+wallCrackedNormalTex.anisotropy = 16;
+const wallCrackedRoughTex = textureLoader.load(asset('/textures/pbr/wall-cracked-roughness.webp'));
+wallCrackedRoughTex.wrapS = wallCrackedRoughTex.wrapT = THREE.RepeatWrapping;
+wallCrackedRoughTex.anisotropy = 16;
+const wallCrackedAoTex = textureLoader.load(asset('/textures/pbr/wall-cracked-ao.webp'));
+wallCrackedAoTex.wrapS = wallCrackedAoTex.wrapT = THREE.RepeatWrapping;
+wallCrackedAoTex.anisotropy = 16;
+
+const wallMossyTex = textureLoader.load(asset('/textures/wall-mossy.webp'));
+wallMossyTex.wrapS = wallMossyTex.wrapT = THREE.RepeatWrapping;
+wallMossyTex.anisotropy = 16;
+const wallMossyNormalTex = textureLoader.load(asset('/textures/pbr/wall-mossy-normal.webp'));
+wallMossyNormalTex.wrapS = wallMossyNormalTex.wrapT = THREE.RepeatWrapping;
+wallMossyNormalTex.anisotropy = 16;
+const wallMossyRoughTex = textureLoader.load(asset('/textures/pbr/wall-mossy-roughness.webp'));
+wallMossyRoughTex.wrapS = wallMossyRoughTex.wrapT = THREE.RepeatWrapping;
+wallMossyRoughTex.anisotropy = 16;
+const wallMossyAoTex = textureLoader.load(asset('/textures/pbr/wall-mossy-ao.webp'));
+wallMossyAoTex.wrapS = wallMossyAoTex.wrapT = THREE.RepeatWrapping;
+wallMossyAoTex.anisotropy = 16;
+
 const floorPatternTex = textureLoader.load(asset('/textures/floor1.webp'));
 floorPatternTex.wrapS = floorPatternTex.wrapT = THREE.RepeatWrapping;
 floorPatternTex.anisotropy = 16;
@@ -95,6 +122,14 @@ ceilPatternTex.anisotropy = 16;
 
 export function invalidateWallTextures() {
   stoneWallTex.needsUpdate = true;
+  wallCrackedTex.needsUpdate = true;
+  wallCrackedNormalTex.needsUpdate = true;
+  wallCrackedRoughTex.needsUpdate = true;
+  wallCrackedAoTex.needsUpdate = true;
+  wallMossyTex.needsUpdate = true;
+  wallMossyNormalTex.needsUpdate = true;
+  wallMossyRoughTex.needsUpdate = true;
+  wallMossyAoTex.needsUpdate = true;
   floorPatternTex.needsUpdate = true;
   ceilPatternTex.needsUpdate = true;
 }
@@ -135,10 +170,23 @@ const VAR_NOISE_GLSL = [
   '}',
 ].join('\n');
 
-function injectVariationShader(material, { isWall = false } = {}) {
-  material.customProgramCacheKey = () => (isWall ? 'dungeon-var-wall-v1' : 'dungeon-var-surface-v1');
+function injectVariationShader(material, { isWall = false, wallVariants = null } = {}) {
+  const hasVariants = Boolean(isWall && wallVariants);
+  material.customProgramCacheKey = () =>
+    hasVariants ? 'dungeon-var-wall-pbr-v2' : isWall ? 'dungeon-var-wall-v1' : 'dungeon-var-surface-v1';
+
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uWallHeight = { value: WALL_H };
+    if (hasVariants) {
+      shader.uniforms.uWallCrackedMap = { value: wallVariants.cracked.map };
+      shader.uniforms.uWallCrackedNormalMap = { value: wallVariants.cracked.normalMap };
+      shader.uniforms.uWallCrackedRoughMap = { value: wallVariants.cracked.roughnessMap };
+      shader.uniforms.uWallCrackedAoMap = { value: wallVariants.cracked.aoMap };
+      shader.uniforms.uWallMossyMap = { value: wallVariants.mossy.map };
+      shader.uniforms.uWallMossyNormalMap = { value: wallVariants.mossy.normalMap };
+      shader.uniforms.uWallMossyRoughMap = { value: wallVariants.mossy.roughnessMap };
+      shader.uniforms.uWallMossyAoMap = { value: wallVariants.mossy.aoMap };
+    }
 
     shader.vertexShader = shader.vertexShader.replace(
       'void main() {',
@@ -166,12 +214,37 @@ function injectVariationShader(material, { isWall = false } = {}) {
       ].join('\n')
     );
 
+    const variantUniformDecls = hasVariants
+      ? [
+          'uniform sampler2D uWallCrackedMap;',
+          'uniform sampler2D uWallCrackedNormalMap;',
+          'uniform sampler2D uWallCrackedRoughMap;',
+          'uniform sampler2D uWallCrackedAoMap;',
+          'uniform sampler2D uWallMossyMap;',
+          'uniform sampler2D uWallMossyNormalMap;',
+          'uniform sampler2D uWallMossyRoughMap;',
+          'uniform sampler2D uWallMossyAoMap;',
+          'vec3 varWallBlendWeights(vec3 wp, float wallH) {',
+          '  float hNorm = clamp(wp.y / max(wallH, 0.001), 0.0, 1.0);',
+          '  float crackN = varFbm3(wp * 0.28 + vec3(11.4, 2.1, 7.8));',
+          '  float mossN  = varFbm3(wp * 0.30 + vec3(37.2, 5.9, 19.6));',
+          '  float wCracked = smoothstep(0.42, 0.72, crackN);',
+          '  float wMossy   = smoothstep(0.46, 0.76, mossN + 0.14 * (1.0 - hNorm));',
+          '  float total = wCracked + wMossy;',
+          '  if (total > 1.0) { wCracked /= total; wMossy /= total; }',
+          '  float wBase = max(0.0, 1.0 - wCracked - wMossy);',
+          '  return vec3(wBase, wCracked, wMossy);',
+          '}',
+        ].join('\n')
+      : '';
+
     shader.fragmentShader = [
       'uniform float uWallHeight;',
       'varying vec3 vUvVariation;',
       'varying float vShade;',
       'varying vec3 vVarWorldPos;',
       VAR_NOISE_GLSL,
+      variantUniformDecls,
     ].join('\n') + '\n' + shader.fragmentShader;
 
     const wallFragmentWeathering = isWall
@@ -192,24 +265,21 @@ function injectVariationShader(material, { isWall = false } = {}) {
           '    // Light ceiling contact shadow',
           '    float topSoot = smoothstep(0.84 - 0.06 * macroN, 1.0, hNorm);',
           '    diffuseColor.rgb *= mix(1.0, 0.88, topSoot);',
-          '    // Subtle AO-crevice moss in sparse damp patches',
-          '    #ifdef USE_AOMAP',
-          '      float aoSample = texture2D(aoMap, vAoMapUv).r;',
-          '      float creviceMask = 1.0 - smoothstep(0.22, 0.50, aoSample);',
-          '      float mossPatchN = varFbm3(vVarWorldPos * 0.38 + vec3(41.0, 13.0, 29.0));',
-          '      float mossPatch = smoothstep(0.56, 0.80, mossPatchN);',
-          '      float mossHeightBias = 0.20 + 0.80 * (1.0 - smoothstep(0.05, 0.55, hNorm));',
-          '      float varMossAmount = clamp(creviceMask * mossPatch * mossHeightBias * 0.35, 0.0, 0.26);',
-          '      float stoneLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));',
-          '      vec3 mossColor = vec3(0.11, 0.17, 0.07) * (0.65 + 1.0 * stoneLuma);',
-          '      diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, varMossAmount);',
-          '    #endif',
         ].join('\n')
       : [
           '    // Subtle world-space macro variation on floors & ceilings',
           '    float macroN = varFbm3(vVarWorldPos * 0.24 + vec3(5.2, 1.7, 9.1));',
           '    diffuseColor.rgb *= mix(0.94, 1.05, macroN);',
         ].join('\n');
+
+    const mapVariantBlend = hasVariants
+      ? [
+          '    vec3 varW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
+          '    vec4 sampledCracked = texture2D(uWallCrackedMap, uv);',
+          '    vec4 sampledMossy = texture2D(uWallMossyMap, uv);',
+          '    sampledDiffuseColor = sampledDiffuseColor * varW.x + sampledCracked * varW.y + sampledMossy * varW.z;',
+        ].join('\n')
+      : '';
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -218,6 +288,7 @@ function injectVariationShader(material, { isWall = false } = {}) {
         '  {',
         '    vec2 uv = fract(vMapUv + vUvVariation.xy);',
         '    vec4 sampledDiffuseColor = texture2D(map, uv);',
+        mapVariantBlend,
         '    #ifdef DECODE_VIDEO_TEXTURE',
         '      sampledDiffuseColor = sRGBTransferEOTF(sampledDiffuseColor);',
         '    #endif',
@@ -229,11 +300,74 @@ function injectVariationShader(material, { isWall = false } = {}) {
       ].join('\n')
     );
 
-    // Subtle PBR roughness variation for damp patches
+    // Blend variant Normal maps across world space so cracks and moss have matching 3D relief
+    if (hasVariants) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        [
+          '#if defined( USE_NORMALMAP_TANGENTSPACE )',
+          '  {',
+          '    vec3 nW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
+          '    vec3 mapN0 = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+          '    vec3 mapN1 = texture2D( uWallCrackedNormalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+          '    vec3 mapN2 = texture2D( uWallMossyNormalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
+          '    vec3 mapN = normalize( mapN0 * nW.x + mapN1 * nW.y + mapN2 * nW.z );',
+          '    mapN.xy *= normalScale;',
+          '    normal = normalize( tbn * mapN );',
+          '  }',
+          '#else',
+          '  #include <normal_fragment_maps>',
+          '#endif',
+        ].join('\n')
+      );
+
+      // Blend variant AO maps across world space so deep fractures and mossy mortar darken naturally
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <aomap_fragment>',
+        [
+          '#ifdef USE_AOMAP',
+          '  {',
+          '    vec3 aoW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
+          '    float ao0 = texture2D( aoMap, vAoMapUv ).r;',
+          '    float ao1 = texture2D( uWallCrackedAoMap, vAoMapUv ).r;',
+          '    float ao2 = texture2D( uWallMossyAoMap, vAoMapUv ).r;',
+          '    float aoBlended = ao0 * aoW.x + ao1 * aoW.y + ao2 * aoW.z;',
+          '    float ambientOcclusion = ( aoBlended - 1.0 ) * aoMapIntensity + 1.0;',
+          '    reflectedLight.indirectDiffuse *= ambientOcclusion;',
+          '    #if defined( USE_CLEARCOAT )',
+          '      clearcoatSpecularIndirect *= ambientOcclusion;',
+          '    #endif',
+          '    #if defined( USE_SHEEN )',
+          '      sheenSpecularIndirect *= ambientOcclusion;',
+          '    #endif',
+          '    #if defined( USE_ENVMAP ) && defined( STANDARD )',
+          '      float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );',
+          '      reflectedLight.indirectSpecular *= computeSpecularOcclusion( dotNV, ambientOcclusion, material.roughness );',
+          '    #endif',
+          '  }',
+          '#endif',
+        ].join('\n')
+      );
+    }
+
+    // Blend variant Roughness maps + subtle dampness roughness variation
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       [
-        '#include <roughnessmap_fragment>',
+        hasVariants
+          ? [
+              'float roughnessFactor = roughness;',
+              '#ifdef USE_ROUGHNESSMAP',
+              '  {',
+              '    vec3 rW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
+              '    float r0 = texture2D( roughnessMap, vRoughnessMapUv ).g;',
+              '    float r1 = texture2D( uWallCrackedRoughMap, vRoughnessMapUv ).g;',
+              '    float r2 = texture2D( uWallMossyRoughMap, vRoughnessMapUv ).g;',
+              '    roughnessFactor *= ( r0 * rW.x + r1 * rW.y + r2 * rW.z );',
+              '  }',
+              '#endif',
+            ].join('\n')
+          : '#include <roughnessmap_fragment>',
         '{',
         '  float rMacro = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));',
         isWall
@@ -310,7 +444,23 @@ export function createPbrSurfaceMaterial(texPath, extraOpts = {}, { cache = true
 }
 
 const wallMat = createPbrSurfaceMaterial(asset('/textures/wall.webp'), { roughness: 0.90, metalness: 0.04 }, { cache: false, existingMap: stoneWallTex });
-injectVariationShader(wallMat, { isWall: true });
+injectVariationShader(wallMat, {
+  isWall: true,
+  wallVariants: {
+    cracked: {
+      map: wallCrackedTex,
+      normalMap: wallCrackedNormalTex,
+      roughnessMap: wallCrackedRoughTex,
+      aoMap: wallCrackedAoTex,
+    },
+    mossy: {
+      map: wallMossyTex,
+      normalMap: wallMossyNormalTex,
+      roughnessMap: wallMossyRoughTex,
+      aoMap: wallMossyAoTex,
+    },
+  },
+});
 const floorMat = createPbrSurfaceMaterial(asset('/textures/floor1.webp'), { roughness: 0.88, metalness: 0.04 }, { cache: false, existingMap: floorPatternTex });
 injectVariationShader(floorMat, { isWall: false });
 const ceilMat = createPbrSurfaceMaterial(asset('/textures/ceiling.webp'), { roughness: 0.90, metalness: 0.10 }, { cache: false, existingMap: ceilPatternTex });
