@@ -93,80 +93,123 @@ const ceilPatternTex = textureLoader.load(asset('/textures/ceiling.webp'));
 ceilPatternTex.wrapS = ceilPatternTex.wrapT = THREE.RepeatWrapping;
 ceilPatternTex.anisotropy = 16;
 
-// Detail overlays
-const detailAtlasTex = textureLoader.load(asset('/textures/detail-atlas1.webp'));
-detailAtlasTex.wrapS = detailAtlasTex.wrapT = THREE.ClampToEdgeWrapping;
-detailAtlasTex.anisotropy = 16;
-
-const detailAtlas2Tex = textureLoader.load(asset('/textures/detail-atlas2.webp'));
-detailAtlas2Tex.wrapS = detailAtlas2Tex.wrapT = THREE.ClampToEdgeWrapping;
-detailAtlas2Tex.anisotropy = 16;
-
-const detailAtlas3Tex = textureLoader.load(asset('/textures/detail-atlas3.webp'));
-detailAtlas3Tex.wrapS = detailAtlas3Tex.wrapT = THREE.ClampToEdgeWrapping;
-detailAtlas3Tex.anisotropy = 16;
-
-const detailAtlas4Tex = textureLoader.load(asset('/textures/detail-atlas4.webp'));
-detailAtlas4Tex.wrapS = detailAtlas4Tex.wrapT = THREE.ClampToEdgeWrapping;
-detailAtlas4Tex.anisotropy = 16;
-
 export function invalidateWallTextures() {
   stoneWallTex.needsUpdate = true;
   floorPatternTex.needsUpdate = true;
   ceilPatternTex.needsUpdate = true;
-  detailAtlasTex.needsUpdate = true;
-  detailAtlas2Tex.needsUpdate = true;
-  detailAtlas3Tex.needsUpdate = true;
-  detailAtlas4Tex.needsUpdate = true;
 }
 
 // ─────────────────────────────────────────────
 //  MATERIALS
 // ─────────────────────────────────────────────
-function injectVariationShader(material) {
+const VAR_NOISE_GLSL = [
+  'float varHash3(vec3 p) {',
+  '  p = fract(p * 0.1031);',
+  '  p += dot(p, p.yzx + 33.33);',
+  '  return fract((p.x + p.y) * p.z);',
+  '}',
+  'float varNoise3(vec3 p) {',
+  '  vec3 i = floor(p);',
+  '  vec3 f = fract(p);',
+  '  f = f * f * (3.0 - 2.0 * f);',
+  '  float n000 = varHash3(i + vec3(0.0, 0.0, 0.0));',
+  '  float n100 = varHash3(i + vec3(1.0, 0.0, 0.0));',
+  '  float n010 = varHash3(i + vec3(0.0, 1.0, 0.0));',
+  '  float n110 = varHash3(i + vec3(1.0, 1.0, 0.0));',
+  '  float n001 = varHash3(i + vec3(0.0, 0.0, 1.0));',
+  '  float n101 = varHash3(i + vec3(1.0, 0.0, 1.0));',
+  '  float n011 = varHash3(i + vec3(0.0, 1.0, 1.0));',
+  '  float n111 = varHash3(i + vec3(1.0, 1.0, 1.0));',
+  '  float nx00 = mix(n000, n100, f.x);',
+  '  float nx10 = mix(n010, n110, f.x);',
+  '  float nx01 = mix(n001, n101, f.x);',
+  '  float nx11 = mix(n011, n111, f.x);',
+  '  float nxy0 = mix(nx00, nx10, f.y);',
+  '  float nxy1 = mix(nx01, nx11, f.y);',
+  '  return mix(nxy0, nxy1, f.z);',
+  '}',
+  'float varFbm3(vec3 p) {',
+  '  float v = 0.65 * varNoise3(p);',
+  '  v += 0.35 * varNoise3(p * 2.13 + vec3(17.1, 31.7, 11.3));',
+  '  return v;',
+  '}',
+].join('\n');
+
+function injectVariationShader(material, { isWall = false } = {}) {
+  material.customProgramCacheKey = () => (isWall ? 'dungeon-var-wall-v1' : 'dungeon-var-surface-v1');
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.detailAtlas = { value: detailAtlasTex };
-    shader.uniforms.detailAtlas2 = { value: detailAtlas2Tex };
-    shader.uniforms.detailAtlas3 = { value: detailAtlas3Tex };
-    shader.uniforms.detailAtlas4 = { value: detailAtlas4Tex };
+    shader.uniforms.uWallHeight = { value: WALL_H };
 
     shader.vertexShader = shader.vertexShader.replace(
       'void main() {',
       [
         'attribute vec3 aUvVariation;',
         'attribute float aShade;',
-        'attribute vec3 aDetail;',
-        'attribute vec3 aDetail2;',
-        'attribute vec3 aDetail3;',
-        'attribute vec3 aDetail4;',
         'varying vec3 vUvVariation;',
         'varying float vShade;',
-        'varying vec3 vDetail;',
-        'varying vec3 vDetail2;',
-        'varying vec3 vDetail3;',
-        'varying vec3 vDetail4;',
+        'varying vec3 vVarWorldPos;',
         'void main() {',
         '  vUvVariation = aUvVariation;',
         '  vShade = aShade;',
-        '  vDetail = aDetail;',
-        '  vDetail2 = aDetail2;',
-        '  vDetail3 = aDetail3;',
-        '  vDetail4 = aDetail4;',
+      ].join('\n')
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      [
+        '#include <begin_vertex>',
+        'vec4 varWPos = vec4( transformed, 1.0 );',
+        '#ifdef USE_INSTANCING',
+        '  varWPos = instanceMatrix * varWPos;',
+        '#endif',
+        'vVarWorldPos = ( modelMatrix * varWPos ).xyz;',
       ].join('\n')
     );
 
     shader.fragmentShader = [
-      'uniform sampler2D detailAtlas;',
-      'uniform sampler2D detailAtlas2;',
-      'uniform sampler2D detailAtlas3;',
-      'uniform sampler2D detailAtlas4;',
+      'uniform float uWallHeight;',
       'varying vec3 vUvVariation;',
       'varying float vShade;',
-      'varying vec3 vDetail;',
-      'varying vec3 vDetail2;',
-      'varying vec3 vDetail3;',
-      'varying vec3 vDetail4;',
+      'varying vec3 vVarWorldPos;',
+      VAR_NOISE_GLSL,
     ].join('\n') + '\n' + shader.fragmentShader;
+
+    const wallFragmentWeathering = isWall
+      ? [
+          '    float hNorm = clamp(vVarWorldPos.y / max(uWallHeight, 0.001), 0.0, 1.0);',
+          '    // Gentle world-space macro variation spanning multiple tiles',
+          '    float macroN = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));',
+          '    vec3 stoneTint = mix(vec3(0.97, 0.98, 1.02), vec3(1.03, 1.00, 0.96), macroN);',
+          '    diffuseColor.rgb *= stoneTint * mix(0.93, 1.06, macroN);',
+          '    // Faint vertical seepage streaks',
+          '    float dripN = varFbm3(vec3(vVarWorldPos.x * 1.35, vVarWorldPos.y * 0.28, vVarWorldPos.z * 1.35) + vec3(8.3, 1.2, 4.7));',
+          '    float dripMask = smoothstep(0.62, 0.86, dripN) * smoothstep(0.10, 0.60, 1.0 - hNorm * 0.5) * smoothstep(0.42, 0.80, macroN);',
+          '    diffuseColor.rgb *= mix(1.0, 0.88, dripMask);',
+          '    // Light rising damp at the floor edge (noisy height)',
+          '    float baseHeight = 0.16 + 0.12 * macroN;',
+          '    float baseDamp = 1.0 - smoothstep(0.0, baseHeight, hNorm);',
+          '    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.82, 0.78), baseDamp);',
+          '    // Light ceiling contact shadow',
+          '    float topSoot = smoothstep(0.84 - 0.06 * macroN, 1.0, hNorm);',
+          '    diffuseColor.rgb *= mix(1.0, 0.88, topSoot);',
+          '    // Subtle AO-crevice moss in sparse damp patches',
+          '    #ifdef USE_AOMAP',
+          '      float aoSample = texture2D(aoMap, vAoMapUv).r;',
+          '      float creviceMask = 1.0 - smoothstep(0.22, 0.50, aoSample);',
+          '      float mossPatchN = varFbm3(vVarWorldPos * 0.38 + vec3(41.0, 13.0, 29.0));',
+          '      float mossPatch = smoothstep(0.56, 0.80, mossPatchN);',
+          '      float mossHeightBias = 0.20 + 0.80 * (1.0 - smoothstep(0.05, 0.55, hNorm));',
+          '      float varMossAmount = clamp(creviceMask * mossPatch * mossHeightBias * 0.35, 0.0, 0.26);',
+          '      float stoneLuma = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));',
+          '      vec3 mossColor = vec3(0.11, 0.17, 0.07) * (0.65 + 1.0 * stoneLuma);',
+          '      diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, varMossAmount);',
+          '    #endif',
+        ].join('\n')
+      : [
+          '    // Subtle world-space macro variation on floors & ceilings',
+          '    float macroN = varFbm3(vVarWorldPos * 0.24 + vec3(5.2, 1.7, 9.1));',
+          '    diffuseColor.rgb *= mix(0.94, 1.05, macroN);',
+        ].join('\n');
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
@@ -180,73 +223,28 @@ function injectVariationShader(material) {
         '    #endif',
         '    diffuseColor *= sampledDiffuseColor;',
         '    diffuseColor.rgb *= vShade;',
-        '    #define DETAIL_EDGE_FADE(s, e) (smoothstep(0.0, e, (s).x) * smoothstep(1.0, 1.0-(e), (s).x) * smoothstep(0.0, e, (s).y) * smoothstep(1.0, 1.0-(e), (s).y))',
-        '    if (vDetail.y > 0.0) {',
-        '      float d1Idx = vDetail.x;',
-        '      float d1Opacity = vDetail.y;',
-        '      float d1Col = mod(d1Idx, 2.0);',
-        '      float d1Row = floor(d1Idx / 2.0);',
-        '      float d1Scale = 0.16;',
-        '      vec2 d1TileUv = fract(vMapUv);',
-        '      vec2 d1Center = vec2(0.3 + vUvVariation.x * 0.4, 0.3 + vUvVariation.y * 0.4);',
-        '      vec2 d1Scaled = (d1TileUv - d1Center) / d1Scale + 0.5;',
-        '      float d1Fade = DETAIL_EDGE_FADE(d1Scaled, 0.15);',
-        '      if (d1Fade > 0.0) {',
-        '        vec2 d1Uv = clamp(d1Scaled, 0.0, 1.0) * 0.5 + vec2(d1Col * 0.5, d1Row * 0.5);',
-        '        vec4 d1Color = texture2D(detailAtlas, d1Uv);',
-        '        diffuseColor.rgb = mix(diffuseColor.rgb, d1Color.rgb, d1Color.a * d1Opacity * d1Fade);',
-        '      }',
-        '    }',
-        '    if (vDetail2.y > 0.0) {',
-        '      float d2Idx = vDetail2.x;',
-        '      float d2Opacity = vDetail2.y;',
-        '      float d2Col = mod(d2Idx, 2.0);',
-        '      float d2Row = floor(d2Idx / 2.0);',
-        '      float d2Scale = 0.16;',
-        '      vec2 d2TileUv = fract(vMapUv);',
-        '      vec2 d2Center = vec2(0.3 + vUvVariation.y * 0.4, 0.3 + vUvVariation.x * 0.4);',
-        '      vec2 d2Scaled = (d2TileUv - d2Center) / d2Scale + 0.5;',
-        '      float d2Fade = DETAIL_EDGE_FADE(d2Scaled, 0.15);',
-        '      if (d2Fade > 0.0) {',
-        '        vec2 d2Uv = clamp(d2Scaled, 0.0, 1.0) * 0.5 + vec2(d2Col * 0.5, d2Row * 0.5);',
-        '        vec4 d2Color = texture2D(detailAtlas2, d2Uv);',
-        '        diffuseColor.rgb = mix(diffuseColor.rgb, d2Color.rgb, d2Color.a * d2Opacity * d2Fade);',
-        '      }',
-        '    }',
-        '    if (vDetail3.y > 0.0) {',
-        '      float d3Idx = vDetail3.x;',
-        '      float d3Opacity = vDetail3.y;',
-        '      float d3Col = mod(d3Idx, 2.0);',
-        '      float d3Row = floor(d3Idx / 2.0);',
-        '      float d3Scale = 0.16;',
-        '      vec2 d3TileUv = fract(vMapUv);',
-        '      vec2 d3Center = vec2(0.3 + fract(vUvVariation.x + 0.5) * 0.4, 0.3 + fract(vUvVariation.y + 0.5) * 0.4);',
-        '      vec2 d3Scaled = (d3TileUv - d3Center) / d3Scale + 0.5;',
-        '      float d3Fade = DETAIL_EDGE_FADE(d3Scaled, 0.15);',
-        '      if (d3Fade > 0.0) {',
-        '        vec2 d3Uv = clamp(d3Scaled, 0.0, 1.0) * 0.5 + vec2(d3Col * 0.5, d3Row * 0.5);',
-        '        vec4 d3Color = texture2D(detailAtlas3, d3Uv);',
-        '        diffuseColor.rgb = mix(diffuseColor.rgb, d3Color.rgb, d3Color.a * 0.85 * d3Fade);',
-        '      }',
-        '    }',
-        '    if (vDetail4.y > 0.0) {',
-        '      float d4Idx = vDetail4.x;',
-        '      float d4Opacity = vDetail4.y;',
-        '      float d4Col = mod(d4Idx, 2.0);',
-        '      float d4Row = floor(d4Idx / 2.0);',
-        '      float d4Scale = 0.16;',
-        '      vec2 d4TileUv = fract(vMapUv);',
-        '      vec2 d4Center = vec2(0.3 + fract(vUvVariation.y + 0.3) * 0.4, 0.3 + fract(vUvVariation.x + 0.7) * 0.4);',
-        '      vec2 d4Scaled = (d4TileUv - d4Center) / d4Scale + 0.5;',
-        '      float d4Fade = DETAIL_EDGE_FADE(d4Scaled, 0.15);',
-        '      if (d4Fade > 0.0) {',
-        '        vec2 d4Uv = clamp(d4Scaled, 0.0, 1.0) * 0.5 + vec2(d4Col * 0.5, d4Row * 0.5);',
-        '        vec4 d4Color = texture2D(detailAtlas4, d4Uv);',
-        '        diffuseColor.rgb = mix(diffuseColor.rgb, d4Color.rgb, d4Color.a * d4Opacity * d4Fade);',
-        '      }',
-        '    }',
+        wallFragmentWeathering,
         '  }',
         '#endif',
+      ].join('\n')
+    );
+
+    // Subtle PBR roughness variation for damp patches
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',
+      [
+        '#include <roughnessmap_fragment>',
+        '{',
+        '  float rMacro = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));',
+        isWall
+          ? [
+              '  float rHNorm = clamp(vVarWorldPos.y / max(uWallHeight, 0.001), 0.0, 1.0);',
+              '  float rBaseDamp = 1.0 - smoothstep(0.0, 0.16 + 0.12 * rMacro, rHNorm);',
+              '  float rWet = clamp(rBaseDamp * 0.65 + smoothstep(0.64, 0.88, rMacro) * 0.35, 0.0, 1.0);',
+              '  roughnessFactor = clamp(roughnessFactor - rWet * 0.14, 0.35, 1.0);',
+            ].join('\n')
+          : '  roughnessFactor = clamp(roughnessFactor - smoothstep(0.62, 0.88, rMacro) * 0.08, 0.38, 1.0);',
+        '}',
       ].join('\n')
     );
 
@@ -312,11 +310,11 @@ export function createPbrSurfaceMaterial(texPath, extraOpts = {}, { cache = true
 }
 
 const wallMat = createPbrSurfaceMaterial(asset('/textures/wall.webp'), { roughness: 0.90, metalness: 0.04 }, { cache: false, existingMap: stoneWallTex });
-injectVariationShader(wallMat);
+injectVariationShader(wallMat, { isWall: true });
 const floorMat = createPbrSurfaceMaterial(asset('/textures/floor1.webp'), { roughness: 0.88, metalness: 0.04 }, { cache: false, existingMap: floorPatternTex });
-injectVariationShader(floorMat);
+injectVariationShader(floorMat, { isWall: false });
 const ceilMat = createPbrSurfaceMaterial(asset('/textures/ceiling.webp'), { roughness: 0.90, metalness: 0.10 }, { cache: false, existingMap: ceilPatternTex });
-injectVariationShader(ceilMat);
+injectVariationShader(ceilMat, { isWall: false });
 const exitMat = new THREE.MeshStandardMaterial({ color: 0x226622, emissive: 0x113311, roughness: 0.7 });
 const blackWallMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
 
@@ -473,47 +471,26 @@ export function buildLevel(scene) {
 
   const rng = mulberry32(0xa117e45);
 
-  const createIMAttributes = (count) => {
+  const createIMAttributes = (count, { shadeMin = 0.85, shadeRange = 0.3 } = {}) => {
     const uvVar = new Float32Array(count * 3);
     const shade = new Float32Array(count);
-    const detail1 = new Float32Array(count * 3);
-    const detail2 = new Float32Array(count * 3);
-    const detail3 = new Float32Array(count * 3);
-    const detail4 = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       uvVar[i * 3] = rng(); uvVar[i * 3 + 1] = rng();
-      shade[i] = 0.85 + rng() * 0.3;
-      for (let j = 0; j < 4; j++) {
-        const d = (j === 0 ? detail1 : j === 1 ? detail2 : j === 2 ? detail3 : detail4);
-        d[i * 3] = 3; d[i * 3 + 1] = 0; d[i * 3 + 2] = 0;
-      }
+      shade[i] = shadeMin + rng() * shadeRange;
     }
-    return { uvVar, shade, detail1, detail2, detail3, detail4 };
+    return { uvVar, shade };
   };
 
   const applyAttrs = (geo, attrs) => {
     geo.setAttribute('aUvVariation', new THREE.InstancedBufferAttribute(attrs.uvVar, 3));
     geo.setAttribute('aShade', new THREE.InstancedBufferAttribute(attrs.shade, 1));
-    geo.setAttribute('aDetail', new THREE.InstancedBufferAttribute(attrs.detail1, 3));
-    geo.setAttribute('aDetail2', new THREE.InstancedBufferAttribute(attrs.detail2, 3));
-    geo.setAttribute('aDetail3', new THREE.InstancedBufferAttribute(attrs.detail3, 3));
-    geo.setAttribute('aDetail4', new THREE.InstancedBufferAttribute(attrs.detail4, 3));
   };
 
-  // Walls — no random UV offset so seamless texture tiles correctly across adjacent blocks
+  // Walls — no random UV offset so seamless texture tiles correctly across adjacent blocks,
+  // and tight per-instance shade so world-space shader weathering drives variation without tile seams.
   const wGeo = wallGeo.clone();
-  const wAttrs = createIMAttributes(wallCount);
+  const wAttrs = createIMAttributes(wallCount, { shadeMin: 0.95, shadeRange: 0.10 });
   wAttrs.uvVar.fill(0);
-  // Special wall details
-  for (let i = 0; i < wallCount; i++) {
-    const roll = rng();
-    if (roll < 0.1) { wAttrs.detail1[i * 3] = 0; wAttrs.detail1[i * 3 + 1] = 0.8; }
-    else if (roll < 0.2) { wAttrs.detail1[i * 3] = 1; wAttrs.detail1[i * 3 + 1] = 0.8; }
-    else if (roll < 0.3) { wAttrs.detail1[i * 3] = 2; wAttrs.detail1[i * 3 + 1] = 0.8; }
-    if (rng() < 0.15) { wAttrs.detail2[i * 3] = Math.floor(rng() * 3); wAttrs.detail2[i * 3 + 1] = 0.8; }
-    if (rng() < 0.12) { wAttrs.detail3[i * 3] = Math.floor(rng() * 3); wAttrs.detail3[i * 3 + 1] = 0.85; }
-    if (rng() < 0.15) { wAttrs.detail4[i * 3] = Math.floor(rng() * 3); wAttrs.detail4[i * 3 + 1] = 0.8; }
-  }
   applyAttrs(wGeo, wAttrs);
   const wallIM = new THREE.InstancedMesh(wGeo, wallMat, wallCount);
   wallIM.castShadow = true; wallIM.receiveShadow = true;
