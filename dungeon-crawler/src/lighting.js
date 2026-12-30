@@ -14,8 +14,8 @@ export function initLighting(scene) {
   // Primary torch — follows the camera each frame
   const torch = new THREE.PointLight(0xffcc99, 2.5, 8, 1.45);
   torch.castShadow = true;
-  torch.shadow.mapSize.set(1024, 1024);
-  torch.shadow.bias = -0.0018;
+  torch.shadow.mapSize.set(512, 512);
+  torch.shadow.bias = -0.0022;
   torch.shadow.radius = 2.0;
   scene.add(torch);
 

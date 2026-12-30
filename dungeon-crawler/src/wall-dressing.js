@@ -116,6 +116,7 @@ function loadNormalizedTemplate(loader, type) {
           if (child.isMesh) {
             child.castShadow = false;
             child.receiveShadow = true;
+            child.userData.noAO = true;
             if (child.material) {
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               mats.forEach((mat) => {
@@ -455,9 +456,11 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
 
     if (type === 'torch') {
       if (!canPlaceTorch(wx, wz)) return false;
+      // Use lightweight additive flame glow (no PointLight) so scattered torches
+      // add zero extra dynamic lights to the forward PBR fragment shader.
       addWallTorch(parentGroup, loader, r, c, face, {
         seed: rng() * 100,
-        withLight: true,
+        withLight: false,
       });
       torchPositions.push({ x: wx, z: wz });
     } else {

@@ -279,10 +279,38 @@ export function addWallTorch(parentGroup, loader, row, col, face, { seed = 0, wi
     }
 
     const torchGroup = _buildWallTorch(loader, sideSign, wallX, wallZ, corridorAxis, seed);
+    torchGroup.traverse((c) => {
+        if (c.isMesh) c.userData.noAO = true;
+    });
     if (!withLight) {
         torchGroup.children
             .filter((c) => c.isPointLight)
             .forEach((l) => torchGroup.remove(l));
+        // Soft warm additive wall-glow halo so unlit torches still cast warm visual ambiance
+        const glowMat = new THREE.ShaderMaterial({
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            vertexShader: /* glsl */ `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: /* glsl */ `
+                varying vec2 vUv;
+                void main() {
+                    float d = length(vUv - 0.5) * 2.0;
+                    float g = pow(max(0.0, 1.0 - d), 2.4) * 0.34;
+                    gl_FragColor = vec4(vec3(1.0, 0.56, 0.16) * g, g);
+                }
+            `,
+        });
+        const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), glowMat);
+        glowMesh.position.set(0, 0.20, 0.03);
+        glowMesh.userData.noAO = true;
+        torchGroup.add(glowMesh);
     }
     parentGroup.add(torchGroup);
     return torchGroup;

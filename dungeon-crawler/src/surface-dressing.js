@@ -68,6 +68,7 @@ function loadNormalizedSurfaceTemplate(loader, type) {
           if (child.isMesh) {
             child.castShadow = false;
             child.receiveShadow = true;
+            child.userData.noAO = true;
             if (child.material) {
               const mats = Array.isArray(child.material) ? child.material : [child.material];
               mats.forEach((mat) => {
@@ -162,6 +163,7 @@ export function addSurfaceDressing(parentGroup, loader, type, row, col, {
     const pit = new THREE.Mesh(pitGeo, _drainPitMat);
     pit.rotation.x = -Math.PI / 2;
     pit.position.y = 0.008;
+    pit.userData.noAO = true;
     holder.add(pit);
   }
 

@@ -15,7 +15,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
 const VignetteDitherShader = {
@@ -74,7 +73,6 @@ class SafeGTAOPass extends GTAOPass {
 let _composer = null;
 let _gtaoPass = null;
 let _bloomPass = null;
-let _smaaPass = null;
 
 export function initPostFX(renderer, scene, camera) {
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -87,6 +85,8 @@ export function initPostFX(renderer, scene, camera) {
   const h = Math.max(1, Math.floor(size.y));
   const pw = Math.max(1, Math.floor(w * pixelRatio));
   const ph = Math.max(1, Math.floor(h * pixelRatio));
+  const halfW = Math.max(1, Math.floor(pw / 2));
+  const halfH = Math.max(1, Math.floor(ph / 2));
 
   const rt = new THREE.WebGLRenderTarget(pw, ph, {
     type: THREE.HalfFloatType,
@@ -100,7 +100,8 @@ export function initPostFX(renderer, scene, camera) {
   const renderPass = new RenderPass(scene, camera);
   _composer.addPass(renderPass);
 
-  _gtaoPass = new SafeGTAOPass(scene, camera, pw, ph);
+  // Run GTAO at half physical resolution with lighter sampling (~4x faster, soft AO looks identical)
+  _gtaoPass = new SafeGTAOPass(scene, camera, halfW, halfH);
   _gtaoPass.output = GTAOPass.OUTPUT.Default;
   _gtaoPass.blendIntensity = 0.58;
   _gtaoPass.updateGtaoMaterial({
@@ -108,7 +109,7 @@ export function initPostFX(renderer, scene, camera) {
     distanceExponent: 1.65,
     thickness: 0.65,
     scale: 1.0,
-    samples: 12,
+    samples: 8,
     distanceFallOff: 1.0,
     screenSpaceRadius: false,
   });
@@ -118,19 +119,16 @@ export function initPostFX(renderer, scene, camera) {
     normalPhi: 3,
     radius: 4,
     radiusExponent: 1.5,
-    rings: 2,
-    samples: 10,
+    rings: 1,
+    samples: 6,
   });
   _composer.addPass(_gtaoPass);
 
-  _bloomPass = new UnrealBloomPass(new THREE.Vector2(pw, ph), 0.22, 0.48, 0.84);
+  _bloomPass = new UnrealBloomPass(new THREE.Vector2(halfW, halfH), 0.22, 0.48, 0.84);
   _composer.addPass(_bloomPass);
 
   const outputPass = new OutputPass();
   _composer.addPass(outputPass);
-
-  _smaaPass = new SMAAPass(pw, ph);
-  _composer.addPass(_smaaPass);
 
   const vignettePass = new ShaderPass(VignetteDitherShader);
   _composer.addPass(vignettePass);
@@ -140,6 +138,10 @@ export function resizePostFX(width, height, pixelRatio) {
   if (!_composer) return;
   _composer.setPixelRatio(pixelRatio);
   _composer.setSize(width, height);
+  const halfW = Math.max(1, Math.floor((width * pixelRatio) / 2));
+  const halfH = Math.max(1, Math.floor((height * pixelRatio) / 2));
+  if (_gtaoPass) _gtaoPass.setSize(halfW, halfH);
+  if (_bloomPass) _bloomPass.setSize(halfW, halfH);
 }
 
 export function renderScene(renderer, scene, camera) {
