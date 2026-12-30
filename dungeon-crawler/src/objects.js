@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { createBlobShadow } from './blob-shadow.js';
 import { gltfLoader as _gltfLoader } from './gltf-loader.js';
 import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
@@ -589,13 +588,6 @@ export function clearObjects(scene) {
     _statueGridCells.clear();
     _cobwebGridCells.clear();
     _chestCameraOffsets.clear();
-    for (const bp of _breakableProps) {
-        if (bp.hitLabel) {
-            if (bp.hitLabel.parent) bp.hitLabel.parent.remove(bp.hitLabel);
-            bp.hitLabel.element?.remove();
-            bp.hitLabel = null;
-        }
-    }
     _breakableProps.length = 0;
     interactables.length = 0;
     clearMinimapMarkers();
@@ -1223,7 +1215,8 @@ export function initObjects(scene, camera) {
                             _state.level2HoleClosed = true;
                             dungeonMap[32][33] = CELL_FLOOR;
                             level2Map[32][33] = CELL_FLOOR;
-                            buildLevel(objectsGroup.parent);
+                            if (window.rebuildLevel2Geometry) window.rebuildLevel2Geometry();
+                            else buildLevel(objectsGroup.parent);
                             showMessage("You hear mechanisms grinding. The pit is closed.");
                         }
                     } else {
@@ -3021,59 +3014,10 @@ function _completeBreakableSwap(entry) {
         .start();
 }
 
-function _removeBreakableHitLabel(entry) {
-    if (!entry.hitLabel) return;
-    if (entry.hitLabel.parent) entry.hitLabel.parent.remove(entry.hitLabel);
-    entry.hitLabel.element?.remove();
-    entry.hitLabel = null;
-}
-
-function _updateBreakableHitLabel(entry) {
-    if (typeof document === 'undefined') return;
-    const remaining = Math.max(0, entry.hitsToBreak - entry.hitsTaken);
-    if (!entry.hitLabel) {
-        const el = document.createElement('div');
-        el.style.cssText = [
-            'display:flex',
-            'gap:4px',
-            'padding:3px 6px',
-            'background:rgba(12,10,8,0.78)',
-            'border:1px solid rgba(190,155,100,0.45)',
-            'border-radius:3px',
-            'pointer-events:none',
-        ].join(';');
-        const label = new CSS2DObject(el);
-        label.position.set(
-            entry.col * CELL + entry.offsetX,
-            Math.min(1.65, entry.offsetY + 0.72),
-            entry.row * CELL + entry.offsetZ
-        );
-        entry.scene.add(label);
-        entry.hitLabel = label;
-    }
-    const el = entry.hitLabel.element;
-    el.innerHTML = '';
-    for (let i = 0; i < entry.hitsToBreak; i++) {
-        const pip = document.createElement('span');
-        const intact = i < remaining;
-        pip.style.cssText = [
-            'display:inline-block',
-            'width:7px',
-            'height:7px',
-            'border-radius:1px',
-            intact
-                ? 'background:#d4a259;border:1px solid #f0d090;'
-                : 'background:rgba(80,70,60,0.35);border:1px solid rgba(120,105,90,0.35);',
-        ].join('');
-        el.appendChild(pip);
-    }
-}
-
 function _playBreakableHitFeedback(entry) {
     if (entry.hitSound) {
         playSoundByUrl(asset(entry.hitSound), 0.9);
     }
-    _updateBreakableHitLabel(entry);
 
     const mesh = entry.mesh;
     if (!mesh) return;
@@ -3178,7 +3122,6 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         smashed: alreadySmashed,
         mesh: null,
         smashedMesh: null,
-        hitLabel: null,
         _pendingSwap: false,
     };
 
@@ -3204,7 +3147,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
 /**
  * Called on a normal weapon attack when no monster is targeted.
  * If an intact breakable prop occupies a cell in front of the player within maxRange:
- * - On non-final hits: plays hitSound, shakes/tilts the prop, and updates its hit pips.
+ * - On non-final hits: plays hitSound and shakes/tilts the prop.
  * - On the final hit: plays smashSound, squashes & seamlessly swaps to the smashed model,
  *   unblocks the tile, and persists state in `_collections.smashedProps`.
  */
@@ -3219,7 +3162,7 @@ export function trySmashPropInFront(maxRange = 1) {
 
     entry.hitsTaken += 1;
 
-    // Non-final hit: tactile recoil, progressive damage lean, hit SFX, and durability pips
+    // Non-final hit: tactile recoil, progressive damage lean, and hit SFX
     if (entry.hitsTaken < entry.hitsToBreak) {
         _playBreakableHitFeedback(entry);
         return true;
@@ -3228,7 +3171,6 @@ export function trySmashPropInFront(maxRange = 1) {
     // Final hit: smash the prop
     entry.smashed = true;
     _collections.smashedProps.add(entry.key);
-    _removeBreakableHitLabel(entry);
 
     if (entry.unblockOnSmash) {
         (entry.isCobweb ? _cobwebGridCells : _statueGridCells).delete(`${entry.row},${entry.col}`);

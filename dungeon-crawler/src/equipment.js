@@ -13,7 +13,7 @@ import SKILLS_DATA from './data/skills.json';
 import TRAPS_DATA from './data/traps.json';
 import { asset } from './assets.js';
 import { playAction } from './actions.js';
-import { attackMonster, monsters, getInRangeMonster, setHuntersEyeTarget, getHuntersEyeTargetId, applyMonsterStatusEffect, tryHitFrozenMonsterInFront } from './monster.js';
+import { attackMonster, monsters, getInRangeMonster, setHuntersEyeTarget, getHuntersEyeTargetId, applyMonsterStatusEffect, tryHitFrozenMonsterInFront, isCritterUnlocked } from './monster.js';
 import { showMessage } from './minimap.js';
 import RECRUITS_DATA from './data/recruits.json';
 import SETS_DATA from './data/sets.json';
@@ -4923,7 +4923,7 @@ function _executeLineSpell(caster, casterIndex, hand, spellDef) {
     if (currentHit >= hits) return;
 
     // Find monsters currently in the line (it might change each tick if they move)
-    const targets = monsters.filter(m => m.alive && !m._frozen && isInFrontOfPlayer(m.gridRow, m.gridCol, maxRange));
+    const targets = monsters.filter(m => m.alive && !m._frozen && isCritterUnlocked(m) && isInFrontOfPlayer(m.gridRow, m.gridCol, maxRange));
 
     targets.forEach(target => {
       // Use attackMonster, passing spellDef as the faux weaponDef to carry the damage formula
@@ -5123,7 +5123,7 @@ function _showDamagePopup(slotEl, damage, isCrit) {
 function _closestMonsterInFront(maxRange) {
   const currentLevel = window.currentLevel ?? 0;
   const inFront = monsters.filter(t =>
-    t.alive && !t._frozen &&
+    t.alive && !t._frozen && isCritterUnlocked(t) &&
     (t.level ?? 1) === currentLevel &&
     isInFrontOfPlayer(t.gridRow, t.gridCol, maxRange)
   );

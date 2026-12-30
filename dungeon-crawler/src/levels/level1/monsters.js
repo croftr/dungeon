@@ -272,31 +272,47 @@ export const level1Monsters = [
     asset('/monsters/treasure-goblin/getting-hit.glb'),
     asset('/monsters/treasure-goblin/walking.glb')),
 
-  // Rat critter — spawns once deep in Level 1 (NW chamber), burrows down a hole after 60s
+  // ── Post-Ogre Critters (all 8 types spawn once Ogre id=21 is slain) ───────
   inst(D.rat, 198, 4, 4,
     asset('/monsters/rat/idle.glb'),
     null, null, 0.22, 0, 0, 1,
     { bounds: { minRow: 2, maxRow: 7, minCol: 2, maxCol: 7 }, speed: 0.75, waitTime: 1.0 },
-    null, null,
-    asset('/monsters/rat/walking.glb')),
+    null, null, asset('/monsters/rat/walking.glb')),
 
-  // Crypt Scarab — east tomb wing
-  inst(D.cryptScarab, 197, 5, 37,
+  inst(D.cryptScarab, 197, 8, 25,
     asset('/monsters/crypt-scarab/idle.glb'),
     null, null, 0.20, 0, 0, 1,
-    { bounds: { minRow: 2, maxRow: 8, minCol: 34, maxCol: 40 }, speed: 0.8, waitTime: 1.0 }),
+    { bounds: { minRow: 5, maxRow: 11, minCol: 22, maxCol: 28 }, speed: 0.8, waitTime: 1.0 }),
 
-  // Mushroom Sprite — inside the fungal chamber
-  inst(D.mushroomSprite, 196, 22, 29,
-    asset('/monsters/mushroom-sprite/idle.glb'),
-    null, null, 0.26, 0, 0, 1,
-    { bounds: { minRow: 22, maxRow: 27, minCol: 27, maxCol: 31 }, speed: 0.65, waitTime: 1.2 },
-    null, null,
-    asset('/monsters/mushroom-sprite/walking.glb')),
+  inst(D.caveToad, 196, 16, 19,
+    asset('/monsters/cave-toad/idle.glb'),
+    null, null, 0.22, 0, 0, 1,
+    { bounds: { minRow: 13, maxRow: 19, minCol: 16, maxCol: 22 }, speed: 0.65, waitTime: 1.4 }),
 
-  // Dungeon Bat — fluttering overhead in the southern halls
-  Object.assign(inst(D.dungeonBat, 195, 35, 19,
+  Object.assign(inst(D.spiderling, 195, 25, 39,
+    asset('/monsters/spiderling/idle.glb'),
+    null, null, 0.22, 0, 0, 1,
+    { bounds: { minRow: 22, maxRow: 28, minCol: 36, maxCol: 42 }, speed: 0.85, waitTime: 0.9 }), { passThroughCobwebs: true }),
+
+  inst(D.cinderSalamander, 194, 30, 34,
+    asset('/monsters/cinder-salamander/idle.glb'),
+    null, null, 0.24, 0, 0, 1,
+    { bounds: { minRow: 27, maxRow: 33, minCol: 31, maxCol: 37 }, speed: 0.8, waitTime: 1.0 },
+    null, null, asset('/monsters/cinder-salamander/walking.glb')),
+
+  inst(D.frostMite, 193, 36, 5,
+    asset('/monsters/frost-mite/idle.glb'),
+    null, null, 0.20, 0, 0, 1,
+    { bounds: { minRow: 33, maxRow: 39, minCol: 2, maxCol: 8 }, speed: 0.8, waitTime: 1.0 }),
+
+  Object.assign(inst(D.dungeonBat, 192, 37, 41,
     asset('/monsters/dungeon-bat/idle.glb'),
     null, null, 0.28, 0, 0, 1,
-    { bounds: { minRow: 32, maxRow: 38, minCol: 16, maxCol: 22 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
+    { bounds: { minRow: 34, maxRow: 40, minCol: 38, maxCol: 44 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
+
+  inst(D.mushroomSprite, 191, 45, 6,
+    asset('/monsters/mushroom-sprite/idle.glb'),
+    null, null, 0.26, 0, 0, 1,
+    { bounds: { minRow: 42, maxRow: 48, minCol: 3, maxCol: 9 }, speed: 0.65, waitTime: 1.2 },
+    null, null, asset('/monsters/mushroom-sprite/walking.glb')),
 ];

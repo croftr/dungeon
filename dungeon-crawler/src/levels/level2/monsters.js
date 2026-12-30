@@ -189,31 +189,47 @@ export const level2Monsters = [
     asset('/monsters/treasure-goblin/getting-hit.glb'),
     asset('/monsters/treasure-goblin/walking.glb')),
 
-  // Rat critter — spawns once on Level 2, scurries and burrows down a hole after 60s
-  inst(D.rat, 298, 11, 35,
+  // ── Post-Demon & Aqua Man Critters (all 8 types spawn once both are slain) ─
+  inst(D.rat, 298, 2, 21,
     asset('/monsters/rat/idle.glb'),
     null, null, 0.22, 0, 0, 2,
-    { bounds: { minRow: 8, maxRow: 14, minCol: 32, maxCol: 38 }, speed: 0.75, waitTime: 1.0 },
-    null, null,
-    asset('/monsters/rat/walking.glb')),
+    { bounds: { minRow: 1, maxRow: 5, minCol: 18, maxCol: 24 }, speed: 0.75, waitTime: 1.0 },
+    null, null, asset('/monsters/rat/walking.glb')),
 
-  // Cave Toad — damp western passage
-  inst(D.caveToad, 297, 33, 8,
+  inst(D.cryptScarab, 297, 11, 36,
+    asset('/monsters/crypt-scarab/idle.glb'),
+    null, null, 0.20, 0, 0, 2,
+    { bounds: { minRow: 8, maxRow: 14, minCol: 33, maxCol: 39 }, speed: 0.8, waitTime: 1.0 }),
+
+  inst(D.caveToad, 296, 13, 45,
     asset('/monsters/cave-toad/idle.glb'),
     null, null, 0.22, 0, 0, 2,
-    { bounds: { minRow: 30, maxRow: 36, minCol: 5, maxCol: 11 }, speed: 0.65, waitTime: 1.4 }),
+    { bounds: { minRow: 10, maxRow: 16, minCol: 42, maxCol: 48 }, speed: 0.65, waitTime: 1.4 }),
 
-  // Frost Mite — skittering across the ice chamber
-  inst(D.frostMite, 296, 8, 21,
+  Object.assign(inst(D.spiderling, 295, 18, 46,
+    asset('/monsters/spiderling/idle.glb'),
+    null, null, 0.22, 0, 0, 2,
+    { bounds: { minRow: 15, maxRow: 21, minCol: 43, maxCol: 49 }, speed: 0.85, waitTime: 0.9 }), { passThroughCobwebs: true }),
+
+  inst(D.cinderSalamander, 294, 22, 9,
+    asset('/monsters/cinder-salamander/idle.glb'),
+    null, null, 0.24, 0, 0, 2,
+    { bounds: { minRow: 19, maxRow: 25, minCol: 6, maxCol: 12 }, speed: 0.8, waitTime: 1.0 },
+    null, null, asset('/monsters/cinder-salamander/walking.glb')),
+
+  inst(D.frostMite, 293, 27, 4,
     asset('/monsters/frost-mite/idle.glb'),
     null, null, 0.20, 0, 0, 2,
-    { bounds: { minRow: 7, maxRow: 9, minCol: 19, maxCol: 24 }, speed: 0.8, waitTime: 1.0 }),
+    { bounds: { minRow: 24, maxRow: 30, minCol: 2, maxCol: 7 }, speed: 0.8, waitTime: 1.0 }),
 
-  // Mushroom Sprite — deep eastern mushroom gallery
-  inst(D.mushroomSprite, 295, 28, 43,
+  Object.assign(inst(D.dungeonBat, 292, 32, 14,
+    asset('/monsters/dungeon-bat/idle.glb'),
+    null, null, 0.28, 0, 0, 2,
+    { bounds: { minRow: 29, maxRow: 35, minCol: 11, maxCol: 17 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
+
+  inst(D.mushroomSprite, 291, 39, 48,
     asset('/monsters/mushroom-sprite/idle.glb'),
     null, null, 0.26, 0, 0, 2,
-    { bounds: { minRow: 25, maxRow: 31, minCol: 40, maxCol: 46 }, speed: 0.65, waitTime: 1.2 },
-    null, null,
-    asset('/monsters/mushroom-sprite/walking.glb')),
+    { bounds: { minRow: 36, maxRow: 42, minCol: 45, maxCol: 51 }, speed: 0.65, waitTime: 1.2 },
+    null, null, asset('/monsters/mushroom-sprite/walking.glb')),
 ];

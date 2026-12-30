@@ -52,15 +52,4 @@ export const level5Monsters = [
     asset('/monsters/treasure-goblin/dead.glb'),
     asset('/monsters/treasure-goblin/getting-hit.glb'),
     asset('/monsters/treasure-goblin/walking.glb')), { passThroughCobwebs: true }),
-
-  // Spiderlings — darting through the webbed outer passages of the Hall of Heroes
-  Object.assign(inst(D.spiderling, 598, 12, 3,
-    asset('/monsters/spiderling/idle.glb'),
-    null, null, 0.22, 0, 0, 5,
-    { bounds: { minRow: 6, maxRow: 18, minCol: 2, maxCol: 7 }, speed: 0.85, waitTime: 0.9 }), { passThroughCobwebs: true }),
-
-  Object.assign(inst(D.spiderling, 597, 3, 12,
-    asset('/monsters/spiderling/idle.glb'),
-    null, null, 0.22, 0, 0, 5,
-    { bounds: { minRow: 2, maxRow: 7, minCol: 8, maxCol: 17 }, speed: 0.85, waitTime: 0.9 }), { passThroughCobwebs: true }),
 ];

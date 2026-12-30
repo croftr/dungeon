@@ -486,6 +486,7 @@ setCallbacks({
         changeMapArray(level1Map);
         clearObjects(scene);
         buildLevel(scene);
+        applyLevel1Textures(scene);
         spawnObjectsForLevel();
 
         // Teleport to the secret room (row 52, col 4)
@@ -2882,6 +2883,48 @@ let _portalVisitedLevels = new Set();
 // Extracted so a runtime map change (e.g. the cauldron wall opening) can rebuild
 // the base instanced geometry AND re-apply these overlays without a full level
 // reload (which would reset the party position and respawn monsters).
+// Level 1 special texture zones (Ogre Room + Mushroom areas).
+// Extracted so runtime map rebuilds (e.g., falling down the Level 1 hole or
+// returning from the Arena) preserve ogre-wall and fungus-wall textures.
+function applyLevel1Textures(scene) {
+  const ogreFloors = [];
+  for (let r = 3; r <= 7; r++) {
+    for (let c = 3; c <= 7; c++) {
+      ogreFloors.push([r, c]);
+    }
+  }
+  buildInnerTextureZone(
+    scene,
+    ogreFloors,
+    asset('/textures/ogre-wall.webp'),
+    { skipPortcullis: true }
+  );
+
+  // Mushroom areas (inner walls only, stopping cleanly at 90-degree doorway corners)
+  // - North Spell Cabinet Room (rows 22–23, cols 28–30) + narrow passage (col 29, rows 24–30)
+  // - South Fungal Alcove (rows 32–36, cols 28–30)
+  const mFloors = [
+    [22, 28], [22, 29], [22, 30],
+    [23, 28], [23, 29], [23, 30],
+    [24, 29], [25, 29], [26, 29], [27, 29], [28, 29], [29, 29], [30, 29],
+    [32, 30], [33, 30],
+    [34, 28], [34, 29], [34, 30],
+    [35, 28],
+    [36, 28], [36, 29], [36, 30],
+  ];
+  buildFloorZone(
+    scene,
+    mFloors,
+    asset('/textures/fungal-floor.webp')
+  );
+  buildInnerTextureZone(
+    scene,
+    mFloors,
+    asset('/textures/fungus-wall.webp')
+  );
+}
+
+// Level 2 special texture zones (pit / warden swamp / ice / demon alcove).
 function applyLevel2Textures(scene) {
   // The pit drop-in area + Pit Undercroft Extension (Wing 4) — wet-wall +
   // black-stone floor across the entire isolated underground region (row 36+,
@@ -3187,48 +3230,8 @@ window.loadLevel = function (levelNum, options = {}) {
   // 2. Rebuild map meshes for walls/floors
   buildLevel(scene);
 
-  // Level 1: ogre room (rows 3–7, cols 3–7, NW corner) uses ogre-wall texture
-  // on interior room faces only so the approach corridor and gate jambs stay
-  // normal stone with no harsh red/stone seam beside the wall button.
-  if (levelNum === 1) {
-    const ogreFloors = [];
-    for (let r = 3; r <= 7; r++) {
-      for (let c = 3; c <= 7; c++) {
-        ogreFloors.push([r, c]);
-      }
-    }
-    buildInnerTextureZone(
-      scene,
-      ogreFloors,
-      asset('/textures/ogre-wall.webp'),
-      { skipPortcullis: true }
-    );
-
-    // Level 1: Mushroom areas (inner walls only, stopping cleanly at 90-degree
-    // doorway corners so the main row-31 and col-25 stone corridors never have
-    // a flat mid-wall seam between fungus-wall and normal stone).
-    // - North Spell Cabinet Room (rows 22–23, cols 28–30) + narrow passage (col 29, rows 24–30)
-    // - South Fungal Alcove (rows 32–36, cols 28–30)
-    const mFloors = [
-      [22, 28], [22, 29], [22, 30],
-      [23, 28], [23, 29], [23, 30],
-      [24, 29], [25, 29], [26, 29], [27, 29], [28, 29], [29, 29], [30, 29],
-      [32, 30], [33, 30],
-      [34, 28], [34, 29], [34, 30],
-      [35, 28],
-      [36, 28], [36, 29], [36, 30],
-    ];
-    buildFloorZone(
-      scene,
-      mFloors,
-      asset('/textures/fungal-floor.webp')
-    );
-    buildInnerTextureZone(
-      scene,
-      mFloors,
-      asset('/textures/fungus-wall.webp')
-    );
-  }
+  // Level 1 special texture zones (ogre room + mushroom areas)
+  if (levelNum === 1) applyLevel1Textures(scene);
 
   // Level 2 special texture zones (pit / warden swamp / ice / demon alcove) —
   // extracted into applyLevel2Textures so the cauldron's hidden-passage wall can
@@ -3641,6 +3644,10 @@ window._arenaExit = function (won) {
     const maps = [level0Map, level1Map, level2Map, level3Map, level4Map, level5Map];
     changeMapArray(maps[pre.level] ?? level0Map);
     buildLevel(scene);
+    if (pre.level === 1) applyLevel1Textures(scene);
+    else if (pre.level === 2) applyLevel2Textures(scene);
+    else if (pre.level === 3) applyLevel3Textures(scene);
+    else if (pre.level === 4) applyLevel4Textures(scene);
     clearObjects(scene);
     spawnObjectsForLevel();
     updateRecruitsMeshState();

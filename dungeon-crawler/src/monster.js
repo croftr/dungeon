@@ -74,7 +74,56 @@ const _collections = {
   // Lightning floor tiles placed permanently when the Iron Warden gate is opened.
   // Same key format: "<level>:<row>,<col>".
   spawnedLightningFloors: new Set(),
+  // Dungeon levels whose post-boss critter awakening has been triggered.
+  unlockedCritterLevels: new Set(),
 };
+
+/**
+ * Checks whether the required boss/guardian kills for unlocking critters on
+ * `level` have been met:
+ *   - Level 1: Ogre (id 21) killed
+ *   - Level 2: Demon (id 9) AND Aqua Man (id 70) killed
+ *   - Level 3: Minotaur (id 300) AND at least 2 Swamp Monsters killed
+ */
+function _isCritterConditionMet(level) {
+  if (level === 1) {
+    const ogre = monsters.find(x => (x.level ?? 1) === 1 && x.id === 21);
+    return !!ogre && !ogre.alive;
+  }
+  if (level === 2) {
+    const demon = monsters.find(x => (x.level ?? 1) === 2 && x.id === 9);
+    const aqua = monsters.find(x => (x.level ?? 1) === 2 && x.id === 70);
+    return !!demon && !demon.alive && !!aqua && !aqua.alive;
+  }
+  if (level === 3) {
+    const minotaur = monsters.find(x => (x.level ?? 1) === 3 && x.id === 300);
+    const deadSwamps = monsters.filter(x => (x.level ?? 1) === 3 && x.name === 'Swamp Monster' && !x.alive).length;
+    return !!minotaur && !minotaur.alive && deadSwamps >= 2;
+  }
+  return false;
+}
+
+export function isCritterUnlocked(m) {
+  if (!m || m.behavior !== 'critter') return true;
+  return _collections.unlockedCritterLevels.has(m.level ?? 1);
+}
+
+function _checkAndUnlockCrittersForLevel(level, scene = _sceneRef, announce = true) {
+  if (_collections.unlockedCritterLevels.has(level)) return;
+  if (!_isCritterConditionMet(level)) return;
+  _collections.unlockedCritterLevels.add(level);
+  if (announce) {
+    showMessage("With the dungeon's horrors felled, strange critters emerge from the shadows!");
+  }
+  if (scene && (window.currentLevel ?? 0) === level) {
+    monsters.forEach((c) => {
+      if (c.behavior !== 'critter') return;
+      if ((c.level ?? 1) !== level) return;
+      if (!c.alive || c.mesh) return;
+      _loadMonster(c, scene);
+    });
+  }
+}
 
 /** True if this monster instance is a "boss" — marked in its def with an image. */
 function _isBossMonster(m) {
@@ -359,6 +408,7 @@ export function getInRangeMonster() {
   const candidates = monsters.filter((m) => {
     if (!m.alive) return false;
     if (m._frozen) return false;
+    if (!isCritterUnlocked(m)) return false;
     if ((m.level ?? 1) !== currentLevel) return false;
     const distRow = Math.abs(m.gridRow - player.gridRow);
     const distCol = Math.abs(m.gridCol - player.gridCol);
@@ -2517,9 +2567,11 @@ let _sceneRef = null;
 export function initMonsters(scene) {
   _sceneRef = scene;
   const currentLevel = window.currentLevel ?? 0;
+  _checkAndUnlockCrittersForLevel(currentLevel, null, false);
   monsters.forEach((m) => {
     if (!m.alive) return;
     if ((m.level ?? 1) !== currentLevel) return; // defer other levels
+    if (!isCritterUnlocked(m)) return;
     _loadMonster(m, scene);
   });
 }
@@ -2544,8 +2596,11 @@ export function loadMonstersForLevel(scene, level) {
     m.blobShadow = null;
   });
 
+  _checkAndUnlockCrittersForLevel(level, null, false);
+
   monsters.forEach((m) => {
     if ((m.level ?? 1) !== level) return;
+    if (!isCritterUnlocked(m)) return;
     // Re-spawn corpse meshes for dead monsters that still hold loot. The
     // contents array is shared by reference, so any later loot/deposit edits
     // the same data the monster will be saved with.
@@ -3248,7 +3303,7 @@ export function updateMonsters(dt, playerCamera, scene) {
   const currentLevel = window.currentLevel ?? 0;
   const playerPos = playerCamera ? playerCamera.position : null;
   monsters.forEach((m) => {
-    if (currentLevel !== (m.level ?? 1)) {
+    if (currentLevel !== (m.level ?? 1) || !isCritterUnlocked(m)) {
       if (m.hpLabel) m.hpLabel.visible = false;
       if (m.statsLabel) m.statsLabel.visible = false;
       if (m.sleepLabel) m.sleepLabel.visible = false;
@@ -4493,6 +4548,11 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
       // skip the aggregate award here.
       if (m.xp > 0 && !window.arenaState.active && !isQuartetDeath) awardXP(m.xp);
 
+      // Check if this kill unlocks critters on the current level
+      if (!window.arenaState.active) {
+        _checkAndUnlockCrittersForLevel(m.level ?? 1, _sceneRef, true);
+      }
+
       // Quartet: each sub already played its own death anim via the per-sub
       // block above, so we skip the main death anim play here (it would just
       // re-trigger the already-clamped action on sub 0).
@@ -4506,7 +4566,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
 }
 
 export function attackMonster(monsterId, character, weaponDef, attackType, ammoDef = null, weaponIsHQ = false) {
-  const m = monsters.find((x) => x.id === monsterId && x.alive);
+  const m = monsters.find((x) => x.id === monsterId && x.alive && isCritterUnlocked(x));
   if (!m) return { hit: false, damage: 0, killed: false, monsterHp: 0, crit: false, hitChance: 0, formula: null, monsterName: '' };
 
   // Apply status effect stat modifiers to the attacker's stats for this attack
@@ -5985,6 +6045,7 @@ export function captureMonsterState() {
     killedBosses: [..._collections.killedBosses],
     spawnedFireFloors: [..._collections.spawnedFireFloors],
     spawnedLightningFloors: [..._collections.spawnedLightningFloors],
+    unlockedCritterLevels: [..._collections.unlockedCritterLevels],
     monsters: monsterStates,
   };
 }
@@ -5995,6 +6056,7 @@ export function restoreMonsterState(data) {
   _collections.killedBosses = new Set(data.killedBosses ?? []);
   _collections.spawnedFireFloors = new Set(data.spawnedFireFloors ?? []);
   _collections.spawnedLightningFloors = new Set(data.spawnedLightningFloors ?? []);
+  _collections.unlockedCritterLevels = new Set(data.unlockedCritterLevels ?? []);
   if (Array.isArray(data.monsters)) {
     const byKey = new Map();
     for (const s of data.monsters) byKey.set(`${s.level}:${s.id}`, s);
