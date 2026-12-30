@@ -250,40 +250,45 @@ function injectVariationShader(material, { isWall = false, wallVariants = null }
     const wallFragmentWeathering = isWall
       ? [
           '    float hNorm = clamp(vVarWorldPos.y / max(uWallHeight, 0.001), 0.0, 1.0);',
-          '    // Gentle world-space macro variation spanning multiple tiles',
-          '    float macroN = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));',
-          '    vec3 stoneTint = mix(vec3(0.97, 0.98, 1.02), vec3(1.03, 1.00, 0.96), macroN);',
-          '    diffuseColor.rgb *= stoneTint * mix(0.93, 1.06, macroN);',
+          '    // Gentle world-space macro variation spanning multiple tiles (reuses varMacroN)',
+          '    vec3 stoneTint = mix(vec3(0.97, 0.98, 1.02), vec3(1.03, 1.00, 0.96), varMacroN);',
+          '    diffuseColor.rgb *= stoneTint * mix(0.93, 1.06, varMacroN);',
           '    // Faint vertical seepage streaks',
           '    float dripN = varFbm3(vec3(vVarWorldPos.x * 1.35, vVarWorldPos.y * 0.28, vVarWorldPos.z * 1.35) + vec3(8.3, 1.2, 4.7));',
-          '    float dripMask = smoothstep(0.62, 0.86, dripN) * smoothstep(0.10, 0.60, 1.0 - hNorm * 0.5) * smoothstep(0.42, 0.80, macroN);',
+          '    float dripMask = smoothstep(0.62, 0.86, dripN) * smoothstep(0.10, 0.60, 1.0 - hNorm * 0.5) * smoothstep(0.42, 0.80, varMacroN);',
           '    diffuseColor.rgb *= mix(1.0, 0.88, dripMask);',
           '    // Light rising damp at the floor edge (noisy height)',
-          '    float baseHeight = 0.16 + 0.12 * macroN;',
+          '    float baseHeight = 0.16 + 0.12 * varMacroN;',
           '    float baseDamp = 1.0 - smoothstep(0.0, baseHeight, hNorm);',
           '    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.80, 0.82, 0.78), baseDamp);',
           '    // Light ceiling contact shadow',
-          '    float topSoot = smoothstep(0.84 - 0.06 * macroN, 1.0, hNorm);',
+          '    float topSoot = smoothstep(0.84 - 0.06 * varMacroN, 1.0, hNorm);',
           '    diffuseColor.rgb *= mix(1.0, 0.88, topSoot);',
         ].join('\n')
       : [
-          '    // Subtle world-space macro variation on floors & ceilings',
-          '    float macroN = varFbm3(vVarWorldPos * 0.24 + vec3(5.2, 1.7, 9.1));',
-          '    diffuseColor.rgb *= mix(0.94, 1.05, macroN);',
+          '    // Subtle world-space macro variation on floors & ceilings (reuses varMacroN)',
+          '    diffuseColor.rgb *= mix(0.94, 1.05, varMacroN);',
         ].join('\n');
+
+    const precomputeVars = [
+      isWall
+        ? 'float varMacroN = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));'
+        : 'float varMacroN = varFbm3(vVarWorldPos * 0.24 + vec3(5.2, 1.7, 9.1));',
+      hasVariants ? 'vec3 varWallW = varWallBlendWeights(vVarWorldPos, uWallHeight);' : '',
+    ].join('\n');
 
     const mapVariantBlend = hasVariants
       ? [
-          '    vec3 varW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
           '    vec4 sampledCracked = texture2D(uWallCrackedMap, uv);',
           '    vec4 sampledMossy = texture2D(uWallMossyMap, uv);',
-          '    sampledDiffuseColor = sampledDiffuseColor * varW.x + sampledCracked * varW.y + sampledMossy * varW.z;',
+          '    sampledDiffuseColor = sampledDiffuseColor * varWallW.x + sampledCracked * varWallW.y + sampledMossy * varWallW.z;',
         ].join('\n')
       : '';
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       [
+        precomputeVars,
         '#ifdef USE_MAP',
         '  {',
         '    vec2 uv = fract(vMapUv + vUvVariation.xy);',
@@ -307,11 +312,10 @@ function injectVariationShader(material, { isWall = false, wallVariants = null }
         [
           '#if defined( USE_NORMALMAP_TANGENTSPACE )',
           '  {',
-          '    vec3 nW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
           '    vec3 mapN0 = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
           '    vec3 mapN1 = texture2D( uWallCrackedNormalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
           '    vec3 mapN2 = texture2D( uWallMossyNormalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',
-          '    vec3 mapN = normalize( mapN0 * nW.x + mapN1 * nW.y + mapN2 * nW.z );',
+          '    vec3 mapN = normalize( mapN0 * varWallW.x + mapN1 * varWallW.y + mapN2 * varWallW.z );',
           '    mapN.xy *= normalScale;',
           '    normal = normalize( tbn * mapN );',
           '  }',
@@ -327,11 +331,10 @@ function injectVariationShader(material, { isWall = false, wallVariants = null }
         [
           '#ifdef USE_AOMAP',
           '  {',
-          '    vec3 aoW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
           '    float ao0 = texture2D( aoMap, vAoMapUv ).r;',
           '    float ao1 = texture2D( uWallCrackedAoMap, vAoMapUv ).r;',
           '    float ao2 = texture2D( uWallMossyAoMap, vAoMapUv ).r;',
-          '    float aoBlended = ao0 * aoW.x + ao1 * aoW.y + ao2 * aoW.z;',
+          '    float aoBlended = ao0 * varWallW.x + ao1 * varWallW.y + ao2 * varWallW.z;',
           '    float ambientOcclusion = ( aoBlended - 1.0 ) * aoMapIntensity + 1.0;',
           '    reflectedLight.indirectDiffuse *= ambientOcclusion;',
           '    #if defined( USE_CLEARCOAT )',
@@ -350,7 +353,7 @@ function injectVariationShader(material, { isWall = false, wallVariants = null }
       );
     }
 
-    // Blend variant Roughness maps + subtle dampness roughness variation
+    // Blend variant Roughness maps + subtle dampness roughness variation (reuses varWallW & varMacroN)
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       [
@@ -359,25 +362,23 @@ function injectVariationShader(material, { isWall = false, wallVariants = null }
               'float roughnessFactor = roughness;',
               '#ifdef USE_ROUGHNESSMAP',
               '  {',
-              '    vec3 rW = varWallBlendWeights(vVarWorldPos, uWallHeight);',
               '    float r0 = texture2D( roughnessMap, vRoughnessMapUv ).g;',
               '    float r1 = texture2D( uWallCrackedRoughMap, vRoughnessMapUv ).g;',
               '    float r2 = texture2D( uWallMossyRoughMap, vRoughnessMapUv ).g;',
-              '    roughnessFactor *= ( r0 * rW.x + r1 * rW.y + r2 * rW.z );',
+              '    roughnessFactor *= ( r0 * varWallW.x + r1 * varWallW.y + r2 * varWallW.z );',
               '  }',
               '#endif',
             ].join('\n')
           : '#include <roughnessmap_fragment>',
         '{',
-        '  float rMacro = varFbm3(vVarWorldPos * 0.22 + vec3(3.1, 0.7, 5.4));',
         isWall
           ? [
               '  float rHNorm = clamp(vVarWorldPos.y / max(uWallHeight, 0.001), 0.0, 1.0);',
-              '  float rBaseDamp = 1.0 - smoothstep(0.0, 0.16 + 0.12 * rMacro, rHNorm);',
-              '  float rWet = clamp(rBaseDamp * 0.65 + smoothstep(0.64, 0.88, rMacro) * 0.35, 0.0, 1.0);',
+              '  float rBaseDamp = 1.0 - smoothstep(0.0, 0.16 + 0.12 * varMacroN, rHNorm);',
+              '  float rWet = clamp(rBaseDamp * 0.65 + smoothstep(0.64, 0.88, varMacroN) * 0.35, 0.0, 1.0);',
               '  roughnessFactor = clamp(roughnessFactor - rWet * 0.14, 0.35, 1.0);',
             ].join('\n')
-          : '  roughnessFactor = clamp(roughnessFactor - smoothstep(0.62, 0.88, rMacro) * 0.08, 0.38, 1.0);',
+          : '  roughnessFactor = clamp(roughnessFactor - smoothstep(0.62, 0.88, varMacroN) * 0.08, 0.38, 1.0);',
         '}',
       ].join('\n')
     );
@@ -467,6 +468,222 @@ const ceilMat = createPbrSurfaceMaterial(asset('/textures/ceiling.webp'), { roug
 injectVariationShader(ceilMat, { isWall: false });
 const exitMat = new THREE.MeshStandardMaterial({ color: 0x226622, emissive: 0x113311, roughness: 0.7 });
 const blackWallMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+const pitShaftMat = createPbrSurfaceMaterial(
+  asset('/textures/wall.webp'),
+  { roughness: 0.94, metalness: 0.03, vertexColors: true },
+  { cache: false, existingMap: stoneWallTex }
+);
+const pitRubbleMat = createPbrSurfaceMaterial(
+  asset('/textures/floor1.webp'),
+  { roughness: 0.92, metalness: 0.04 },
+  { cache: false, existingMap: floorPatternTex }
+);
+
+/**
+ * Build a 3D recessed floor pit for a CELL_HOLE tile:
+ *  - Seamless floor surround (using floorMat) with an irregular jagged opening
+ *    and soft rim AO darkening via per-vertex aShade.
+ *  - Multi-ring descending stone shaft with fractured slab undercut and
+ *    vertex-color depth fade into pure black at the bottom.
+ *  - Scattered low 3D broken flagstone & rubble chunks around the rim.
+ */
+function createFloorHoleGroup(row, col) {
+  const group = new THREE.Group();
+  const half = CELL / 2;
+  const seed = ((row * 73856093) ^ (col * 19349663) ^ 0x5f3759df) >>> 0;
+  const rng = mulberry32(seed);
+
+  // 1. Irregular jagged opening contour (CCW in 2D shape XY space)
+  const segments = 28;
+  const baseR = 0.64;
+  const p1 = rng() * Math.PI * 2;
+  const p2 = rng() * Math.PI * 2;
+  const p3 = rng() * Math.PI * 2;
+  const contour = [];
+  for (let i = 0; i < segments; i++) {
+    const theta = (i / segments) * Math.PI * 2;
+    const rawR = baseR
+      + 0.065 * Math.sin(theta * 2 + p1)
+      + 0.045 * Math.cos(theta * 3 + p2)
+      + 0.032 * Math.sin(theta * 5 + p3)
+      + (rng() - 0.5) * 0.065;
+    const rad = Math.max(0.50, Math.min(0.80, rawR));
+    contour.push({
+      x: Math.cos(theta) * rad,
+      y: Math.sin(theta) * rad,
+      rad,
+      theta,
+    });
+  }
+
+  // 2. Seamless floor surround with jagged cutout (matches adjacent floorIM tiles)
+  const shape = new THREE.Shape();
+  shape.moveTo(-half, -half);
+  shape.lineTo(half, -half);
+  shape.lineTo(half, half);
+  shape.lineTo(-half, half);
+  shape.closePath();
+
+  const holePath = new THREE.Path();
+  // Reverse order (CW) for hole path inside CCW outer square
+  for (let i = segments - 1; i >= 0; i--) {
+    const pt = contour[i];
+    if (i === segments - 1) holePath.moveTo(pt.x, pt.y);
+    else holePath.lineTo(pt.x, pt.y);
+  }
+  holePath.closePath();
+  shape.holes.push(holePath);
+
+  const surroundGeo = new THREE.ShapeGeometry(shape);
+  const sPos = surroundGeo.attributes.position;
+  const sUv = surroundGeo.attributes.uv;
+  const vertCount = sPos.count;
+  const uvVar = new Float32Array(vertCount * 3); // zeros so texture aligns with adjacent tiles
+  const shade = new Float32Array(vertCount);
+  for (let i = 0; i < vertCount; i++) {
+    const vx = sPos.getX(i);
+    const vy = sPos.getY(i);
+    sUv.setXY(i, (vx + half) / CELL, (vy + half) / CELL);
+    const onOuterEdge = Math.abs(vx) >= half - 1e-3 || Math.abs(vy) >= half - 1e-3;
+    // Soft crumbled-edge AO darkening along the jagged inner rim
+    shade[i] = onOuterEdge ? 1.0 : (0.56 + rng() * 0.08);
+  }
+  sUv.needsUpdate = true;
+  surroundGeo.setAttribute('uv1', sUv.clone());
+  surroundGeo.setAttribute('aUvVariation', new THREE.BufferAttribute(uvVar, 3));
+  surroundGeo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
+
+  const surroundMesh = new THREE.Mesh(surroundGeo, floorMat);
+  surroundMesh.rotation.set(-Math.PI / 2, 0, 0);
+  surroundMesh.receiveShadow = true;
+  group.add(surroundMesh);
+
+  // 3. Multi-ring descending stone shaft (inward-facing, fading to pitch black)
+  // Shape (x, y) rotated -PI/2 around X maps to local world (x, 0, -y).
+  const rings = [
+    { y: 0.002,  scale: 1.00, shade: 0.64, jitter: 0.00 },
+    { y: -0.15,  scale: 0.97, shade: 0.48, jitter: 0.025 }, // fractured slab lip
+    { y: -0.42,  scale: 1.04, shade: 0.34, jitter: 0.035 }, // undercut beneath slab
+    { y: -1.05,  scale: 1.06, shade: 0.19, jitter: 0.040 },
+    { y: -1.85,  scale: 1.08, shade: 0.085, jitter: 0.040 },
+    { y: -2.75,  scale: 1.10, shade: 0.025, jitter: 0.030 },
+    { y: -3.80,  scale: 1.12, shade: 0.00, jitter: 0.00 },
+  ];
+
+  // Precompute cumulative perimeter for clean horizontal UV tiling
+  const perim = new Float32Array(segments + 1);
+  for (let i = 0; i < segments; i++) {
+    const a = contour[i];
+    const b = contour[(i + 1) % segments];
+    perim[i + 1] = perim[i] + Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const totalPerim = perim[segments];
+
+  const cols = segments + 1;
+  const rowsCount = rings.length;
+  const shaftPositions = new Float32Array(rowsCount * cols * 3);
+  const shaftUvs = new Float32Array(rowsCount * cols * 2);
+  const shaftColors = new Float32Array(rowsCount * cols * 3);
+
+  // Per-ring, per-segment rock jitter (same at seam i=0 and i=segments)
+  const ringJitter = rings.map((ring) => {
+    const arr = new Float32Array(segments);
+    for (let i = 0; i < segments; i++) {
+      arr[i] = ring.jitter ? (rng() - 0.5) * 2 * ring.jitter : 0;
+    }
+    return arr;
+  });
+
+  for (let ri = 0; ri < rowsCount; ri++) {
+    const ring = rings[ri];
+    for (let ci = 0; ci < cols; ci++) {
+      const idx = ri * cols + ci;
+      const segIdx = ci % segments;
+      const pt = contour[segIdx];
+      const sc = ring.scale + ringJitter[ri][segIdx];
+      const lx = pt.x * sc;
+      const lz = -pt.y * sc;
+
+      shaftPositions[idx * 3]     = lx;
+      shaftPositions[idx * 3 + 1] = ring.y;
+      shaftPositions[idx * 3 + 2] = lz;
+
+      shaftUvs[idx * 2]     = (perim[ci] / totalPerim) * 2.0;
+      shaftUvs[idx * 2 + 1] = -ring.y / WALL_H;
+
+      const s = ring.shade * (0.92 + (segIdx % 3) * 0.04);
+      shaftColors[idx * 3]     = s;
+      shaftColors[idx * 3 + 1] = s * 0.98;
+      shaftColors[idx * 3 + 2] = s * 0.95;
+    }
+  }
+
+  const shaftIndices = [];
+  for (let ri = 0; ri < rowsCount - 1; ri++) {
+    for (let ci = 0; ci < segments; ci++) {
+      const v0 = ri * cols + ci;
+      const v1 = ri * cols + ci + 1;
+      const v2 = (ri + 1) * cols + ci + 1;
+      const v3 = (ri + 1) * cols + ci;
+      // Inward-facing winding
+      shaftIndices.push(v0, v1, v2, v0, v2, v3);
+    }
+  }
+
+  const shaftGeo = new THREE.BufferGeometry();
+  shaftGeo.setAttribute('position', new THREE.BufferAttribute(shaftPositions, 3));
+  shaftGeo.setAttribute('uv', new THREE.BufferAttribute(shaftUvs, 2));
+  shaftGeo.setAttribute('uv1', new THREE.BufferAttribute(shaftUvs.slice(), 2));
+  shaftGeo.setAttribute('color', new THREE.BufferAttribute(shaftColors, 3));
+  shaftGeo.setIndex(shaftIndices);
+  shaftGeo.computeVertexNormals();
+
+  const shaftMesh = new THREE.Mesh(shaftGeo, pitShaftMat);
+  shaftMesh.receiveShadow = true;
+  group.add(shaftMesh);
+
+  // Pitch-black floor cap at bottom of shaft so no background ever shows through
+  const bottomCapGeo = new THREE.CircleGeometry(1.05, 16);
+  const bottomCap = new THREE.Mesh(bottomCapGeo, blackWallMat);
+  bottomCap.rotation.set(-Math.PI / 2, 0, 0);
+  bottomCap.position.y = -3.78;
+  group.add(bottomCap);
+
+  // 4. Scattered 3D broken flagstones & rubble chunks around the rim
+  const chunkGeo = new THREE.DodecahedronGeometry(1, 0);
+  chunkGeo.setAttribute('uv1', chunkGeo.attributes.uv);
+
+  const rubbleCount = 13;
+  for (let i = 0; i < rubbleCount; i++) {
+    const segIdx = Math.floor((i / rubbleCount) * segments + rng() * 1.5) % segments;
+    const pt = contour[segIdx];
+    const isSlab = i % 3 !== 2; // mix of flat broken flagstones and chunky pebbles
+    const radialOffset = isSlab ? (0.04 + rng() * 0.11) : (0.10 + rng() * 0.16);
+    const dist = pt.rad + radialOffset;
+    const rx = Math.max(-0.88, Math.min(0.88, Math.cos(pt.theta) * dist));
+    const rz = Math.max(-0.88, Math.min(0.88, -Math.sin(pt.theta) * dist));
+
+    const sx = isSlab ? (0.09 + rng() * 0.08) : (0.045 + rng() * 0.045);
+    const sz = isSlab ? (0.07 + rng() * 0.07) : (0.04 + rng() * 0.04);
+    const sy = isSlab ? (0.018 + rng() * 0.018) : (0.025 + rng() * 0.032);
+
+    const chunk = new THREE.Mesh(chunkGeo, pitRubbleMat);
+    chunk.scale.set(sx, sy, sz);
+    chunk.position.set(rx, sy * 0.45, rz);
+
+    // Orient along the rim and tilt slightly inward toward the pit
+    const angleToCenter = Math.atan2(-rz, -rx);
+    chunk.rotation.order = 'YXZ';
+    chunk.rotation.y = angleToCenter + (rng() - 0.5) * 0.8;
+    chunk.rotation.z = isSlab ? -(0.08 + rng() * 0.16) : (rng() - 0.5) * 0.4;
+    chunk.rotation.x = (rng() - 0.5) * 0.25;
+    chunk.receiveShadow = true;
+    chunk.castShadow = true;
+    group.add(chunk);
+  }
+
+  return group;
+}
 
 // ── Element floor registry ────────────────────────────────────────────────
 // Each entry in element-floors.json maps a cell id to a tinted overlay tile
@@ -684,6 +901,10 @@ export function buildLevel(scene) {
         if (cell !== CELL_HOLE) {
           dummy.position.set(wx, 0, wz); dummy.rotation.set(-Math.PI / 2, 0, 0); dummy.updateMatrix();
           floorIM.setMatrixAt(fI++, dummy.matrix);
+        } else {
+          const holeGroup = createFloorHoleGroup(r, c);
+          holeGroup.position.set(wx, 0, wz);
+          scene.add(holeGroup); currentMapMeshes.push(holeGroup);
         }
         const elemMat = _elementFloorMatByCell[cell];
         if (elemMat) {

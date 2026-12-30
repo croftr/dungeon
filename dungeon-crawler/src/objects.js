@@ -7,7 +7,7 @@ import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
 import { registerMinimapMarker, clearMinimapMarkers } from './minimap-markers.js';
-import { showNpcSubtitle, showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
+import { showNpcSubtitle, showNpcSubtitleForAudio } from './npc-subtitle.js';
 import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
@@ -53,6 +53,7 @@ import { spawnCrowRealmObjects } from './levels/crow-realm/objects.js';
 import { spawnFlameZoneObjects } from './levels/flame-zone/objects.js';
 import { spawnIceZoneObjects } from './levels/ice-zone/objects.js';
 import { addSwirlPortal } from './levels/swirl-portal.js';
+import { populateLevelWallDressing } from './wall-dressing.js';
 import { FLAME_ZONE_ARRIVAL } from './levels/flame-zone/map.js';
 import { ICE_ZONE_ARRIVAL } from './levels/ice-zone/map.js';
 import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel } from './quest.js';
@@ -199,7 +200,6 @@ function _cancelPartyConfirmPending() {
         _partyConfirmModalTimer = null;
     }
     _partyConfirmOrigin = null;
-    hideNpcSubtitle();
 }
 
 export function cancelPartyConfirmDialogueIfFar(playerRow, playerCol, maxDist = 4) {
@@ -4285,6 +4285,12 @@ export function spawnObjectsForLevel() {
         addDroppedTorch(objectsGroup, _gltfLoader, 7, 1, 0);
         addDroppedTorch(objectsGroup, _gltfLoader, 7, 7, 0);
     }
+
+    // Disperse 3D architectural wall dressing (pilasters, grates, chains, banners,
+    // roots, rubble, and occasional flickering wall torches) across dungeon walls.
+    populateLevelWallDressing(objectsGroup, _gltfLoader, level, {
+        occupiedCells: _statueGridCells,
+    });
 
     // Re-spawn player-laid traps for this level (survives save/load).
     // addTrap itself skips cells already in disarmedTraps, so triggered laid

@@ -248,6 +248,47 @@ function _buildWallTorch(loader, sideSign, wallX, wallZ, corridorAxis, seed) {
 }
 
 /**
+ * Mount a single flickering wrought-iron wall torch flush on a wall face
+ * bordering floor cell (row, col). Reuses the exact sanctuary threshold
+ * sconce, torch GLB, and animated flame shader.
+ */
+export function addWallTorch(parentGroup, loader, row, col, face, { seed = 0, withLight = true } = {}) {
+    let wallX = col * CELL;
+    let wallZ = row * CELL;
+    let corridorAxis = 'x';
+    let sideSign = -1;
+
+    if (face === 'north') {
+        wallZ = (row - 0.5) * CELL;
+        corridorAxis = 'x';
+        sideSign = -1;
+    } else if (face === 'south') {
+        wallZ = (row + 0.5) * CELL;
+        corridorAxis = 'x';
+        sideSign = 1;
+    } else if (face === 'west') {
+        wallX = (col - 0.5) * CELL;
+        corridorAxis = 'z';
+        sideSign = -1;
+    } else if (face === 'east') {
+        wallX = (col + 0.5) * CELL;
+        corridorAxis = 'z';
+        sideSign = 1;
+    } else {
+        return null;
+    }
+
+    const torchGroup = _buildWallTorch(loader, sideSign, wallX, wallZ, corridorAxis, seed);
+    if (!withLight) {
+        torchGroup.children
+            .filter((c) => c.isPointLight)
+            .forEach((l) => torchGroup.remove(l));
+    }
+    parentGroup.add(torchGroup);
+    return torchGroup;
+}
+
+/**
  * Adds a raised open iron portcullis, faint warm golden sanctuary mist, and
  * flanking wall-mounted torches across the face of a CELL_BLACK_WALL cell.
  *
