@@ -2925,6 +2925,12 @@ function applyLevel1Textures(scene) {
     asset('/textures/fungus-wall.webp'),
     { blendEdges: true }
   );
+  buildCeilingZone(
+    scene,
+    mFloors,
+    asset('/textures/fungus-ceiling.webp'),
+    { blendEdges: true }
+  );
 }
 
 // Level 2 special texture zones (pit / warden swamp / ice / demon alcove).

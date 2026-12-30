@@ -1291,9 +1291,28 @@ export function buildFloorZone(scene, floorCells, texPath, zoneType = null, { bl
   if (zoneType) registerFloorZoneCells(floorCells, zoneType);
 }
 
-export function buildCeilingZone(scene, floorCells, texPath) {
-  const mat = createPbrSurfaceMaterial(texPath, { metalness: 0.08 });
+export function buildCeilingZone(scene, floorCells, texPath, { blendEdges = false } = {}) {
+  const baseOpts = { metalness: 0.08 };
+  const cellSet = blendEdges ? new Set(floorCells.map(([r, c]) => `${r},${c}`)) : null;
+  const isOpenNonZone = (r, c) => {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+    if (cellSet.has(`${r},${c}`)) return false;
+    const v = dungeonMap[r][c];
+    return v !== CELL_WALL && v !== CELL_BLACK_WALL && v !== CELL_CHASM && v !== CELL_BRIDGE;
+  };
+
+  const baseMat = blendEdges ? null : createPbrSurfaceMaterial(texPath, baseOpts);
+
   for (const [r, c] of floorCells) {
+    let mat = baseMat;
+    if (blendEdges) {
+      // PlaneGeometry rotated +PI/2 around X: uv.x=0 is West, uv.x=1 is East, uv.y=0 is North, uv.y=1 is South
+      const fadeW = isOpenNonZone(r, c - 1);
+      const fadeE = isOpenNonZone(r, c + 1);
+      const fadeN = isOpenNonZone(r - 1, c);
+      const fadeS = isOpenNonZone(r + 1, c);
+      mat = createEdgeBlendedZoneMaterial(texPath, baseOpts, fadeW, fadeE, fadeN, fadeS);
+    }
     const tile = new THREE.Mesh(tileGeo, mat);
     tile.receiveShadow = true;
     tile.rotation.set(Math.PI / 2, 0, 0);
