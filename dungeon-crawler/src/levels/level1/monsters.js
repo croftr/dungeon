@@ -263,20 +263,20 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Treasure Goblin — spawns once on Level 1, flees when spotted and vanishes after 60s
-  inst(D.treasureGoblin, 199, 21, 16,
+  // Treasure Goblin — spawns once deep in Level 1, flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 199, 14, 44,
     asset('/monsters/treasure-goblin/idle.glb'),
     null, null, 0.45, 0, 0, 1,
-    { bounds: { minRow: 18, maxRow: 24, minCol: 13, maxCol: 19 }, speed: 0.7, waitTime: 1.8 },
+    { bounds: { minRow: 11, maxRow: 17, minCol: 41, maxCol: 47 }, speed: 0.7, waitTime: 1.8 },
     asset('/monsters/treasure-goblin/dead.glb'),
     asset('/monsters/treasure-goblin/getting-hit.glb'),
     asset('/monsters/treasure-goblin/walking.glb')),
 
-  // Rat critter — spawns once on Level 1, scurries and burrows down a hole after 60s
-  inst(D.rat, 198, 16, 8,
+  // Rat critter — spawns once deep in Level 1 (NW chamber), burrows down a hole after 60s
+  inst(D.rat, 198, 4, 4,
     asset('/monsters/rat/idle.glb'),
     null, null, 0.22, 0, 0, 1,
-    { bounds: { minRow: 13, maxRow: 19, minCol: 5, maxCol: 11 }, speed: 0.75, waitTime: 1.0 },
+    { bounds: { minRow: 2, maxRow: 7, minCol: 2, maxCol: 7 }, speed: 0.75, waitTime: 1.0 },
     null, null,
     asset('/monsters/rat/walking.glb')),
 
@@ -286,11 +286,11 @@ export const level1Monsters = [
     null, null, 0.20, 0, 0, 1,
     { bounds: { minRow: 2, maxRow: 8, minCol: 34, maxCol: 40 }, speed: 0.8, waitTime: 1.0 }),
 
-  // Mushroom Sprite — near the fungal chambers
-  inst(D.mushroomSprite, 196, 28, 22,
+  // Mushroom Sprite — inside the fungal chamber
+  inst(D.mushroomSprite, 196, 22, 29,
     asset('/monsters/mushroom-sprite/idle.glb'),
     null, null, 0.26, 0, 0, 1,
-    { bounds: { minRow: 25, maxRow: 31, minCol: 19, maxCol: 25 }, speed: 0.65, waitTime: 1.2 },
+    { bounds: { minRow: 22, maxRow: 27, minCol: 27, maxCol: 31 }, speed: 0.65, waitTime: 1.2 },
     null, null,
     asset('/monsters/mushroom-sprite/walking.glb')),
 

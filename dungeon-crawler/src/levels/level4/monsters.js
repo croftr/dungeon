@@ -92,11 +92,11 @@ export const level4Monsters = [
   _makeDemonSpawn(413, 39, 42,
     { bounds: { minRow: 37, maxRow: 41, minCol: 38, maxCol: 46 }, speed: 0.5, waitTime: 1.8 }),
 
-  // Treasure Goblin — spawns once on Level 4, flees when spotted and vanishes after 60s
-  inst(D.treasureGoblin, 499, 13, 12,
+  // Treasure Goblin — spawns once deep in Level 4 (SE Ritual Hall), flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 499, 30, 29,
     asset('/monsters/treasure-goblin/idle.glb'),
     null, null, 0.45, 0, 0, 4,
-    { bounds: { minRow: 10, maxRow: 16, minCol: 9, maxCol: 15 }, speed: 0.7, waitTime: 1.8 },
+    { bounds: { minRow: 28, maxRow: 33, minCol: 25, maxCol: 33 }, speed: 0.7, waitTime: 1.8 },
     asset('/monsters/treasure-goblin/dead.glb'),
     asset('/monsters/treasure-goblin/getting-hit.glb'),
     asset('/monsters/treasure-goblin/walking.glb')),

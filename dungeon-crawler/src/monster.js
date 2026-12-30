@@ -3075,7 +3075,7 @@ function _triggerCritterBurrow(m) {
 
   const sounds = _getCritterSounds(m);
   const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
-  if (cDist <= 8 && sounds.burrow) {
+  if (cDist <= 8 && sounds.burrow && _hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
     playSoundByUrl(sounds.burrow, Math.max(0.25, 0.8 - cDist * 0.06));
   }
 
@@ -3350,7 +3350,7 @@ export function updateMonsters(dt, playerCamera, scene) {
       if (m._nextChinkAt == null) m._nextChinkAt = now + 2000 + Math.random() * 3000;
       if (now >= m._nextChinkAt) {
         const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
-        if (cDist <= 7) {
+        if (cDist <= 7 && _hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
           const pool = TREASURE_GOBLIN_SOUNDS.movePool;
           let idx = Math.floor(Math.random() * pool.length);
           if (pool.length > 1 && idx === m._lastMoveSoundIdx) {
@@ -3370,7 +3370,7 @@ export function updateMonsters(dt, playerCamera, scene) {
       if (m._nextChinkAt == null) m._nextChinkAt = now + 1800 + Math.random() * 2600;
       if (now >= m._nextChinkAt) {
         const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
-        if (cDist <= 6) {
+        if (cDist <= 6 && _hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
           const pool = _getCritterSounds(m).movePool;
           let idx = Math.floor(Math.random() * pool.length);
           if (pool.length > 1 && idx === m._lastMoveSoundIdx) {
@@ -3454,8 +3454,8 @@ export function updateMonsters(dt, playerCamera, scene) {
         }
       }
     } else if (isCritter) {
-      // Start the ~60s burrow countdown once the party is nearby
-      if (m._escapeTimer == null && distRow <= 8 && distCol <= 8) {
+      // Start the ~60s burrow countdown only once the party actually has line of sight nearby
+      if (m._escapeTimer == null && distRow <= 8 && distCol <= 8 && _hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
         m._escapeTimer = m.escapeDurationSec ?? 60;
       }
       if (!isSuppressed && !isPartyUnseen() && !m._fleeing && distRow <= aggroRange && distCol <= aggroRange) {
