@@ -497,5 +497,85 @@
         "weight": 0.05,
         "sellable": true,
         "stackCount": 10
+    },
+    {
+        "name": "Rat",
+        "slot": "loot",
+        "icon": "/icons/ingredients/rat.webp",
+        "description": "The remains of a scruffy dungeon rat. Useful as a humble alchemical ingredient.",
+        "value": 50,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Crypt Scarab",
+        "slot": "loot",
+        "icon": "/icons/ingredients/crypt_scarab.webp",
+        "description": "An iridescent bronze-and-teal beetle shell prized by dungeon alchemists.",
+        "value": 60,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Cave Toad",
+        "slot": "loot",
+        "icon": "/icons/ingredients/cave_toad.webp",
+        "description": "A damp, warty cave toad. Its glands are sought after for curious brews.",
+        "value": 60,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Spiderling",
+        "slot": "loot",
+        "icon": "/icons/ingredients/spiderling.webp",
+        "description": "A tiny dungeon spiderling specimen. A potent base for venomous concoctions.",
+        "value": 60,
+        "weight": 0.05,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Cinder Salamander",
+        "slot": "loot",
+        "icon": "/icons/ingredients/cinder_salamander.webp",
+        "description": "A faintly warm volcanic salamander. Alchemists distil fire-attuned tinctures from its scales.",
+        "value": 80,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Frost Mite",
+        "slot": "loot",
+        "icon": "/icons/ingredients/frost_mite.webp",
+        "description": "A chilled crystalline ice beetle. Keeps potions frosty to the touch.",
+        "value": 80,
+        "weight": 0.05,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Dungeon Bat",
+        "slot": "loot",
+        "icon": "/icons/ingredients/dungeon_bat.webp",
+        "description": "A small cavern bat with leathery wings. A classic ingredient for dark and swift elixirs.",
+        "value": 60,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Mushroom Sprite",
+        "slot": "loot",
+        "icon": "/icons/ingredients/mushroom_sprite.webp",
+        "description": "A faintly glowing fungal sprite cap. Rich in strange arcane spores for future alchemy.",
+        "value": 80,
+        "weight": 0.1,
+        "sellable": true,
+        "stackCount": 10
     }
 ]

@@ -1534,9 +1534,34 @@ export function initObjects(scene, camera) {
                     showMessage("The corpse lies just out of reach.");
                 }
             } else if (obj.userData.isCritterCorpse) {
-                const critterName = obj.userData.critterName || 'critter';
-                const article = /^[aeiou]/i.test(critterName) ? 'an' : 'a';
-                showMessage(`The corpse of ${article} ${critterName}.`);
+                const critterName = obj.userData.critterName || 'Rat';
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 1 && distCol <= 1) {
+                    let added = false;
+                    for (let i = 0; i < 4; i++) {
+                        if (equip.addItemToInventory(i, critterName)) {
+                            added = true;
+                            addLogEntry({ type: 'item', subtype: 'loot', itemName: critterName, time: Date.now() });
+                            showMessage(`Picked up ${critterName}.`);
+                            playItemSound(critterName);
+                            const wrapper = obj.userData.corpseWrapper;
+                            if (wrapper && wrapper.parent) wrapper.parent.remove(wrapper);
+                            for (let k = interactables.length - 1; k >= 0; k--) {
+                                if (interactables[k].userData?.corpseWrapper === wrapper) {
+                                    interactables.splice(k, 1);
+                                }
+                            }
+                            if (typeof obj.userData.onPickup === 'function') obj.userData.onPickup();
+                            break;
+                        }
+                    }
+                    if (!added) {
+                        showMessage('Inventory is full!');
+                    }
+                } else {
+                    showMessage(`Move closer to pick up the ${critterName}.`);
+                }
             } else if (obj.userData.isDisabledPortal) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
@@ -8098,17 +8123,17 @@ export function spawnCorpse(col, row, droppedItems = [], existingContents = null
 }
 
 /**
- * Spawns a small non-lootable critter corpse on the floor. Clicking it simply
- * displays "The corpse of a <critterName>." instead of opening a loot modal.
+ * Spawns a small critter corpse on the floor. Clicking it picks the critter up
+ * into the party's inventory as an alchemical ingredient item.
  */
-export function spawnCritterCorpse(col, row, critterName, modelPath = null, scale = 0.22) {
+export function spawnCritterCorpse(col, row, critterName, modelPath = null, scale = 0.22, onPickup = null) {
     if (!objectsGroup) return;
     const _spawnGen = _spawnGeneration;
     const wrapper = new THREE.Group();
     wrapper.position.set(col * CELL, 0, row * CELL);
     wrapper.rotation.y = Math.random() * Math.PI * 2;
 
-    // Invisible click hitbox so tiny critters are easy to inspect on the floor
+    // Invisible click hitbox so tiny critters are easy to pick up off the floor
     const hitGeo = new THREE.BoxGeometry(0.45, 0.25, 0.45);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     const hitMesh = new THREE.Mesh(hitGeo, hitMat);
@@ -8117,6 +8142,8 @@ export function spawnCritterCorpse(col, row, critterName, modelPath = null, scal
     hitMesh.userData.critterName = critterName;
     hitMesh.userData.gridRow = row;
     hitMesh.userData.gridCol = col;
+    hitMesh.userData.corpseWrapper = wrapper;
+    hitMesh.userData.onPickup = onPickup;
     wrapper.add(hitMesh);
     interactables.push(hitMesh);
     objectsGroup.add(wrapper);
@@ -8124,6 +8151,8 @@ export function spawnCritterCorpse(col, row, critterName, modelPath = null, scal
     if (!modelPath) return;
     _gltfLoader.load(modelPath, (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
+        // If already picked up before the GLB finished loading, abort cleanly
+        if (!wrapper.parent) return;
         const model = gltf.scene;
         model.scale.setScalar(scale);
         // Lay the critter on its side on the dungeon floor
@@ -8146,6 +8175,8 @@ export function spawnCritterCorpse(col, row, critterName, modelPath = null, scal
                 child.userData.critterName = critterName;
                 child.userData.gridRow = row;
                 child.userData.gridCol = col;
+                child.userData.corpseWrapper = wrapper;
+                child.userData.onPickup = onPickup;
                 interactables.push(child);
             }
         });

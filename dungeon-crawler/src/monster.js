@@ -2554,7 +2554,9 @@ export function loadMonstersForLevel(scene, level) {
       return;
     }
     if (!m.alive && m.critterCorpse) {
-      spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9);
+      spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9, () => {
+        m.critterCorpse = false;
+      });
       return;
     }
     if (!m.alive || m.mesh) return; // skip dead or already loaded
@@ -4368,7 +4370,9 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
         m.mixer = null;
         m.actions = {};
         m.critterCorpse = true;
-        spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9);
+        spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9, () => {
+          m.critterCorpse = false;
+        });
         return;
       }
       if (isTreasureGoblinHit) {

@@ -991,8 +991,21 @@ export function getItemSoundUrl(itemName, slot = '') {
   }
 
   // 7. Mushrooms / fungus
-  if (itemName === 'Ice Cap' || itemName === 'Rage Cap' || itemName === 'Rag Cap') {
+  if (itemName === 'Ice Cap' || itemName === 'Rage Cap' || itemName === 'Rag Cap' || itemName === 'Mushroom Sprite') {
     return ITEM_SOUNDS['fungus'];
+  }
+
+  // 7b. Critter specimens
+  if (
+    itemName === 'Rat' ||
+    itemName === 'Crypt Scarab' ||
+    itemName === 'Cave Toad' ||
+    itemName === 'Spiderling' ||
+    itemName === 'Cinder Salamander' ||
+    itemName === 'Frost Mite' ||
+    itemName === 'Dungeon Bat'
+  ) {
+    return ITEM_SOUNDS['organic-loot'];
   }
 
   // 8. Essences
