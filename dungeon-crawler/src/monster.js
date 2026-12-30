@@ -3511,10 +3511,6 @@ export function updateMonsters(dt, playerCamera, scene) {
         }
       }
     } else if (isCritter) {
-      // Start the ~60s burrow countdown only once the party actually has line of sight nearby
-      if (m._escapeTimer == null && distRow <= 8 && distCol <= 8 && _hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
-        m._escapeTimer = m.escapeDurationSec ?? 60;
-      }
       if (!isSuppressed && !isPartyUnseen() && !m._fleeing && distRow <= aggroRange && distCol <= aggroRange) {
         if (_hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
           m._fleeing = true;
@@ -3524,13 +3520,6 @@ export function updateMonsters(dt, playerCamera, scene) {
       }
       if (isPartyUnseen() && m._fleeing) {
         m._fleeing = false;
-      }
-      if (m._escapeTimer != null && !m._escaping) {
-        m._escapeTimer -= dt;
-        if (m._escapeTimer <= 0) {
-          _triggerCritterBurrow(m);
-          return;
-        }
       }
     } else if (!isSuppressed && !isPartyUnseen() && !m.engaged && (m.name !== 'Training Dummy' || m.combatMode) && distRow <= aggroRange && distCol <= aggroRange) {
       if (_hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
