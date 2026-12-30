@@ -221,4 +221,31 @@ export const level3Monsters = [
     asset('/monsters/crocodile-warrior/getting-hit.glb'),
     asset('/monsters/crocodile-warrior/walking.glb'), null,
     asset('/monsters/crocodile-warrior/combat-idle.glb')),
+
+  // Treasure Goblin — spawns once on Level 3, flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 399, 33, 31,
+    asset('/monsters/treasure-goblin/idle.glb'),
+    null, null, 0.45, 0, 0, 3,
+    { bounds: { minRow: 30, maxRow: 36, minCol: 28, maxCol: 34 }, speed: 0.7, waitTime: 1.8 },
+    asset('/monsters/treasure-goblin/dead.glb'),
+    asset('/monsters/treasure-goblin/getting-hit.glb'),
+    asset('/monsters/treasure-goblin/walking.glb')),
+
+  // Crypt Scarab — northern crypt gallery
+  inst(D.cryptScarab, 397, 4, 34,
+    asset('/monsters/crypt-scarab/idle.glb'),
+    null, null, 0.20, 0, 0, 3,
+    { bounds: { minRow: 2, maxRow: 7, minCol: 31, maxCol: 37 }, speed: 0.8, waitTime: 1.0 }),
+
+  // Cave Toad — eastern swamp halls
+  inst(D.caveToad, 396, 30, 41,
+    asset('/monsters/cave-toad/idle.glb'),
+    null, null, 0.22, 0, 0, 3,
+    { bounds: { minRow: 27, maxRow: 33, minCol: 38, maxCol: 44 }, speed: 0.65, waitTime: 1.4 }),
+
+  // Dungeon Bat — fluttering overhead in the deep SE crypt
+  Object.assign(inst(D.dungeonBat, 395, 41, 45,
+    asset('/monsters/dungeon-bat/idle.glb'),
+    null, null, 0.28, 0, 0, 3,
+    { bounds: { minRow: 38, maxRow: 44, minCol: 42, maxCol: 48 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
 ];

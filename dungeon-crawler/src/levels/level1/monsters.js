@@ -262,4 +262,41 @@ export const level1Monsters = [
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Dead_withSkin.glb'),
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
+
+  // Treasure Goblin — spawns once on Level 1, flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 199, 21, 16,
+    asset('/monsters/treasure-goblin/idle.glb'),
+    null, null, 0.45, 0, 0, 1,
+    { bounds: { minRow: 18, maxRow: 24, minCol: 13, maxCol: 19 }, speed: 0.7, waitTime: 1.8 },
+    asset('/monsters/treasure-goblin/dead.glb'),
+    asset('/monsters/treasure-goblin/getting-hit.glb'),
+    asset('/monsters/treasure-goblin/walking.glb')),
+
+  // Rat critter — spawns once on Level 1, scurries and burrows down a hole after 60s
+  inst(D.rat, 198, 16, 8,
+    asset('/monsters/rat/idle.glb'),
+    null, null, 0.22, 0, 0, 1,
+    { bounds: { minRow: 13, maxRow: 19, minCol: 5, maxCol: 11 }, speed: 0.75, waitTime: 1.0 },
+    null, null,
+    asset('/monsters/rat/walking.glb')),
+
+  // Crypt Scarab — east tomb wing
+  inst(D.cryptScarab, 197, 5, 37,
+    asset('/monsters/crypt-scarab/idle.glb'),
+    null, null, 0.20, 0, 0, 1,
+    { bounds: { minRow: 2, maxRow: 8, minCol: 34, maxCol: 40 }, speed: 0.8, waitTime: 1.0 }),
+
+  // Mushroom Sprite — near the fungal chambers
+  inst(D.mushroomSprite, 196, 28, 22,
+    asset('/monsters/mushroom-sprite/idle.glb'),
+    null, null, 0.26, 0, 0, 1,
+    { bounds: { minRow: 25, maxRow: 31, minCol: 19, maxCol: 25 }, speed: 0.65, waitTime: 1.2 },
+    null, null,
+    asset('/monsters/mushroom-sprite/walking.glb')),
+
+  // Dungeon Bat — fluttering overhead in the southern halls
+  Object.assign(inst(D.dungeonBat, 195, 35, 19,
+    asset('/monsters/dungeon-bat/idle.glb'),
+    null, null, 0.28, 0, 0, 1,
+    { bounds: { minRow: 32, maxRow: 38, minCol: 16, maxCol: 22 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
 ];

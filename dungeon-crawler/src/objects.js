@@ -54,6 +54,7 @@ import { spawnFlameZoneObjects } from './levels/flame-zone/objects.js';
 import { spawnIceZoneObjects } from './levels/ice-zone/objects.js';
 import { addSwirlPortal } from './levels/swirl-portal.js';
 import { populateLevelWallDressing } from './wall-dressing.js';
+import { populateLevelSurfaceDressing } from './surface-dressing.js';
 import { FLAME_ZONE_ARRIVAL } from './levels/flame-zone/map.js';
 import { ICE_ZONE_ARRIVAL } from './levels/ice-zone/map.js';
 import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel } from './quest.js';
@@ -1532,6 +1533,10 @@ export function initObjects(scene, camera) {
                 } else {
                     showMessage("The corpse lies just out of reach.");
                 }
+            } else if (obj.userData.isCritterCorpse) {
+                const critterName = obj.userData.critterName || 'critter';
+                const article = /^[aeiou]/i.test(critterName) ? 'an' : 'a';
+                showMessage(`The corpse of ${article} ${critterName}.`);
             } else if (obj.userData.isDisabledPortal) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
@@ -4289,6 +4294,11 @@ export function spawnObjectsForLevel() {
     // Disperse 3D architectural wall dressing (pilasters, grates, chains, banners,
     // roots, rubble, and occasional flickering wall torches) across dungeon walls.
     populateLevelWallDressing(objectsGroup, _gltfLoader, level, {
+        occupiedCells: _statueGridCells,
+    });
+
+    // Sparingly disperse ceiling chains/hooks, ceiling roots, and very sparse floor drains.
+    populateLevelSurfaceDressing(objectsGroup, _gltfLoader, level, {
         occupiedCells: _statueGridCells,
     });
 
@@ -8085,6 +8095,62 @@ export function spawnCorpse(col, row, droppedItems = [], existingContents = null
     const stagger = _stackedPileOffset(col, row);
     _mountCorpseModel(objectsGroup, _gltfLoader, col, row, corpseContents, pileId, stagger, corpseType, null);
     return corpseContents;
+}
+
+/**
+ * Spawns a small non-lootable critter corpse on the floor. Clicking it simply
+ * displays "The corpse of a <critterName>." instead of opening a loot modal.
+ */
+export function spawnCritterCorpse(col, row, critterName, modelPath = null, scale = 0.22) {
+    if (!objectsGroup) return;
+    const _spawnGen = _spawnGeneration;
+    const wrapper = new THREE.Group();
+    wrapper.position.set(col * CELL, 0, row * CELL);
+    wrapper.rotation.y = Math.random() * Math.PI * 2;
+
+    // Invisible click hitbox so tiny critters are easy to inspect on the floor
+    const hitGeo = new THREE.BoxGeometry(0.45, 0.25, 0.45);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.y = 0.12;
+    hitMesh.userData.isCritterCorpse = true;
+    hitMesh.userData.critterName = critterName;
+    hitMesh.userData.gridRow = row;
+    hitMesh.userData.gridCol = col;
+    wrapper.add(hitMesh);
+    interactables.push(hitMesh);
+    objectsGroup.add(wrapper);
+
+    if (!modelPath) return;
+    _gltfLoader.load(modelPath, (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
+        const model = gltf.scene;
+        model.scale.setScalar(scale);
+        // Lay the critter on its side on the dungeon floor
+        model.rotation.z = Math.PI / 2;
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        model.position.y = -box.min.y + 0.01;
+        model.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                if (child.material) {
+                    const mat = child.material.clone ? child.material.clone() : child.material;
+                    if (mat.color) mat.color.multiplyScalar(0.65);
+                    if (mat.roughness !== undefined) mat.roughness = 1.0;
+                    if (mat.metalness !== undefined) mat.metalness = 0.0;
+                    child.material = mat;
+                }
+                child.userData.isCritterCorpse = true;
+                child.userData.critterName = critterName;
+                child.userData.gridRow = row;
+                child.userData.gridCol = col;
+                interactables.push(child);
+            }
+        });
+        wrapper.add(model);
+    });
 }
 
 export function spawnDroppedItem(col, row, itemName, quantity = 1) {

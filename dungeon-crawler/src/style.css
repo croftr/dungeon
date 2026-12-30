@@ -13507,7 +13507,7 @@ body.cursor-interact #renderer-canvas {
   transform: translateX(-50%) translateY(10px) scale(0.98);
   max-width: min(640px, 86vw);
   min-width: 260px;
-  padding: 16px 38px 18px;
+  padding: 14px 36px;
   background: transparent;
   border: none;
   border-radius: 0;
@@ -13525,7 +13525,7 @@ body.cursor-interact #renderer-canvas {
   transform: translateX(-50%) translateY(0) scale(1);
 }
 
-/* Torn dark-parchment body behind speaker & dialogue text */
+/* Torn dark-parchment body behind dialogue text */
 #npc-subtitle-bar::before {
   content: '';
   position: absolute;
@@ -13555,24 +13555,6 @@ body.cursor-interact #renderer-canvas {
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
-}
-
-.npc-sub-speaker {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-transform: uppercase;
-  color: #e8c87a;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
-  margin-bottom: 6px;
-}
-
-.npc-sub-speaker::before,
-.npc-sub-speaker::after {
-  content: '—';
-  margin: 0 8px;
-  color: rgba(212, 168, 84, 0.55);
 }
 
 .npc-sub-text {

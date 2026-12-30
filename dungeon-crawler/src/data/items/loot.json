@@ -467,5 +467,35 @@
         "value": 500,
         "weight": 0.1,
         "sellable": false
+    },
+    {
+        "name": "Ruby",
+        "slot": "loot",
+        "icon": "/icons/ingredients/ruby.webp",
+        "description": "A richly faceted crimson ruby prized by merchants and jewellers alike.",
+        "value": 200,
+        "weight": 0.05,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Emerald",
+        "slot": "loot",
+        "icon": "/icons/ingredients/emerald.webp",
+        "description": "A vivid green emerald gleaming with inner fire. Fetches a fine price from any merchant.",
+        "value": 200,
+        "weight": 0.05,
+        "sellable": true,
+        "stackCount": 10
+    },
+    {
+        "name": "Diamond",
+        "slot": "loot",
+        "icon": "/icons/ingredients/diamond.webp",
+        "description": "A brilliantly cut, flawless diamond. Rare and sought after across the realm.",
+        "value": 500,
+        "weight": 0.05,
+        "sellable": true,
+        "stackCount": 10
     }
 ]

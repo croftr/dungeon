@@ -179,4 +179,41 @@ export const level2Monsters = [
     asset('/monsters/giant/Meshy_AI_Bare_Chested_Berserke_biped_Animation_Walking_withSkin.glb'),
     asset('/monsters/giant/Meshy_AI_Bare_Chested_Berserke_biped_Animation_Idle_11_withSkin.glb')
   ),
+
+  // Treasure Goblin — spawns once on Level 2, flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 299, 19, 14,
+    asset('/monsters/treasure-goblin/idle.glb'),
+    null, null, 0.45, 0, 0, 2,
+    { bounds: { minRow: 16, maxRow: 22, minCol: 11, maxCol: 17 }, speed: 0.7, waitTime: 1.8 },
+    asset('/monsters/treasure-goblin/dead.glb'),
+    asset('/monsters/treasure-goblin/getting-hit.glb'),
+    asset('/monsters/treasure-goblin/walking.glb')),
+
+  // Rat critter — spawns once on Level 2, scurries and burrows down a hole after 60s
+  inst(D.rat, 298, 11, 35,
+    asset('/monsters/rat/idle.glb'),
+    null, null, 0.22, 0, 0, 2,
+    { bounds: { minRow: 8, maxRow: 14, minCol: 32, maxCol: 38 }, speed: 0.75, waitTime: 1.0 },
+    null, null,
+    asset('/monsters/rat/walking.glb')),
+
+  // Cave Toad — damp western passage
+  inst(D.caveToad, 297, 33, 8,
+    asset('/monsters/cave-toad/idle.glb'),
+    null, null, 0.22, 0, 0, 2,
+    { bounds: { minRow: 30, maxRow: 36, minCol: 5, maxCol: 11 }, speed: 0.65, waitTime: 1.4 }),
+
+  // Frost Mite — skittering across the ice chamber
+  inst(D.frostMite, 296, 8, 21,
+    asset('/monsters/frost-mite/idle.glb'),
+    null, null, 0.20, 0, 0, 2,
+    { bounds: { minRow: 7, maxRow: 9, minCol: 19, maxCol: 24 }, speed: 0.8, waitTime: 1.0 }),
+
+  // Mushroom Sprite — deep eastern mushroom gallery
+  inst(D.mushroomSprite, 295, 28, 43,
+    asset('/monsters/mushroom-sprite/idle.glb'),
+    null, null, 0.26, 0, 0, 2,
+    { bounds: { minRow: 25, maxRow: 31, minCol: 40, maxCol: 46 }, speed: 0.65, waitTime: 1.2 },
+    null, null,
+    asset('/monsters/mushroom-sprite/walking.glb')),
 ];

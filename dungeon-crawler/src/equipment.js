@@ -13,7 +13,7 @@ import SKILLS_DATA from './data/skills.json';
 import TRAPS_DATA from './data/traps.json';
 import { asset } from './assets.js';
 import { playAction } from './actions.js';
-import { attackMonster, monsters, getInRangeMonster, setHuntersEyeTarget, getHuntersEyeTargetId, applyMonsterStatusEffect } from './monster.js';
+import { attackMonster, monsters, getInRangeMonster, setHuntersEyeTarget, getHuntersEyeTargetId, applyMonsterStatusEffect, tryHitFrozenMonsterInFront } from './monster.js';
 import { showMessage } from './minimap.js';
 import RECRUITS_DATA from './data/recruits.json';
 import SETS_DATA from './data/sets.json';
@@ -5359,7 +5359,9 @@ export function useHand(memberIndex, hand, silent = false) {
   }
 
   if (!target) {
-    if (!isSpell) trySmashPropInFront(maxRange);
+    if (!isSpell && !tryHitFrozenMonsterInFront(maxRange, attackType)) {
+      trySmashPropInFront(maxRange);
+    }
     return;
   }
 
@@ -5673,7 +5675,10 @@ export function useWeaponSkill(memberIndex, hand) {
     if (!ws.hideAttackAnim) playAction(attackType, hand, memberIndex, swipeElement);
     if (wsSound) playSoundByUrl(wsSound);
     _dispatchWeaponSkillVFX(ws.vfx, strikeTarget);
-    if (!strikeTarget) return;
+    if (!strikeTarget) {
+      tryHitFrozenMonsterInFront(isRanged ? 4 : 1, attackType);
+      return;
+    }
     const result = attackMonster(strikeTarget.id, m, skillDef, attackType, ammoDef, !!item?.hq);
     _logWeaponSkillHit(m, ws, attackType, result, strikeTarget, true);
     _logAppliedEffects(m.name, result.monsterName || strikeTarget.name, result.stunned, result.appliedEffects);

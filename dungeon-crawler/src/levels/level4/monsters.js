@@ -91,4 +91,27 @@ export const level4Monsters = [
   // Deep SE Obsidian Vault (rows 37–41, cols 38–46)
   _makeDemonSpawn(413, 39, 42,
     { bounds: { minRow: 37, maxRow: 41, minCol: 38, maxCol: 46 }, speed: 0.5, waitTime: 1.8 }),
+
+  // Treasure Goblin — spawns once on Level 4, flees when spotted and vanishes after 60s
+  inst(D.treasureGoblin, 499, 13, 12,
+    asset('/monsters/treasure-goblin/idle.glb'),
+    null, null, 0.45, 0, 0, 4,
+    { bounds: { minRow: 10, maxRow: 16, minCol: 9, maxCol: 15 }, speed: 0.7, waitTime: 1.8 },
+    asset('/monsters/treasure-goblin/dead.glb'),
+    asset('/monsters/treasure-goblin/getting-hit.glb'),
+    asset('/monsters/treasure-goblin/walking.glb')),
+
+  // Cinder Salamander — scurrying near the western vault lair
+  inst(D.cinderSalamander, 497, 23, 9,
+    asset('/monsters/cinder-salamander/idle.glb'),
+    null, null, 0.24, 0, 0, 4,
+    { bounds: { minRow: 20, maxRow: 25, minCol: 6, maxCol: 12 }, speed: 0.8, waitTime: 1.0 },
+    null, null,
+    asset('/monsters/cinder-salamander/walking.glb')),
+
+  // Dungeon Bat — fluttering in the far-east obsidian halls
+  Object.assign(inst(D.dungeonBat, 496, 24, 50,
+    asset('/monsters/dungeon-bat/idle.glb'),
+    null, null, 0.28, 0, 0, 4,
+    { bounds: { minRow: 21, maxRow: 27, minCol: 47, maxCol: 52 }, speed: 0.9, waitTime: 0.8 }), { offsetY: 1.25 }),
 ];

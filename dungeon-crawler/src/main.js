@@ -16,7 +16,7 @@ import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAtta
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
 import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, isCobwebAt, getChestCameraOffset, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
-import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutQuestAudio, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, checkNpcDialogueProximity, setElementFloorSound } from './audio.js';
+import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
 import { initMainMenu } from './main-menu.js';
@@ -289,7 +289,6 @@ setCallbacks({
   moved() {
     drawMinimap();
     updateStatus();
-    checkNpcDialogueProximity(player.gridRow, player.gridCol);
     cancelPartyConfirmDialogueIfFar(player.gridRow, player.gridCol);
     checkFloorPortalStep();
     checkMistPortalStep();
@@ -318,7 +317,6 @@ setCallbacks({
         ]);
       } else {
         setZoneMusic(null);
-        fadeOutQuestAudio();
       }
     } else if (window.currentLevel === 1) {
       const inOgreRoom = player.gridCol >= 3 && player.gridCol <= 8

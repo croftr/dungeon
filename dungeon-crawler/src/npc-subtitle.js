@@ -203,29 +203,27 @@ function _ensureBar() {
   if (!bar) {
     bar = document.createElement('div');
     bar.id = 'npc-subtitle-bar';
-    bar.innerHTML = `<div class="npc-sub-speaker"></div><div class="npc-sub-text"></div>`;
+    bar.innerHTML = `<div class="npc-sub-text"></div>`;
     document.body.appendChild(bar);
   }
   return bar;
 }
 
-function _renderLine(bar, speaker, text) {
-  const speakerEl = bar.querySelector('.npc-sub-speaker');
+function _renderLine(bar, text) {
   const textEl = bar.querySelector('.npc-sub-text');
-  if (speakerEl) speakerEl.textContent = speaker ?? '';
   if (textEl) textEl.textContent = text ? `“${text}”` : '';
 }
 
 /**
  * Display a single NPC narration line in the shared bottom-center parchment bar.
  */
-export function showNpcSubtitle(speaker, text, durationMs = 6000) {
+export function showNpcSubtitle(_speaker, text, durationMs = 6000) {
   if (!text) return;
   const bar = _ensureBar();
   if (!bar) return;
 
   _clearTimers();
-  _renderLine(bar, speaker, text);
+  _renderLine(bar, text);
   bar.classList.add('visible');
 
   if (durationMs > 0) {
@@ -263,18 +261,18 @@ export function showNpcSubtitleForAudio(url, durationSec = null) {
     : (entry.fallbackDurationMs ?? 6000);
 
   if (Array.isArray(entry.cues) && entry.cues.length > 0) {
-    _renderLine(bar, entry.speaker, entry.cues[0].text);
+    _renderLine(bar, entry.cues[0].text);
     bar.classList.add('visible');
 
     for (let i = 1; i < entry.cues.length; i++) {
       const cue = entry.cues[i];
       const timerId = setTimeout(() => {
-        _renderLine(bar, entry.speaker, cue.text);
+        _renderLine(bar, cue.text);
       }, Math.max(0, Math.round(cue.at * 1000)));
       _cueTimers.push(timerId);
     }
   } else if (entry.text) {
-    _renderLine(bar, entry.speaker, entry.text);
+    _renderLine(bar, entry.text);
     bar.classList.add('visible');
   } else {
     return false;

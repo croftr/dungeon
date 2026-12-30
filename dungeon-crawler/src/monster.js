@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
-import { tweenGroup, player, facingDir, triggerCameraFlinch, setPlayerTrapped } from './player.js';
+import { tweenGroup, player, facingDir, triggerCameraFlinch, setPlayerTrapped, isInFrontOfPlayer } from './player.js';
 import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
@@ -26,7 +26,9 @@ import { setInCombat, clearCombat, playCritSound, playActionSound, playHitSound,
 import { addLogEntry } from './battle-log.js';
 import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, showBattleStatsIcon } from './battle-stats.js';
 import { getItemDef } from './items.js';
-import { spawnDroppedItem, isStatueAt, isCobwebAt, spawnCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
+import RINGS_DATA from './data/items/rings.json';
+import NECK_DATA from './data/items/neck.json';
+import { spawnDroppedItem, isStatueAt, isCobwebAt, spawnCorpse, spawnCritterCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
 import { resolveCorpseType } from './corpse-types.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
@@ -2551,6 +2553,10 @@ export function loadMonstersForLevel(scene, level) {
       spawnCorpse(m.gridCol, m.gridRow, [], m.corpseContents, resolveCorpseType(m));
       return;
     }
+    if (!m.alive && m.critterCorpse) {
+      spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9);
+      return;
+    }
     if (!m.alive || m.mesh) return; // skip dead or already loaded
     if (window.easyMode && !m._easyModeApplied) {
       m.hp = Math.ceil(m.hp * 0.5);
@@ -2768,6 +2774,450 @@ function _updateChase(m, dt) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  FLEE  — elusive escape AI for Treasure Goblins
+// ─────────────────────────────────────────────────────────────────────────────
+
+const TREASURE_GOBLIN_SOUNDS = {
+  movePool: [
+    asset('/monsters/treasure-goblin/chuckle1.mp3'),
+    asset('/monsters/treasure-goblin/chuckle2.mp3'),
+    asset('/monsters/treasure-goblin/chuckle3.mp3'),
+    asset('/monsters/treasure-goblin/chink.mp3'),
+  ],
+  spotted: asset('/monsters/treasure-goblin/spotted.mp3'),
+  hitCoins: asset('/monsters/treasure-goblin/hit-coins.mp3'),
+  deathJackpot: asset('/monsters/treasure-goblin/death-jackpot.mp3'),
+  escape: asset('/monsters/treasure-goblin/escape.mp3'),
+};
+
+const CRITTER_SOUNDS = {
+  rat: {
+    movePool: [
+      asset('/monsters/rat/squeak1.mp3'),
+      asset('/monsters/rat/squeak2.mp3'),
+      asset('/monsters/rat/squeak3.mp3'),
+    ],
+    death: asset('/monsters/rat/death-squeak.mp3'),
+    burrow: asset('/monsters/rat/burrow.mp3'),
+  },
+  'crypt-scarab': {
+    movePool: [
+      asset('/monsters/crypt-scarab/move1.mp3'),
+      asset('/monsters/crypt-scarab/move2.mp3'),
+    ],
+    death: asset('/monsters/crypt-scarab/death.mp3'),
+    burrow: asset('/monsters/crypt-scarab/escape.mp3'),
+  },
+  'cave-toad': {
+    movePool: [
+      asset('/monsters/cave-toad/move1.mp3'),
+      asset('/monsters/cave-toad/move2.mp3'),
+    ],
+    death: asset('/monsters/cave-toad/death.mp3'),
+    burrow: asset('/monsters/cave-toad/escape.mp3'),
+  },
+  spiderling: {
+    movePool: [
+      asset('/monsters/spiderling/move1.mp3'),
+      asset('/monsters/spiderling/move2.mp3'),
+    ],
+    death: asset('/monsters/spiderling/death.mp3'),
+    burrow: asset('/monsters/spiderling/escape.mp3'),
+  },
+  'cinder-salamander': {
+    movePool: [
+      asset('/monsters/cinder-salamander/move1.mp3'),
+      asset('/monsters/cinder-salamander/move2.mp3'),
+    ],
+    death: asset('/monsters/cinder-salamander/death.mp3'),
+    burrow: asset('/monsters/cinder-salamander/escape.mp3'),
+  },
+  'frost-mite': {
+    movePool: [
+      asset('/monsters/frost-mite/move1.mp3'),
+      asset('/monsters/frost-mite/move2.mp3'),
+    ],
+    death: asset('/monsters/frost-mite/death.mp3'),
+    burrow: asset('/monsters/frost-mite/escape.mp3'),
+  },
+  'dungeon-bat': {
+    movePool: [
+      asset('/monsters/dungeon-bat/move1.mp3'),
+      asset('/monsters/dungeon-bat/move2.mp3'),
+    ],
+    death: asset('/monsters/dungeon-bat/death.mp3'),
+    burrow: asset('/monsters/dungeon-bat/escape.mp3'),
+  },
+  'mushroom-sprite': {
+    movePool: [
+      asset('/monsters/mushroom-sprite/move1.mp3'),
+      asset('/monsters/mushroom-sprite/move2.mp3'),
+    ],
+    death: asset('/monsters/mushroom-sprite/death.mp3'),
+    burrow: asset('/monsters/mushroom-sprite/escape.mp3'),
+  },
+};
+
+function _getCritterSounds(m) {
+  const key = (m.critterSoundKey || m.name || 'rat').toLowerCase();
+  return CRITTER_SOUNDS[key] || CRITTER_SOUNDS.rat;
+}
+
+const _TREASURE_JEWELRY_POOL = [
+  ...RINGS_DATA.map(r => r.name),
+  ...NECK_DATA.map(n => n.name),
+];
+
+function _randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+/**
+ * Rolls the kill jackpot for a Treasure Goblin:
+ *  - Gold Coins pile (killGoldRange)
+ *  - 1–2 existing rings / pendants
+ *  - 2–4 precious gems (Ruby 40%, Emerald 40%, Diamond 20%)
+ */
+function _rollTreasureGoblinLoot(m) {
+  const loot = [];
+  const [minGold, maxGold] = m.killGoldRange ?? [120, 220];
+  const gold = _randInt(minGold, maxGold);
+  loot.push({ name: 'Gold Coins', quantity: gold });
+
+  const jewMin = m.jewelryDrops?.min ?? 1;
+  const jewMax = m.jewelryDrops?.max ?? 2;
+  const jewCount = _randInt(jewMin, jewMax);
+  for (let i = 0; i < jewCount && _TREASURE_JEWELRY_POOL.length > 0; i++) {
+    const pick = _TREASURE_JEWELRY_POOL[Math.floor(Math.random() * _TREASURE_JEWELRY_POOL.length)];
+    loot.push(pick);
+  }
+
+  const gemMin = m.gemDrops?.min ?? 2;
+  const gemMax = m.gemDrops?.max ?? 4;
+  const gemCount = _randInt(gemMin, gemMax);
+  for (let i = 0; i < gemCount; i++) {
+    const r = Math.random();
+    if (r < 0.4) loot.push('Ruby');
+    else if (r < 0.8) loot.push('Emerald');
+    else loot.push('Diamond');
+  }
+
+  return loot;
+}
+
+function _isFleeCellOpen(nr, nc, m) {
+  if (!isPassable(nr, nc)) return false;
+  if (isStatueAt(nr, nc)) return false;
+  if (!m.passThroughCobwebs && isCobwebAt(nr, nc)) return false;
+  if (_isCellReserved(nr, nc, m.id)) return false;
+  if (nr === player.gridRow && nc === player.gridCol) return false;
+  // Don't flee onto the Level 0 → Level 1 exit threshold
+  if ((m.level ?? 1) === 0 && nr === 13 && nc === 7) return false;
+  return true;
+}
+
+/**
+ * Moves a fleeing Treasure Goblin one cell away from the player.
+ * Scores cardinal neighbors to maximize distance from the player while
+ * avoiding dead-ends and immediate backtracking.
+ */
+function _updateFlee(m, dt) {
+  if (!m.mesh) return;
+
+  if (!m._fs) {
+    m._fs = { moving: false, targetRow: m.gridRow, targetCol: m.gridCol, lastRow: null, lastCol: null };
+  }
+
+  const fs = m._fs;
+  const spd = (m.fleeSpeed ?? 1.35) * CELL;
+
+  if (!fs.moving) {
+    let bestDir = null;
+    let bestScore = -Infinity;
+
+    for (const d of PATROL_DIRECTIONS) {
+      const nr = m.gridRow + d.dr;
+      const nc = m.gridCol + d.dc;
+      if (!_isFleeCellOpen(nr, nc, m)) continue;
+
+      const manhattan = Math.abs(nr - player.gridRow) + Math.abs(nc - player.gridCol);
+      const euclid = Math.hypot(nr - player.gridRow, nc - player.gridCol);
+
+      // Count onward exits from (nr, nc) so the goblin avoids cornering itself
+      let exits = 0;
+      for (const d2 of PATROL_DIRECTIONS) {
+        const er = nr + d2.dr;
+        const ec = nc + d2.dc;
+        if (er === m.gridRow && ec === m.gridCol) continue;
+        if (_isFleeCellOpen(er, ec, m)) exits++;
+      }
+
+      let score = manhattan * 10 + euclid * 2;
+      if (exits >= 2) score += 6;
+      else if (exits === 1) score += 2;
+      else score -= 8;
+
+      if (nr === fs.lastRow && nc === fs.lastCol) score -= 4;
+      score += Math.random() * 1.5;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestDir = { nr, nc };
+      }
+    }
+
+    if (bestDir) {
+      fs.lastRow = m.gridRow;
+      fs.lastCol = m.gridCol;
+      fs.targetRow = bestDir.nr;
+      fs.targetCol = bestDir.nc;
+      fs.moving = true;
+    }
+    return;
+  }
+
+  const targetX = fs.targetCol * CELL + (m.offsetX ?? 0);
+  const targetZ = fs.targetRow * CELL + (m.offsetZ ?? 0);
+  const cur = _moverPos(m);
+  const dx = targetX - cur.x;
+  const dz = targetZ - cur.z;
+  const dist = Math.sqrt(dx * dx + dz * dz);
+
+  if (dist < 0.05) {
+    _setMoverPos(m, targetX, targetZ);
+    m.gridRow = fs.targetRow;
+    m.gridCol = fs.targetCol;
+    fs.moving = false;
+    checkTrapForMonster(m, m.gridRow, m.gridCol);
+  } else {
+    const step = Math.min(spd * dt, dist);
+    _addMoverPos(m, (dx / dist) * step, (dz / dist) * step);
+    _setMoverLookAt(m, targetX, targetZ);
+  }
+}
+
+/**
+ * Vanishes a Treasure Goblin after its escape timer expires: plays the escape
+ * sound, fires golden + arcane sparkle bursts, spins & shrinks the mesh into
+ * thin air, and permanently marks the goblin as gone (no corpse/loot).
+ */
+function _triggerTreasureGoblinEscape(m) {
+  if (!m.alive || m._escaping) return;
+  m._escaping = true;
+  m.escaped = true;
+  m.alive = false;
+  m._fleeing = false;
+  m._escapeTimer = 0;
+
+  playSoundByUrl(TREASURE_GOBLIN_SOUNDS.escape, 0.9);
+  showMessage('The Treasure Goblin cackled and vanished in a flash of gold!');
+
+  if (m.hpLabel) m.hpLabel.visible = false;
+  if (m.hpBarFill) m.hpBarFill.parentElement.style.display = 'none';
+  if (m.sleepLabel) m.sleepLabel.visible = false;
+  if (m.stunLabel) m.stunLabel.visible = false;
+  if (m.entangleLabel) m.entangleLabel.visible = false;
+  if (m.sunderLabel) m.sunderLabel.visible = false;
+  if (m.trappedLabel) m.trappedLabel.visible = false;
+  if (m.blobShadow) m.blobShadow.visible = false;
+  if (_huntersEyeTargetId === m.id) setHuntersEyeTarget(null);
+
+  const mesh = m.mesh;
+  if (!mesh) return;
+
+  createElementalBurst(mesh.position, 0xffd700);
+  createElementalBurst(mesh.position, 0xc070ff);
+
+  const startScale = mesh.scale.x || (m.scale ?? 0.45);
+  const startY = mesh.position.y;
+  const startRotY = mesh.rotation.y;
+  const anim = { t: 0 };
+  let midBurstFired = false;
+
+  new Tween(anim, tweenGroup)
+    .to({ t: 1 }, 850)
+    .easing(Easing.Back.In)
+    .onUpdate(() => {
+      if (!mesh.parent) return;
+      const p = Math.max(0, Math.min(1, anim.t));
+      const s = Math.max(0.001, startScale * (1 - p));
+      mesh.scale.setScalar(s);
+      mesh.rotation.y = startRotY + p * Math.PI * 5;
+      mesh.position.y = startY + Math.sin(p * Math.PI) * 0.35;
+      if (!midBurstFired && p >= 0.5) {
+        midBurstFired = true;
+        createElementalBurst(mesh.position, 0xffd700);
+      }
+    })
+    .onComplete(() => {
+      if (mesh.parent) mesh.parent.remove(mesh);
+      if (m.mesh === mesh) m.mesh = null;
+      m.mixer = null;
+      m.actions = {};
+      m.blobShadow = null;
+    })
+    .start();
+}
+
+/**
+ * Vanishes a critter down a dark burrow hole in the dungeon floor after its
+ * ~60s lifetime expires: opens a dark floor hole under its feet, plays the
+ * burrow sound, tilts & dives the critter down into the hole with a dust puff,
+ * then closes the hole and marks the critter gone.
+ */
+function _triggerCritterBurrow(m) {
+  if (!m.alive || m._escaping) return;
+  m._escaping = true;
+  m.escaped = true;
+  m.alive = false;
+  m._fleeing = false;
+  m._escapeTimer = 0;
+
+  const sounds = _getCritterSounds(m);
+  const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
+  if (cDist <= 8 && sounds.burrow) {
+    playSoundByUrl(sounds.burrow, Math.max(0.25, 0.8 - cDist * 0.06));
+  }
+
+  if (m.hpLabel) m.hpLabel.visible = false;
+  if (m.hpBarFill) m.hpBarFill.parentElement.style.display = 'none';
+  if (m.sleepLabel) m.sleepLabel.visible = false;
+  if (m.stunLabel) m.stunLabel.visible = false;
+  if (m.entangleLabel) m.entangleLabel.visible = false;
+  if (m.sunderLabel) m.sunderLabel.visible = false;
+  if (m.trappedLabel) m.trappedLabel.visible = false;
+  if (m.blobShadow) m.blobShadow.visible = false;
+  if (_huntersEyeTargetId === m.id) setHuntersEyeTarget(null);
+
+  const mesh = m.mesh;
+  if (!mesh || !mesh.parent) return;
+  const parent = mesh.parent;
+  const escapeStyle = m.critterEscapeStyle || 'burrow';
+  const accentColor = m.critterBurrowColor ?? 0x8b7d6b;
+  const startScale = mesh.scale.x || (m.scale ?? 0.22);
+  const startY = mesh.position.y;
+
+  // Variant A: Flying critter (Dungeon Bat) swoops upward into the dark ceiling
+  if (escapeStyle === 'fly_up') {
+    const startRotY = mesh.rotation.y;
+    const fly = { t: 0 };
+    new Tween(fly, tweenGroup)
+      .to({ t: 1 }, 900)
+      .easing(Easing.Quadratic.In)
+      .onUpdate(() => {
+        if (!mesh.parent) return;
+        const p = fly.t;
+        mesh.position.y = startY + p * 3.4;
+        mesh.rotation.y = startRotY + p * Math.PI * 3;
+        mesh.rotation.z = Math.sin(p * Math.PI * 10) * 0.25;
+        mesh.scale.setScalar(Math.max(0.001, startScale * (1 - p * 0.85)));
+      })
+      .onComplete(() => {
+        if (mesh.parent) mesh.parent.remove(mesh);
+        if (m.mesh === mesh) m.mesh = null;
+        m.mixer = null;
+        m.actions = {};
+        m.blobShadow = null;
+      })
+      .start();
+    return;
+  }
+
+  // Variant B: Fungal sprite pops into a harmless glowing spore cloud
+  if (escapeStyle === 'spore_pop') {
+    createElementalBurst(mesh.position, accentColor);
+    createElementalBurst(mesh.position, 0x44ffcc);
+    const pop = { t: 0 };
+    new Tween(pop, tweenGroup)
+      .to({ t: 1 }, 420)
+      .easing(Easing.Back.In)
+      .onUpdate(() => {
+        if (!mesh.parent) return;
+        const p = pop.t;
+        mesh.position.y = startY + Math.sin(p * Math.PI) * 0.28;
+        mesh.scale.setScalar(Math.max(0.001, startScale * (1 - p)));
+      })
+      .onComplete(() => {
+        if (mesh.parent) mesh.parent.remove(mesh);
+        if (m.mesh === mesh) m.mesh = null;
+        m.mixer = null;
+        m.actions = {};
+        m.blobShadow = null;
+      })
+      .start();
+    return;
+  }
+
+  // Variant C (default): Dark burrow hole on the stone floor (with themed rim/particles)
+  const holeGroup = new THREE.Group();
+  holeGroup.position.set(mesh.position.x, 0.025, mesh.position.z);
+  holeGroup.scale.setScalar(0.01);
+
+  const innerHole = new THREE.Mesh(
+    new THREE.CircleGeometry(0.24, 20),
+    new THREE.MeshBasicMaterial({ color: 0x050406, side: THREE.DoubleSide })
+  );
+  innerHole.rotation.x = -Math.PI / 2;
+  holeGroup.add(innerHole);
+
+  const rimRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.30, 20),
+    new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+  );
+  rimRing.rotation.x = -Math.PI / 2;
+  rimRing.position.y = 0.002;
+  holeGroup.add(rimRing);
+
+  parent.add(holeGroup);
+  createElementalBurst(mesh.position, accentColor);
+
+  // 1. Open hole
+  const holeState = { s: 0.01 };
+  new Tween(holeState, tweenGroup)
+    .to({ s: 1.0 }, 200)
+    .easing(Easing.Quadratic.Out)
+    .onUpdate(() => holeGroup.scale.setScalar(holeState.s))
+    .start();
+
+  // 2. Tilt critter nose-down and dive into the hole
+  const dive = { t: 0 };
+  new Tween(dive, tweenGroup)
+    .to({ t: 1 }, 580)
+    .delay(120)
+    .easing(Easing.Quadratic.In)
+    .onUpdate(() => {
+      if (!mesh.parent) return;
+      const p = dive.t;
+      mesh.rotation.x = p * Math.PI * 0.45;
+      mesh.position.y = startY - p * 0.35;
+      mesh.scale.setScalar(Math.max(0.001, startScale * (1 - p * 0.92)));
+    })
+    .onComplete(() => {
+      if (mesh.parent) mesh.parent.remove(mesh);
+      if (m.mesh === mesh) m.mesh = null;
+      m.mixer = null;
+      m.actions = {};
+      m.blobShadow = null;
+
+      // 3. Close and dispose burrow hole
+      const closeState = { s: 1.0 };
+      new Tween(closeState, tweenGroup)
+        .to({ s: 0.01 }, 320)
+        .easing(Easing.Quadratic.In)
+        .onUpdate(() => holeGroup.scale.setScalar(closeState.s))
+        .onComplete(() => {
+          if (holeGroup.parent) holeGroup.parent.remove(holeGroup);
+          innerHole.geometry.dispose();
+          innerHole.material.dispose();
+          rimRing.geometry.dispose();
+          rimRing.material.dispose();
+        })
+        .start();
+    })
+    .start();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  ANIMATION  (called every frame from main.js)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -2894,6 +3344,46 @@ export function updateMonsters(dt, playerCamera, scene) {
       }
     }
 
+    // ── Treasure Goblin ambient / fleeing chuckles & coin-bag chink ───────────
+    if (m.behavior === 'treasure_goblin') {
+      const now = performance.now();
+      if (m._nextChinkAt == null) m._nextChinkAt = now + 2000 + Math.random() * 3000;
+      if (now >= m._nextChinkAt) {
+        const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
+        if (cDist <= 7) {
+          const pool = TREASURE_GOBLIN_SOUNDS.movePool;
+          let idx = Math.floor(Math.random() * pool.length);
+          if (pool.length > 1 && idx === m._lastMoveSoundIdx) {
+            idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+          }
+          m._lastMoveSoundIdx = idx;
+          const vol = Math.max(0.25, 0.8 - cDist * 0.07);
+          playSoundByUrl(pool[idx], vol);
+        }
+        m._nextChinkAt = now + (m._fleeing ? (2400 + Math.random() * 1800) : (4200 + Math.random() * 3200));
+      }
+    }
+
+    // ── Critter ambient / scurrying squeaks ───────────────────────────────────
+    if (m.behavior === 'critter') {
+      const now = performance.now();
+      if (m._nextChinkAt == null) m._nextChinkAt = now + 1800 + Math.random() * 2600;
+      if (now >= m._nextChinkAt) {
+        const cDist = Math.max(Math.abs(m.gridRow - player.gridRow), Math.abs(m.gridCol - player.gridCol));
+        if (cDist <= 6) {
+          const pool = _getCritterSounds(m).movePool;
+          let idx = Math.floor(Math.random() * pool.length);
+          if (pool.length > 1 && idx === m._lastMoveSoundIdx) {
+            idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+          }
+          m._lastMoveSoundIdx = idx;
+          const vol = Math.max(0.2, 0.7 - cDist * 0.08);
+          playSoundByUrl(pool[idx], vol);
+        }
+        m._nextChinkAt = now + (m._fleeing ? (2200 + Math.random() * 1800) : (3800 + Math.random() * 3000));
+      }
+    }
+
     // ── Process active status effects (poison ticks, stat debuffs, etc.) ──
     let isAsleep = false;
     if (m.activeDebuffs?.length) {
@@ -2936,8 +3426,56 @@ export function updateMonsters(dt, playerCamera, scene) {
 
     // Monsters detect characters only within 1 grid square and when facing them.
     // Unseen cloaks the party — monsters cannot detect or engage them.
+    const isTreasureGoblin = m.behavior === 'treasure_goblin';
+    const isCritter = m.behavior === 'critter';
     const aggroRange = m.aggroRange ?? 2;
-    if (!isSuppressed && !isPartyUnseen() && !m.engaged && (m.name !== 'Training Dummy' || m.combatMode) && distRow <= aggroRange && distCol <= aggroRange) {
+    if (isTreasureGoblin) {
+      if (!isSuppressed && !isPartyUnseen() && !m._fleeing && distRow <= aggroRange && distCol <= aggroRange) {
+        if (_hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
+          m._fleeing = true;
+          if (m._escapeTimer == null) m._escapeTimer = m.escapeDurationSec ?? 60;
+          playSoundByUrl(TREASURE_GOBLIN_SOUNDS.spotted, 0.8);
+          showMessage('A Treasure Goblin spotted you and bolted!');
+        }
+      }
+      if (isPartyUnseen() && m._fleeing) {
+        m._fleeing = false;
+      }
+      // Once alerted, the Treasure Goblin will vanish after ~60 seconds.
+      if (m._escapeTimer != null && !m._escaping) {
+        m._escapeTimer -= dt;
+        if (m._escapeTimer <= 15 && !m._escapeWarned) {
+          m._escapeWarned = true;
+          showMessage('The Treasure Goblin is about to vanish!');
+        }
+        if (m._escapeTimer <= 0) {
+          _triggerTreasureGoblinEscape(m);
+          return;
+        }
+      }
+    } else if (isCritter) {
+      // Start the ~60s burrow countdown once the party is nearby
+      if (m._escapeTimer == null && distRow <= 8 && distCol <= 8) {
+        m._escapeTimer = m.escapeDurationSec ?? 60;
+      }
+      if (!isSuppressed && !isPartyUnseen() && !m._fleeing && distRow <= aggroRange && distCol <= aggroRange) {
+        if (_hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
+          m._fleeing = true;
+          const pool = _getCritterSounds(m).movePool;
+          playSoundByUrl(pool[Math.floor(Math.random() * pool.length)], 0.7);
+        }
+      }
+      if (isPartyUnseen() && m._fleeing) {
+        m._fleeing = false;
+      }
+      if (m._escapeTimer != null && !m._escaping) {
+        m._escapeTimer -= dt;
+        if (m._escapeTimer <= 0) {
+          _triggerCritterBurrow(m);
+          return;
+        }
+      }
+    } else if (!isSuppressed && !isPartyUnseen() && !m.engaged && (m.name !== 'Training Dummy' || m.combatMode) && distRow <= aggroRange && distCol <= aggroRange) {
       if (_hasLineOfSight(m.gridRow, m.gridCol, player.gridRow, player.gridCol)) {
         let seesPlayer = true;
         if (m.mesh && playerPos) {
@@ -2979,7 +3517,8 @@ export function updateMonsters(dt, playerCamera, scene) {
     // patrol monsters only turn to face the player once they are adjacent.
     // Suppressed (sleeping) monsters don't track the player, and procedural
     // attackers lock facing mid-lunge so lookAt doesn't zero out their pitch.
-    if (!isSuppressed && !m._procAttacking && m.mesh && playerCamera && m.lookAtPlayer && ((!m.patrol && m.engaged) || inRange)) {
+    // Fleeing Treasure Goblins and Critters keep facing their escape direction.
+    if (!isSuppressed && !m._procAttacking && !((isTreasureGoblin || isCritter) && m._fleeing) && m.mesh && playerCamera && m.lookAtPlayer && ((!m.patrol && m.engaged) || inRange)) {
       m.lookAtPlayer(playerCamera.position);
     }
 
@@ -3005,8 +3544,61 @@ export function updateMonsters(dt, playerCamera, scene) {
     // Suppressed (sleeping) monsters cannot chase or patrol.
     // Trapped monsters are immobilised until trappedUntil expires.
     const isTrapped = m.trappedUntil && performance.now() < m.trappedUntil;
+    const isStunned = m.stunUntil && performance.now() < m.stunUntil;
     let isMoving = false;
-    if (!inRange && !isSuppressed && !isTrapped) {
+    if (isTreasureGoblin || isCritter) {
+      if (!isSuppressed && !isTrapped && !isStunned) {
+        if (m._fleeing) {
+          // Fleeing Treasure Goblins & Critters keep running even when adjacent!
+          _updateFlee(m, dt);
+          if (m._fs && m._fs.moving) isMoving = true;
+        } else if (!inRange && m.patrol) {
+          _updatePatrol(m, dt);
+          if (m._ps && m._ps.moving) isMoving = true;
+        }
+      }
+      // Procedural motion for critters (hovering bats, hopping toads, waddling sprites, scurrying beetles/spiders)
+      if (isCritter && m.mesh && (!m.actions.walk || m.critterMotion === 'hover')) {
+        m._procClock = (m._procClock ?? Math.random() * 10) + dt;
+        const motion = m.critterMotion || 'scurry';
+        if (m._baseY == null) m._baseY = m.offsetY ?? m.mesh.position.y;
+        const baseY = m._baseY;
+        if (motion === 'hover') {
+          const speedMult = isMoving ? 14 : 9;
+          const phase = m._procClock * speedMult;
+          m.mesh.position.y = baseY + Math.sin(phase) * 0.12;
+          m.mesh.rotation.z = Math.sin(phase * 0.7) * (isMoving ? 0.18 : 0.08);
+          m.mesh.rotation.x = isMoving ? 0.15 : 0.04;
+        } else if (motion === 'hop') {
+          if (isMoving) {
+            const phase = m._procClock * 10;
+            m.mesh.position.y = baseY + Math.abs(Math.sin(phase)) * 0.18;
+            m.mesh.rotation.x = Math.cos(phase) * 0.18;
+          } else {
+            m.mesh.position.y = baseY;
+            m.mesh.rotation.x *= 0.8;
+          }
+        } else if (motion === 'waddle') {
+          if (isMoving) {
+            const phase = m._procClock * 13;
+            m.mesh.position.y = baseY + Math.abs(Math.sin(phase)) * 0.06;
+            m.mesh.rotation.z = Math.sin(phase) * 0.16;
+          } else {
+            m.mesh.position.y = baseY;
+            m.mesh.rotation.z *= 0.8;
+          }
+        } else {
+          if (isMoving) {
+            const phase = m._procClock * 18;
+            m.mesh.position.y = baseY + Math.abs(Math.sin(phase)) * 0.03;
+            m.mesh.rotation.z = Math.sin(phase) * 0.08;
+          } else {
+            m.mesh.position.y = baseY;
+            m.mesh.rotation.z *= 0.8;
+          }
+        }
+      }
+    } else if (!inRange && !isSuppressed && !isTrapped) {
       if (m.engaged && m.name !== 'Training Dummy') {
         // Combat has started — chase the player
         _updateChase(m, dt);
@@ -3134,7 +3726,8 @@ export function updateMonsters(dt, playerCamera, scene) {
     // Proximity attack logic: if player is adjacent, attack them periodically.
     // Suppressed (sleeping) monsters cannot attack but still mark combat engaged.
     // Unseen cloaks the party — monsters cannot detect or engage even at proximity.
-    if (inRange && !isPartyUnseen() && (m.name !== 'Training Dummy' || m.combatMode)) {
+    // Treasure Goblins and Critters never fight back or lock the party in combat.
+    if (!isTreasureGoblin && !isCritter && inRange && !isPartyUnseen() && (m.name !== 'Training Dummy' || m.combatMode)) {
       m.engaged = true;
       if (m.name !== 'Training Dummy' || m.drainStamina) setInCombat();
       // New fight starting — clear Hunter's Eye panel if previous target is dead
@@ -3497,6 +4090,42 @@ function _getImpactDelayMs(attackType, m) {
   return 250;
 }
 
+function _playFrozenHitSound(m, attackType = null) {
+  const delay = _getImpactDelayMs(attackType, m);
+  setTimeout(() => {
+    if (!m.mesh) return;
+    if (m.physicalHitSound) {
+      playSoundByUrl(m.physicalHitSound, 0.7);
+    } else {
+      playHitSound();
+    }
+  }, delay);
+}
+
+/**
+ * Called on a physical weapon attack when no active monster is targeted.
+ * If a frozen monster (e.g. a dormant Iron Warden statue) occupies a cell
+ * directly in front of the player within maxRange on the current level,
+ * plays its physical hit sound (e.g. iron clang) without dealing damage or
+ * starting combat. Returns true if a frozen monster was hit.
+ */
+export function tryHitFrozenMonsterInFront(maxRange = 1, attackType = null) {
+  const currentLevel = window.currentLevel ?? 0;
+  const inFront = monsters.filter(t =>
+    t.alive && t._frozen &&
+    (t.level ?? 1) === currentLevel &&
+    isInFrontOfPlayer(t.gridRow, t.gridCol, maxRange)
+  );
+  if (inFront.length === 0) return false;
+  const closest = inFront.reduce((best, t) => {
+    const td = Math.abs(t.gridRow - player.gridRow) + Math.abs(t.gridCol - player.gridCol);
+    const bd = Math.abs(best.gridRow - player.gridRow) + Math.abs(best.gridCol - player.gridCol);
+    return td < bd ? t : best;
+  });
+  _playFrozenHitSound(closest, attackType);
+  return true;
+}
+
 export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, killer = null, elementalBreakdown = null, spellElement = null, subSlot = null, aoe = false, isWeaponSkill = false) {
   const m = monsters.find((x) => x.id === monsterId && x.alive);
   if (!m) return { hit: false, damage: 0, killed: false, monsterHp: 0 };
@@ -3532,9 +4161,9 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
   }
 
   // Frozen monsters (statues) absorb hits without taking damage.
-  // Play the iron-clang hit sound to give physical feedback, then bail.
+  // Play the monster's physical hit sound (e.g. iron clang) to give physical feedback, then bail.
   if (m._frozen) {
-    setTimeout(() => { if (m.mesh) playHitSound(); }, 250);
+    _playFrozenHitSound(m, attackType);
     return { hit: false, damage: 0, killed: false, monsterHp: m.hp };
   }
 
@@ -3704,13 +4333,49 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
 
     if (_huntersEyeTargetId === m.id) _renderHuntersEyeHud(m);
 
-    if (m.name !== 'Training Dummy' || m.drainStamina) {
+    const isTreasureGoblinHit = m.behavior === 'treasure_goblin';
+    const isCritterHit = m.behavior === 'critter';
+    if (isTreasureGoblinHit) {
+      m._fleeing = true;
+      if (m._escapeTimer == null) m._escapeTimer = m.escapeDurationSec ?? 60;
+      if (damage > 0) {
+        const [minHitGold, maxHitGold] = m.hitGoldRange ?? [15, 35];
+        const hitGold = _randInt(minHitGold, maxHitGold);
+        addGold(hitGold);
+        if (m.mesh) createElementalBurst(m.mesh.position, 0xffd700);
+        if (!killedByThisHit) {
+          playSoundByUrl(TREASURE_GOBLIN_SOUNDS.hitCoins, 0.85);
+          showMessage(`+${hitGold}g spilled from the Treasure Goblin!`);
+        }
+      }
+    } else if (isCritterHit) {
+      // Critters never lock the party in combat
+    } else if (m.name !== 'Training Dummy' || m.drainStamina) {
       setInCombat();
     }
 
     if (killedByThisHit) {
       if (!getInRangeMonster()) clearCombat();
-      if (_isBossMonster(m)) {
+      if (isCritterHit) {
+        const sounds = _getCritterSounds(m);
+        if (sounds.death) playSoundByUrl(sounds.death, 0.9);
+        if (m.hpBarFill) m.hpBarFill.parentElement.style.display = 'none';
+        if (m.blobShadow) m.blobShadow.visible = false;
+        if (m.mesh) {
+          if (m.mesh.parent) m.mesh.parent.remove(m.mesh);
+          m.mesh = null;
+        }
+        m.mixer = null;
+        m.actions = {};
+        m.critterCorpse = true;
+        spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9);
+        return;
+      }
+      if (isTreasureGoblinHit) {
+        playSoundByUrl(TREASURE_GOBLIN_SOUNDS.deathJackpot, 0.95);
+        if (m.mesh) createElementalBurst(m.mesh.position, 0xffd700);
+        showMessage('Treasure Goblin slain! Loot its hoard!');
+      } else if (_isBossMonster(m)) {
         playSoundByUrl(asset('/sounds/boss/boss-victory.mp3'), 0.9, 1.0);
       } else {
         playActionSound('death');
@@ -3723,6 +4388,9 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
       // so the corpse holds one item pile for all four mushrooms.
       const isQuartetDeath = m.formation === 'quartet' && Array.isArray(m.members);
       const droppedItems = isQuartetDeath ? (m._accumulatedDrops || []) : [];
+      if (isTreasureGoblinHit && !m.noDrops) {
+        droppedItems.push(..._rollTreasureGoblinLoot(m));
+      }
       if (!isQuartetDeath && m.drops && m.drops.length > 0 && !m.noDrops) {
         if (window.arenaState.active) {
           // Drop gold scaled by arena tier (1-100 at tier 1, up to 1-100*tier)
@@ -5294,6 +5962,9 @@ export function captureMonsterState() {
       activeDebuffs: m.activeDebuffs ? JSON.parse(JSON.stringify(m.activeDebuffs)) : [],
       awakeningUsed: !!m._awakeningUsed,
       easyModeApplied: !!m._easyModeApplied,
+      escaped: !!m.escaped,
+      escapeTimer: m._escapeTimer ?? null,
+      critterCorpse: !!m.critterCorpse,
       // Dropped-item loot left on a dead monster's corpse. Stored here so a
       // saved corpse re-spawns with the same contents on reload. Null if the
       // corpse was already fully looted or never had drops.
@@ -5341,6 +6012,11 @@ export function restoreMonsterState(data) {
       m.activeDebuffs = Array.isArray(s.activeDebuffs) ? s.activeDebuffs : [];
       if (s.awakeningUsed) m._awakeningUsed = true;
       if (s.easyModeApplied) m._easyModeApplied = true;
+      m.escaped = !!s.escaped;
+      m._escapeTimer = typeof s.escapeTimer === 'number' ? s.escapeTimer : null;
+      m._escapeWarned = m._escapeTimer != null && m._escapeTimer <= 15;
+      m._escaping = false;
+      m.critterCorpse = !!s.critterCorpse;
       m.corpseContents = Array.isArray(s.corpseContents) ? s.corpseContents : null;
       // Restore per-sub state for quartet formations. The fresh init step
       // already populated m.members at module load; we overwrite from save.
@@ -5356,8 +6032,10 @@ export function restoreMonsterState(data) {
       }
       // Combat scratch state is ephemeral — start fresh.
       m.engaged = false;
+      m._fleeing = false;
       m._ps = null;
       m._cs = null;
+      m._fs = null;
     }
   }
 }

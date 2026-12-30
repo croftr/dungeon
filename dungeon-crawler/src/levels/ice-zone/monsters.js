@@ -37,4 +37,9 @@ export const iceZoneMonsters = [
   _iceMushroom(7103, 7, 5),
   _iceMushroom(7104, 9, 9),
   _iceMushroom(7105, 10, 7),
+  // Frost Mite critter — skittering across the glacial hall
+  inst(D.frostMite, 7199, 3, 7,
+    asset('/monsters/frost-mite/idle.glb'),
+    null, null, 0.20, 0, 0, ICE_ZONE_LEVEL,
+    { bounds: { minRow: 2, maxRow: 10, minCol: 3, maxCol: 11 }, speed: 0.8, waitTime: 1.0 }),
 ];

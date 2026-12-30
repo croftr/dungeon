@@ -47,4 +47,11 @@ export const flameZoneMonsters = [
   // Inferno Warlords — guarding the fire chests in the inner sanctum (behind the gate)
   _infernoWarlord(7010, 2, 6),
   _infernoWarlord(7011, 2, 8),
+  // Cinder Salamander critter — scurrying through the volcanic sanctum
+  inst(D.cinderSalamander, 7099, 3, 6,
+    asset('/monsters/cinder-salamander/idle.glb'),
+    null, null, 0.24, 0, 0, FLAME_ZONE_LEVEL,
+    { bounds: { minRow: 2, maxRow: 9, minCol: 2, maxCol: 12 }, speed: 0.8, waitTime: 1.0 },
+    null, null,
+    asset('/monsters/cinder-salamander/walking.glb')),
 ];

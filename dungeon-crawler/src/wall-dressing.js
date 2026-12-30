@@ -65,8 +65,8 @@ export const WALL_DRESSING_DEFS = {
     model: '/items/props/wall-dressing/wall-roots.glb',
     targetHeight: 1.50,
     depthScale: 0.22,
-    anchorY: 'center',
-    mountY: 1.12,
+    anchorY: 'floor',
+    mountY: 0,
     embedFraction: 0.28,
   },
   banner: {
@@ -478,18 +478,20 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
     placeItem('rubble', r, c, face, { allowStack: true });
   };
 
-  // Paired single-face vignette: creeping roots above a small pile of rubble
+  // Paired single-face vignette: creeping roots growing from floor behind a rubble pile
   const placeRootsWithRubble = (r, c, face) => {
-    placeItem('roots', r, c, face, { overrides: { mountY: 1.24 } });
+    placeItem('roots', r, c, face);
     placeItem('rubble', r, c, face, { allowStack: true });
   };
+
+  const allowRoots = level !== 0;
 
   const STANDALONE_DEAD_END_POOL = [
     ['banner', 2.4],
     ['grate', 1.8],
     ['grateThin', 1.8],
     ['chains', 2.0],
-    ['roots', 1.6],
+    ...(allowRoots ? [['roots', 1.6]] : []),
     ['rubble', 1.2],
   ];
 
@@ -498,7 +500,7 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
     ['chains', 1.8],
     ['grate', 1.4],
     ['grateThin', 1.5],
-    ['roots', 1.5],
+    ...(allowRoots ? [['roots', 1.5]] : []),
     ['rubble', 1.3],
     ['banner', 1.4],
   ];
@@ -575,7 +577,7 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
     const roll = rng();
     if (roll < 0.25) {
       placeGrateWithRubble(cand.r, cand.c, cand.face);
-    } else if (roll < 0.42) {
+    } else if (allowRoots && roll < 0.42) {
       placeRootsWithRubble(cand.r, cand.c, cand.face);
     } else if (roll < 0.60 && canPlaceTorch(wx, wz)) {
       placeItem('torch', cand.r, cand.c, cand.face);
@@ -637,8 +639,8 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
     if (styleRoll < 0.18) {
       // Paired grate + rubble below it
       placeGrateWithRubble(cand.r, cand.c, cand.face);
-    } else if (styleRoll < 0.30) {
-      // Paired creeping roots + rubble below it
+    } else if (allowRoots && styleRoll < 0.30) {
+      // Paired creeping roots + rubble at the base
       placeRootsWithRubble(cand.r, cand.c, cand.face);
     } else if (styleRoll < 0.44 && canPlaceTorch(wx, wz)) {
       // Occasional flickering wall torch

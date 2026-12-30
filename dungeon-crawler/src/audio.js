@@ -1000,8 +1000,8 @@ export function getItemSoundUrl(itemName, slot = '') {
     return ITEM_SOUNDS['essence'];
   }
 
-  // 9. Jewelry (rings & neck)
-  if (isJewelry(itemName)) {
+  // 9. Jewelry & gemstones (rings, neck, precious gems)
+  if (isJewelry(itemName) || lowerName === 'ruby' || lowerName === 'emerald' || lowerName === 'diamond') {
     return asset('/sounds/actions/jewelary.mp3');
   }
 
