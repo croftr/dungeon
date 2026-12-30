@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { changeMapArray, CELL, cellToWorld } from '../src/map.js';
-import { addChest, getChestCameraOffset, clearObjects } from '../src/objects.js';
+import { addChest, addWeaponRack, addSpellCabinet, getChestCameraOffset, clearObjects } from '../src/objects.js';
 import { initPlayer, setCallbacks, playerWorldPos, moveForward, player, tweenGroup } from '../src/player.js';
 
 // Small synthetic map:
@@ -109,6 +109,33 @@ describe('wall-chest half-square camera standoff', () => {
     tweenGroup.update(performance.now() + 2000);
     expect(player.gridRow).toBe(2);
     expect(camera.position.z).toBe(startWorld.z);
+
+    clearObjects(noopScene);
+  });
+
+  it('registers half-cell standoff for weapon racks and spell cabinets using wall offset direction', () => {
+    changeMapArray(TEST_MAP);
+    clearObjects(noopScene);
+
+    // Weapon rack against East wall with rotY=+PI/2 and offsetX=+0.65 (symmetric rack orientation)
+    addWeaponRack(noopScene, noopLoader, 3, 2, Math.PI / 2, 0.65, 0, ['Iron Sword']);
+    expect(getChestCameraOffset(2, 3)).toEqual({ dx: -CELL * 0.5, dz: 0 });
+
+    // Weapon rack against West wall with rotY=-PI/2 and offsetX=-0.75
+    addWeaponRack(noopScene, noopLoader, 1, 2, -Math.PI / 2, -0.75, 0, ['Iron Sword']);
+    expect(getChestCameraOffset(2, 1)).toEqual({ dx: CELL * 0.5, dz: 0 });
+
+    // Spell cabinet against North wall with dominant offsetZ=-1.0 and side offsetX=0.45
+    addSpellCabinet(noopScene, noopLoader, 2, 1, 0, 0.45, -1.0, ['Scroll of Fireball']);
+    expect(getChestCameraOffset(1, 2)).toEqual({ dx: 0, dz: CELL * 0.5 });
+
+    // Spell cabinet against South wall
+    addSpellCabinet(noopScene, noopLoader, 2, 3, Math.PI, 0, 0.7, ['Scroll of Heal']);
+    expect(getChestCameraOffset(3, 2)).toEqual({ dx: 0, dz: -CELL * 0.5 });
+
+    // Weapon rack in 1-tile-wide corridor (walls N and S) must not offset into opposite wall
+    addWeaponRack(noopScene, noopLoader, 2, 5, 0, 0, -0.7, ['Iron Sword']);
+    expect(getChestCameraOffset(5, 2)).toBeNull();
 
     clearObjects(noopScene);
   });

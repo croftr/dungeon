@@ -166,6 +166,7 @@ const _state = {
   level1OgreGateLocked: false,
   level1ShrineGateOpened: false,
   level1SarcophagusRoomGateOpened: false,
+  heroDoorUnlocked: false,        // Hall of Heroes door on Level 0 — sealed until future unlock quest
 };
 
 // Scene/THREE refs — transient, NOT saved.
@@ -309,31 +310,44 @@ export function getChestCameraOffset(r, c) {
     return _chestCameraOffsets.get(`${r},${c}`) ?? null;
 }
 
-function _registerChestCameraOffset(col, row, rotY, offsetX, offsetZ) {
+function _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ, { preferOffset = false } = {}) {
     const gridRow = Math.round(row);
     const gridCol = Math.round(col);
     let frontDc = Math.round(Math.sin(rotY));
     let frontDr = Math.round(Math.cos(rotY));
 
-    // Only apply to cardinal orientations
-    if (Math.abs(frontDc) + Math.abs(frontDr) !== 1) return;
-
-    // Fractional-coord wall-huggers (e.g. Starter Stash at col=13.4 against east wall):
-    // if the fractional coordinate pushes the container against an impassable wall,
-    // orient the standoff away from that wall.
-    const fracCol = col - gridCol;
-    const fracRow = row - gridRow;
-    if (Math.abs(fracCol) > 0.2) {
-        const wallDir = Math.sign(fracCol);
-        if (!isPassable(gridRow, gridCol + wallDir) && isPassable(gridRow, gridCol - wallDir)) {
-            frontDc = -wallDir;
+    if (preferOffset && (Math.abs(offsetX) > 0.2 || Math.abs(offsetZ) > 0.2)) {
+        // Weapon racks and spell cabinets are always pushed toward their backing
+        // wall via offsetX/offsetZ (and symmetric racks can have either +/-PI/2
+        // rotY on E/W walls), so derive the front direction from the dominant offset.
+        if (Math.abs(offsetX) >= Math.abs(offsetZ)) {
+            frontDc = -Math.sign(offsetX);
             frontDr = 0;
-        }
-    } else if (Math.abs(fracRow) > 0.2) {
-        const wallDir = Math.sign(fracRow);
-        if (!isPassable(gridRow + wallDir, gridCol) && isPassable(gridRow - wallDir, gridCol)) {
+        } else {
             frontDc = 0;
-            frontDr = -wallDir;
+            frontDr = -Math.sign(offsetZ);
+        }
+    } else {
+        // Only apply to cardinal orientations
+        if (Math.abs(frontDc) + Math.abs(frontDr) !== 1) return;
+
+        // Fractional-coord wall-huggers (e.g. Starter Stash at col=13.4 against east wall):
+        // if the fractional coordinate pushes the container against an impassable wall,
+        // orient the standoff away from that wall.
+        const fracCol = col - gridCol;
+        const fracRow = row - gridRow;
+        if (Math.abs(fracCol) > 0.2) {
+            const wallDir = Math.sign(fracCol);
+            if (!isPassable(gridRow, gridCol + wallDir) && isPassable(gridRow, gridCol - wallDir)) {
+                frontDc = -wallDir;
+                frontDr = 0;
+            }
+        } else if (Math.abs(fracRow) > 0.2) {
+            const wallDir = Math.sign(fracRow);
+            if (!isPassable(gridRow + wallDir, gridCol) && isPassable(gridRow - wallDir, gridCol)) {
+                frontDc = 0;
+                frontDr = -wallDir;
+            }
         }
     }
 
@@ -341,8 +355,8 @@ function _registerChestCameraOffset(col, row, rotY, offsetX, offsetZ) {
     const pushedBack = (frontDr !== 0 && offsetZ * frontDr < -0.2) ||
                        (frontDc !== 0 && offsetX * frontDc < -0.2);
 
-    // Require the chest to sit against a wall (or pushed to its cell's back edge)
-    // AND the cell in front of the chest to be passable so the camera never shifts
+    // Require the container to sit against a wall (or pushed to its cell's back edge)
+    // AND the cell in front of it to be passable so the camera never shifts
     // into an opposite wall in a 1-tile-wide corridor.
     if ((backWall || pushedBack) && isPassable(gridRow + frontDr, gridCol + frontDc)) {
         _chestCameraOffsets.set(`${gridRow},${gridCol}`, {
@@ -1554,8 +1568,14 @@ export function initObjects(scene, camera) {
             } else if (obj.userData.isHeroDoor) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                const doorTarget = obj.userData.targetLevel ?? 5;
+                const isSealed = doorTarget === 5 && !_state.heroDoorUnlocked;
                 if (distRow <= 1 && distCol <= 1) {
-                    const doorTarget = obj.userData.targetLevel ?? 5;
+                    if (isSealed) {
+                        playSoundByUrl('/sounds/actions/hero-door-sealed.mp3', 0.8);
+                        showMessage("A surge of arcane energy repels your hand — the door to the Hall of Heroes is magically sealed.");
+                        break;
+                    }
                     const doorMsg = doorTarget === 0
                         ? "You step back through the hero's door..."
                         : "You push open the great hero's door...";
@@ -1567,7 +1587,9 @@ export function initObjects(scene, camera) {
                         if (window.loadLevel) window.loadLevel(doorTarget);
                     }
                 } else {
-                    showMessage("An ornate door stands before you. Approach to enter.");
+                    showMessage(isSealed
+                        ? "An ornate door hums with a faint magical seal. Step closer to inspect it."
+                        : "An ornate door stands before you. Approach to enter.");
                 }
                 break;
             } else if (obj.userData.isMistPortal) {
@@ -2736,7 +2758,7 @@ export function addChest(scene, loader, col, row, rotY, offsetZ = 0, contents = 
     const persistenceKey = `${keyPrefix}:${window.currentLevel},${col},${row}${offsetSuffix}`;
 
     if (interactive) {
-        _registerChestCameraOffset(col, row, rotY, offsetX, offsetZ);
+        _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ);
         if (isStarterStash && _persistedStarterStashItems !== null) {
             contents = [..._persistedStarterStashItems];
         } else if (_containerContentsPersistence.hasOwnProperty(persistenceKey)) {
@@ -5101,7 +5123,8 @@ function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, sh
 
 
 
-function addWeaponRack(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, contents = []) {
+export function addWeaponRack(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, contents = []) {
+    _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ, { preferOffset: true });
     const persistenceKey = `rack:${window.currentLevel},${col},${row}`;
     if (_containerContentsPersistence[persistenceKey]) {
         contents = _containerContentsPersistence[persistenceKey];
@@ -5154,7 +5177,8 @@ function addWeaponRack(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, 
     });
 }
 
-function addSpellCabinet(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, contents = []) {
+export function addSpellCabinet(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, contents = []) {
+    _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ, { preferOffset: true });
     const persistenceKey = `cabinet:${window.currentLevel},${col},${row}`;
     if (_containerContentsPersistence[persistenceKey]) {
         contents = _containerContentsPersistence[persistenceKey];
@@ -8073,6 +8097,7 @@ export function getWorldFlags() {
 export function setLevel1HoleRoomSpawned(val) { _state.level1HoleRoomSpawned = val; }
 export function setStanceNpcDeparted(val) { _state.stanceNpcDeparted = val; }
 export function setScrollNpcDeparted(val) { _state.scrollNpcDeparted = val; }
+export function setHeroDoorUnlocked(val) { _state.heroDoorUnlocked = !!val; }
 
 /** Restores gate/portal flags. Call BEFORE spawnObjectsForLevel(). */
 export function setWorldFlags(flags) {

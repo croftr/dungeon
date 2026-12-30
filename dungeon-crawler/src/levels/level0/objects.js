@@ -1,5 +1,6 @@
 import { asset } from '../../assets.js';
 import { CELL } from '../../map.js';
+import { addSanctuaryThreshold } from '../sanctuary-threshold.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  LEVEL 0 – The Starter Room
@@ -73,6 +74,10 @@ export function spawnLevel0Objects(ctx) {
     // ── Starter gate (portcullis) — closed until party is confirmed ───────────
     const starterGate = addPortcullis(group, loader, 8, 13, Math.PI / 2, starterGateOpened);
     setStarterGate(starterGate);
+
+    // ── Threshold mist & flanking wall torches over black wall (col 6, row 13) ─
+    // Mirrors the Level 1 return threshold; starterGate already occupies col 8.
+    addSanctuaryThreshold(group, loader, 6, 13, 'east', { includePortcullis: false });
 
     // ── Party Confirm NPC — skip if gate was already opened ───────────────────
     if (!starterGateOpened) {

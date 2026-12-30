@@ -2,6 +2,7 @@ import { CELL } from '../../map.js';
 import { asset } from '../../assets.js';
 import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addSwirlPortal } from '../swirl-portal.js';
+import { addSanctuaryThreshold } from '../sanctuary-threshold.js';
 import { addBreakablePropPreset } from '../breakable-props.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,6 +34,11 @@ export function spawnLevel1Objects(ctx) {
         monsterNpcSaved,
         interactables,
     } = ctx;
+
+    // ── Return Threshold to Level 0 (east end of entry corridor, col 23, row 24) ──
+    // Raised open iron portcullis + warm golden sanctuary mist over the black
+    // wall behind the return tile (col 22, row 24) so the way back to base is clear.
+    addSanctuaryThreshold(group, loader, 23, 24, 'west');
 
     // ── Schematic Trials entry swirl (SW corner alcove at col 3, row 47) ─────
     // Flat floor portal — teleports the party to the trials hub at (col 7,
@@ -204,7 +210,7 @@ export function spawnLevel1Objects(ctx) {
 
     // Line of 5 Spiked Monster Heads guarding the NW Loop North Chamber chest at (13, 6)
     for (let c = 11; c <= 15; c++) {
-        addBreakablePropPreset(ctx, 'headOnSpike', c, 7, Math.PI / 2);
+        addBreakablePropPreset(ctx, 'headOnSpike', c, 7, 0);
     }
 
     // Bloated Slime Sac

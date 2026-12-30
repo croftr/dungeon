@@ -1602,8 +1602,8 @@ if (mummyVideo) mummyVideo.addEventListener('ended', finishMummyVideo);
 // Replaces the pre-rendered battle-prep video with a seamless in-engine sequence:
 //   1. Frame the camera west toward the starter portcullis as it grinds open with rumble.
 //   2. March forward through the archway into darkness with synced footsteps & closing vignette.
-//   3. At pitch black, silently load Level 1 while the iron gate slams shut behind the party,
-//      a distant monster roars, and "The Western Dungeon" fades in.
+//   3. At pitch black, silently load Level 1 while a distant monster roars,
+//      and "The Western Dungeon" fades in.
 //   4. Once Level 1 assets are ready, part the darkness radially like torchlight catching.
 window.playDungeonEntrySequence = function (starterGate) {
   const overlay = document.getElementById('dungeon-entry-overlay');
@@ -1622,7 +1622,6 @@ window.playDungeonEntrySequence = function (starterGate) {
 
   // Prefetch transition audio so cues fire tightly on beat
   prefetchBuffer(asset('/sounds/actions/footstep.mp3'));
-  prefetchBuffer(asset('/sounds/actions/tomb-door.mp3'));
   prefetchBuffer(asset('/monsters/giant/giant-roar.mp3'));
   prefetchBuffer(asset('/sounds/new-level.mp3'));
 
@@ -1795,12 +1794,6 @@ window.playDungeonEntrySequence = function (starterGate) {
     setVignette(0, 0, 1, 1);
     startSilentLevelLoad();
   }, 7350);
-
-  schedule(() => {
-    // Heavy stone/iron gate slams shut behind the party
-    playSoundByUrl(asset('/sounds/actions/tomb-door.mp3'), 0.78, 0.85);
-    card?.classList.add('de-slam-jolt');
-  }, 7450);
 
   schedule(() => {
     whisper?.classList.add('visible');
