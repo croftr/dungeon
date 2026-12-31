@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
-import { gltfLoader as _gltfLoader } from './gltf-loader.js';
+import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
 import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
@@ -571,6 +571,7 @@ let objectsGroup = new THREE.Group();
 let _spawnGeneration = 0;
 
 export function clearObjects(scene) {
+    disposeClonedMaterials(objectsGroup);
     scene.remove(objectsGroup);
     objectsGroup = new THREE.Group();
     scene.add(objectsGroup);

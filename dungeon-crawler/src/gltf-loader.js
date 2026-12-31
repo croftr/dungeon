@@ -49,6 +49,25 @@ export function onGltfLoadsIdle(cb) {
   return () => _idleListeners.delete(cb);
 }
 
+/**
+ * Safely disposes ONLY per-instance cloned material wrappers created by `_cloneGltf`.
+ * Never touches shared geometries or GPU textures held in `_sceneCache`.
+ */
+export function disposeClonedMaterials(root) {
+  if (!root) return;
+  const disposed = new Set();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      if (mat && mat.userData?._clonedInstanceMat && !disposed.has(mat)) {
+        disposed.add(mat);
+        mat.dispose();
+      }
+    }
+  });
+}
+
 function _hasSkinnedMesh(root) {
   let found = false;
   if (root) {
@@ -96,9 +115,14 @@ function _cloneGltf(gltf) {
   // Underlying geometries and GPU textures remain shared.
   scene.traverse((child) => {
     if (child.isMesh && child.material) {
+      const cloneMat = (m) => {
+        const c = m.clone();
+        c.userData = { ...(c.userData || {}), _clonedInstanceMat: true };
+        return c;
+      };
       child.material = Array.isArray(child.material)
-        ? child.material.map((m) => m.clone())
-        : child.material.clone();
+        ? child.material.map(cloneMat)
+        : cloneMat(child.material);
     }
   });
 

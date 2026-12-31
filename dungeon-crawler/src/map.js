@@ -1004,7 +1004,14 @@ export function getFloorZoneAtCell(r, c) {
 }
 
 export function buildLevel(scene) {
-  currentMapMeshes.forEach(mesh => scene.remove(mesh));
+  currentMapMeshes.forEach((mesh) => {
+    scene.remove(mesh);
+    // Only dispose per-level cloned InstancedMesh geometries explicitly owned by buildLevel;
+    // never dispose shared base geometries (wallGeo/tileGeo) or cached PBR materials.
+    if (mesh.userData?._ownedGeometry && mesh.geometry) {
+      mesh.geometry.dispose();
+    }
+  });
   currentMapMeshes = [];
   // Clear floor zone registry for the new level
   for (const k of Object.keys(_floorZoneMap)) delete _floorZoneMap[k];
@@ -1061,6 +1068,7 @@ export function buildLevel(scene) {
   wAttrs.uvVar.fill(0);
   applyAttrs(wGeo, wAttrs);
   const wallIM = new THREE.InstancedMesh(wGeo, wallMat, wallCount);
+  wallIM.userData._ownedGeometry = true;
   wallIM.castShadow = true; wallIM.receiveShadow = true;
 
   const blackWallIM = new THREE.InstancedMesh(wallGeo, blackWallMat, blackWallCount);
@@ -1069,6 +1077,7 @@ export function buildLevel(scene) {
   const fGeo = tileGeo.clone();
   applyAttrs(fGeo, createIMAttributes(floorCount));
   const floorIM = new THREE.InstancedMesh(fGeo, floorMat, floorCount);
+  floorIM.userData._ownedGeometry = true;
   floorIM.receiveShadow = true;
 
   // Ceilings — no random UV offset so seamless texture tiles correctly across adjacent tiles
@@ -1077,6 +1086,7 @@ export function buildLevel(scene) {
   cAttrs.uvVar.fill(0);
   applyAttrs(cGeo, cAttrs);
   const ceilIM = new THREE.InstancedMesh(cGeo, ceilMat, ceilCount);
+  ceilIM.userData._ownedGeometry = true;
   ceilIM.receiveShadow = true;
 
   const dummy = new THREE.Object3D();

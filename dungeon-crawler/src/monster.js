@@ -6,7 +6,7 @@ import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, cre
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
 import { CELL, isPassable, elementFloorCellId, spawnElementFloorAt } from './map.js';
-import { gltfLoader as _gltfLoader } from './gltf-loader.js';
+import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { party, setHp, addGold, flashPortraitHit, flashPortraitCrit, showMemberDamage, showMemberHeal, refreshPartyCards, applyStatusEffect, getEffectiveStats, getEffectiveStatusResistances, getEffectiveElementalResistances, getDefenceModifier, describeEffect, isPartyInvincible, isPartyUnseen } from './party.js';
 import { STATUS_EFFECT_DEFS } from './status-effects.js';
@@ -1982,7 +1982,10 @@ function _playQuartetSubDeath(m, member) {
 function _disposeQuartetSubMeshes(m) {
   if (!m.subMeshes) return;
   for (const sub of m.subMeshes) {
-    if (sub && sub.parent) sub.parent.remove(sub);
+    if (sub) {
+      disposeClonedMaterials(sub);
+      if (sub.parent) sub.parent.remove(sub);
+    }
   }
   m.subMeshes = null;
   m.subMixers = null;
@@ -2584,6 +2587,7 @@ export function loadMonstersForLevel(scene, level) {
   monsters.forEach((m) => {
     if ((m.level ?? 1) === level) return;
     if (m.mesh) {
+      disposeClonedMaterials(m.mesh);
       if (m.mesh.parent) m.mesh.parent.remove(m.mesh);
       m.mesh = null;
     }
