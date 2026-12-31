@@ -2051,3 +2051,219 @@ export function playWaterDripSound(volume = 0.25) {
     triggerPlip(now + 0.115, vol * 0.26, startFreq * 0.94, endFreq * 0.90, 0.105);
   } catch (_) {}
 }
+
+let _ambientNoiseBuf = null;
+function _getAmbientNoiseBuffer(ctx) {
+  if (_ambientNoiseBuf && _ambientNoiseBuf.sampleRate === ctx.sampleRate) return _ambientNoiseBuf;
+  const len = Math.floor(ctx.sampleRate * 1.5);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  _ambientNoiseBuf = buf;
+  return buf;
+}
+
+/** Faint distant iron chain clink for gently swaying ceiling chains. */
+export function playChainClinkSound(volume = 0.12) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.22, Math.max(0.008, volume));
+    const base = 1650 + Math.random() * 420;
+    const partials = [
+      { f: base, g: vol, d: 0.11, t: 0 },
+      { f: base * 1.48, g: vol * 0.6, d: 0.09, t: 0.035 },
+      { f: base * 2.13, g: vol * 0.3, d: 0.06, t: 0.07 },
+    ];
+    for (const p of partials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(p.f, now + p.t);
+      gain.gain.setValueAtTime(0.0001, now + p.t);
+      gain.gain.linearRampToValueAtTime(p.g, now + p.t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + p.t + p.d);
+      osc.connect(gain);
+      gain.connect(bus);
+      osc.start(now + p.t);
+      osc.stop(now + p.t + p.d + 0.01);
+    }
+  } catch (_) {}
+}
+
+/** Soft damp draft/hiss from wall vents and floor grates. */
+export function playVentDraftSound(volume = 0.10) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.18, Math.max(0.008, volume));
+
+    const src = ctx.createBufferSource();
+    src.buffer = _getAmbientNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(380 + Math.random() * 240, now);
+    filter.Q.value = 2.6;
+
+    const gain = ctx.createGain();
+    const dur = 0.55 + Math.random() * 0.35;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + dur * 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    src.start(now, Math.random() * 0.4, dur + 0.02);
+  } catch (_) {}
+}
+
+/** Tiny dry mortar/pebble trickle clatter for cracked walls. */
+export function playPebbleCrumbleSound(volume = 0.14) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.24, Math.max(0.008, volume));
+    const count = 3 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < count; i++) {
+      const t = now + i * (0.045 + Math.random() * 0.045);
+      const src = ctx.createBufferSource();
+      src.buffer = _getAmbientNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400 + Math.random() * 1600, t);
+      filter.Q.value = 3.2;
+
+      const gain = ctx.createGain();
+      const g = vol * (0.65 + Math.random() * 0.5);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(g, t + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.032);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(bus);
+      src.start(t, Math.random() * 0.8, 0.04);
+    }
+  } catch (_) {}
+}
+
+/** Subtle crystalline frost shimmer / ice creak in ice zones. */
+export function playIceCreakSound(volume = 0.10) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.18, Math.max(0.006, volume));
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const f0 = 2100 + Math.random() * 700;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * (1.15 + Math.random() * 0.15), now + 0.18);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  } catch (_) {}
+}
+
+/** Soft distant fire/lava ember crackle in flame zones. */
+export function playEmberCrackleSound(volume = 0.12) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.22, Math.max(0.008, volume));
+    const snaps = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < snaps; i++) {
+      const t = now + i * (0.04 + Math.random() * 0.08);
+      const src = ctx.createBufferSource();
+      src.buffer = _getAmbientNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(2200 + Math.random() * 1400, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(vol * (0.7 + Math.random() * 0.4), t + 0.002);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(bus);
+      src.start(t, Math.random() * 0.8, 0.03);
+    }
+  } catch (_) {}
+}
+
+/** Soft low bog gas bubble pop in swamp zones. */
+export function playSwampBubbleSound(volume = 0.16) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.28, Math.max(0.008, volume));
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    const f0 = 190 + Math.random() * 75;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 2.4, now + 0.065);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(now);
+    osc.stop(now + 0.10);
+  } catch (_) {}
+}
+
+/** Low hollow abyssal wind sigh near the chasm bridge. */
+export function playChasmWindSound(volume = 0.12) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.20, Math.max(0.008, volume));
+
+    const src = ctx.createBufferSource();
+    src.buffer = _getAmbientNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(170 + Math.random() * 80, now);
+    filter.frequency.linearRampToValueAtTime(240 + Math.random() * 90, now + 0.7);
+    filter.frequency.linearRampToValueAtTime(150, now + 1.4);
+    filter.Q.value = 3.8;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.42);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(bus);
+    src.start(now, 0, 1.45);
+  } catch (_) {}
+}

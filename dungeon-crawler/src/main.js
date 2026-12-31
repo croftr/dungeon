@@ -273,8 +273,8 @@ function applyRareDungeonTiles(scene, levelNum) {
     floorChance: 0.055,
     wallChance: 0.038,
     ceilChance: 0.055,
-    waterDripChance: 0.018,
-    waterDripMinSpacing: 7,
+    waterDripChance: 0.05,
+    waterDripMinSpacing: 8,
     minSpacing: 4,
   });
 }

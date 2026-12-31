@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { asset } from './assets.js';
 import { playWaterDripSound } from './audio.js';
+import {
+  clearAmbientFx,
+  addShaftLightBeams,
+  addGrateMist,
+  addWallVentMist,
+  addWallDrainTrickles,
+  addCrackedWallPebbles,
+  addIceZoneAtmosphere,
+  addFlameZoneAtmosphere,
+  addSwampZoneAtmosphere,
+  addFungalZoneAtmosphere,
+  addChasmBridgeAtmosphere,
+  addDemonZoneAtmosphere,
+  updateAmbientFx,
+} from './ambient-fx.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 
 // ─────────────────────────────────────────────
@@ -1217,6 +1232,7 @@ export function buildLevel(scene) {
     if (d.splashMat) d.splashMat.dispose();
   }
   _ceilingSlimeDrips.length = 0;
+  clearAmbientFx(scene);
 
   let wallCount = 0, blackWallCount = 0, floorCount = 0, ceilCount = 0;
   for (let row = 0; row < ROWS; row++) {
@@ -1367,6 +1383,19 @@ export function buildLevel(scene) {
   scene.add(floorIM); currentMapMeshes.push(floorIM);
   scene.add(ceilIM); currentMapMeshes.push(ceilIM);
   _currentCeilIM = ceilIM;
+
+  // Sparse zone atmosphere for native map cells (lava embers & chasm bridge abyssal wisps)
+  const lavaCells = [];
+  const bridgeCells = [];
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const cell = dungeonMap[row][col];
+      if (cell === CELL_LAVA) lavaCells.push([row, col]);
+      else if (cell === CELL_BRIDGE) bridgeCells.push([row, col]);
+    }
+  }
+  if (lavaCells.length > 0) addFlameZoneAtmosphere(scene, lavaCells);
+  if (bridgeCells.length > 0) addChasmBridgeAtmosphere(scene, bridgeCells);
 }
 
 let _currentCeilIM = null;
@@ -1513,6 +1542,11 @@ export function buildFloorZone(scene, floorCells, texPath, zoneType = null, { bl
     scene.add(tile); currentMapMeshes.push(tile);
   }
   if (zoneType) registerFloorZoneCells(floorCells, zoneType);
+  if (texPath) {
+    const lower = texPath.toLowerCase();
+    if (lower.includes('swamp-floor')) addSwampZoneAtmosphere(scene, floorCells);
+    else if (lower.includes('fungal-floor')) addFungalZoneAtmosphere(scene, floorCells);
+  }
 }
 
 export function buildCeilingZone(scene, floorCells, texPath, { blendEdges = false } = {}) {
@@ -1679,6 +1713,7 @@ export function addCeilingWaterDrips(scene, holeCells) {
 const WATER_DRIP_SOUND_MAX_DIST = CELL * 3.5;
 
 export function updateMapEffects(dt, camera = null) {
+  updateAmbientFx(dt, camera);
   if (_ceilingSlimeDrips.length === 0) return;
   const step = Math.min(dt, 0.1);
 
@@ -1809,6 +1844,15 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
       scene.add(m); currentMapMeshes.push(m);
     }
   }
+
+  // Sparse zone-specific atmosphere tied to themed inner walls
+  if (wallTexPath) {
+    const lower = wallTexPath.toLowerCase();
+    if (lower.includes('ice-wall')) addIceZoneAtmosphere(scene, floorCells);
+    else if (lower.includes('flame-wall')) addFlameZoneAtmosphere(scene, floorCells);
+    else if (lower.includes('fungus-wall')) addFungalZoneAtmosphere(scene, floorCells);
+    else if (lower.includes('demon-wall')) addDemonZoneAtmosphere(scene, floorCells);
+  }
 }
 
 const rareWallPlaneGeo = new THREE.PlaneGeometry(CELL, WALL_H);
@@ -1829,8 +1873,8 @@ export function buildRareDungeonTiles(scene, levelNum, {
   floorChance = 0.055,
   wallChance = 0.038,
   ceilChance = 0.055,
-  waterDripChance = 0.018,
-  waterDripMinSpacing = 7,
+  waterDripChance = 0.05,
+  waterDripMinSpacing = 8,
   minSpacing = 4,
 } = {}) {
   const rng = mulberry32((((levelNum + 1) * 0x9e3779b1) ^ 0x51a7c3) >>> 0);
@@ -1872,6 +1916,8 @@ export function buildRareDungeonTiles(scene, levelNum, {
       }
       im.instanceMatrix.needsUpdate = true;
       scene.add(im); currentMapMeshes.push(im);
+      const texLower = floorTextures[idx].toLowerCase();
+      if (texLower.includes('floor1-grate')) addGrateMist(scene, cells);
     });
   }
 
@@ -1904,17 +1950,39 @@ export function buildRareDungeonTiles(scene, levelNum, {
       }
       im.instanceMatrix.needsUpdate = true;
       scene.add(im); currentMapMeshes.push(im);
+      const texLower = ceilTextures[idx].toLowerCase();
+      if (texLower.includes('ceiling-shaft') || texLower.includes('ceiling-root-hole')) {
+        addShaftLightBeams(scene, cells);
+      }
     });
     for (const [r, c] of chosen) _overriddenCeilCells.add(`${r},${c}`);
   }
 
   // ── 2b. Extra-Rare Dripping Dark-Water Ceiling Tiles ──────────────────────
+  // Restrict to the middle of straight 1-wide corridors (at least 2 straight
+  // corridor tiles on each side) so leaks never land in corners, doorways, or
+  // next to portals.
   if (waterDripCeilTexture) {
+    const isWallCell = (r, c) =>
+      r < 0 || r >= ROWS || c < 0 || c >= COLS || dungeonMap[r][c] === CELL_WALL;
+    const isFloorCell = (r, c) =>
+      r >= 0 && r < ROWS && c >= 0 && c < COLS && dungeonMap[r][c] === CELL_FLOOR;
+    const isStraightCorridorMid = (r, c) => {
+      if (!isFloorCell(r, c)) return false;
+      const ew = [-2, -1, 0, 1, 2].every(
+        (d) => isFloorCell(r, c + d) && isWallCell(r - 1, c + d) && isWallCell(r + 1, c + d)
+      );
+      const ns = [-2, -1, 0, 1, 2].every(
+        (d) => isFloorCell(r + d, c) && isWallCell(r + d, c - 1) && isWallCell(r + d, c + 1)
+      );
+      return ew || ns;
+    };
+
     const waterRng = mulberry32((((levelNum + 1) * 0x85ebca6b) ^ 0x2d4f8a) >>> 0);
     const waterCells = [];
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (dungeonMap[r][c] !== CELL_FLOOR) continue;
+        if (!isStraightCorridorMid(r, c)) continue;
         if (_overriddenCeilCells.has(`${r},${c}`)) continue;
         if (waterRng() >= waterDripChance) continue;
         if (isTooClose(waterCells, r, c, waterDripMinSpacing)) continue;
@@ -1986,6 +2054,10 @@ export function buildRareDungeonTiles(scene, levelNum, {
       }
       im.instanceMatrix.needsUpdate = true;
       scene.add(im); currentMapMeshes.push(im);
+      const texLower = wallTextures[idx].toLowerCase();
+      if (texLower.includes('wall-vent')) addWallVentMist(scene, faces);
+      else if (texLower.includes('wall-drain')) addWallDrainTrickles(scene, faces);
+      else if (texLower.includes('wall-cracked')) addCrackedWallPebbles(scene, faces);
     });
   }
 }

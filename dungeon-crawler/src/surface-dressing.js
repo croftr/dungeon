@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { asset } from './assets.js';
+import { registerSwayingChain, addGrateMist } from './ambient-fx.js';
 import {
   CELL,
   WALL_H,
@@ -157,6 +158,15 @@ export function addSurfaceDressing(parentGroup, loader, type, row, col, {
   holder.position.set(col * CELL + offsetX, y, row * CELL + offsetZ);
   holder.rotation.y = rotY;
   parentGroup.add(holder);
+
+  if (type === 'ceilingChains') {
+    registerSwayingChain(holder, row, col);
+  } else if (type === 'floorDrain') {
+    // Thinly add subtle rising mist to ~30% of 3D floor drains
+    if ((((row * 31 + col * 17) ^ 0x5a) & 7) < 2) {
+      addGrateMist(parentGroup, [[row, col]]);
+    }
+  }
 
   if (def.darkBackingRadius) {
     const pitGeo = new THREE.CircleGeometry(def.darkBackingRadius * scaleMult, 24);

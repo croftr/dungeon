@@ -58,6 +58,7 @@ import { FLAME_ZONE_ARRIVAL } from './levels/flame-zone/map.js';
 import { ICE_ZONE_ARRIVAL } from './levels/ice-zone/map.js';
 import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel } from './quest.js';
 import { saveToAutoSlot } from './save.js';
+import { clearObjectAmbientFx, registerCauldronSmoke } from './ambient-fx.js';
 
 export const objects = [];
 export const interactables = [];
@@ -578,6 +579,7 @@ export function clearObjects(scene) {
     _spawnGeneration++;
     setPortalIdleLoop(false);
     clearBossGateEffects();
+    clearObjectAmbientFx();
     if (_pendingPortalTimer) {
         clearTimeout(_pendingPortalTimer);
         _pendingPortalTimer = null;
@@ -3247,6 +3249,7 @@ export function trySmashPropInFront(maxRange = 1) {
 // its grid cell — the revealed door at (17,3) sits directly behind it, so the
 // party must be able to step through this cell to reach the passage.
 function addInteractiveCauldron(scene, loader, col, row, rotY = 0, scale = 0.5, offsetX = 0, offsetZ = 0, offsetY = 0, gridRow = Math.round(row), gridCol = Math.round(col), cauldronLevel = 2) {
+    registerCauldronSmoke(scene, col * CELL + offsetX, row * CELL + offsetZ, cauldronLevel);
     const _spawnGen = _spawnGeneration;
     const sapCount = cauldronLevel === 4 ? _state.level4CauldronBloodCount
         : cauldronLevel === 3 ? _state.level3CauldronCoreCount
@@ -3699,7 +3702,7 @@ function _fireTrap(trapObj) {
         anyHit = true;
     });
     if (anyHit) playPartyHitSound();
-    showMessage('<span class="msg-trapped">Trapped!</span>');
+    showMessage('<b>Trapped!</b>');
 
     party.forEach((m) => {
         if (m.isEmpty || m.isDead) return;
