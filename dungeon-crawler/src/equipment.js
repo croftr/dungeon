@@ -4852,9 +4852,11 @@ function _executeAoEDebuffSpell(caster, casterIndex, hand, spellDef) {
   const effectId = spellDef.attackType;
   const duration = spellDef.statusDuration ?? null; // null → use status-effects.json default
 
-  // Collect all alive monsters within 1 grid square of the player
+  // Collect all alive monsters within 1 grid square of the player on the current level
+  const currentLevel = window.currentLevel ?? 0;
   const aoeTargets = monsters.filter(m =>
-    m.alive && !m._frozen &&
+    m.alive && !m._frozen && isCritterUnlocked(m) &&
+    (m.level ?? 1) === currentLevel &&
     Math.abs(m.gridRow - player.gridRow) <= 1 &&
     Math.abs(m.gridCol - player.gridCol) <= 1
   );

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { changeMapArray, CELL, cellToWorld } from '../src/map.js';
-import { addChest, addWeaponRack, addSpellCabinet, getChestCameraOffset, clearObjects } from '../src/objects.js';
+import { addChest, addWeaponRack, addSpellCabinet, getChestCameraOffset, isWithinChestReach, clearObjects } from '../src/objects.js';
 import { initPlayer, setCallbacks, playerWorldPos, moveForward, turnPlayer, player, tweenGroup } from '../src/player.js';
 
 // Small synthetic map:
@@ -217,5 +217,29 @@ describe('wall-chest half-square camera standoff', () => {
     expect(camera.position.z).toBe(chestCellCenter.z);
 
     clearObjects(noopScene);
+  });
+});
+
+describe('chest interaction reach', () => {
+  it('requires standing on the same grid square as the chest', () => {
+    // Same square
+    expect(isWithinChestReach(1, 2, 1, 2)).toBe(true);
+
+    // One square away orthogonally (N/S/E/W)
+    expect(isWithinChestReach(2, 2, 1, 2)).toBe(false);
+    expect(isWithinChestReach(0, 2, 1, 2)).toBe(false);
+    expect(isWithinChestReach(1, 1, 1, 2)).toBe(false);
+    expect(isWithinChestReach(1, 3, 1, 2)).toBe(false);
+
+    // One square away diagonally
+    expect(isWithinChestReach(2, 3, 1, 2)).toBe(false);
+    expect(isWithinChestReach(2, 1, 1, 2)).toBe(false);
+  });
+
+  it('rounds fractional chest coordinates such as the Level 0 starter stash', () => {
+    // Starter Stash is placed at (row=10, col=13.4) against the east wall
+    expect(isWithinChestReach(10, 13, 10, 13.4)).toBe(true);
+    expect(isWithinChestReach(10, 12, 10, 13.4)).toBe(false);
+    expect(isWithinChestReach(11, 13, 10, 13.4)).toBe(false);
   });
 });

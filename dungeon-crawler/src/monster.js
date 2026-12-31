@@ -1675,7 +1675,7 @@ export function triggerMummyAmbush() {
 
 export function isMonsterAt(row, col) {
   const currentLevel = window.currentLevel ?? 0;
-  return monsters.some(m => m.alive && (m.level ?? 1) === currentLevel && m.gridRow === row && m.gridCol === col);
+  return monsters.some(m => m.alive && isCritterUnlocked(m) && (m.level ?? 1) === currentLevel && m.gridRow === row && m.gridCol === col);
 }
 
 /**
@@ -1690,6 +1690,7 @@ function _isCellReserved(row, col, excludeId) {
   return monsters.some(m => {
     if (!m.alive || m.id === excludeId) return false;
     if ((m.level ?? 1) !== currentLevel) return false;
+    if (!isCritterUnlocked(m)) return false;
     if (m.gridRow === row && m.gridCol === col) return true;
     if (m._cs?.moving && m._cs.targetRow === row && m._cs.targetCol === col) return true;
     if (m._ps?.moving && m._ps.targetRow === row && m._ps.targetCol === col) return true;
@@ -3822,6 +3823,7 @@ export function tickMonsterElementFloorDamage(dt) {
     monsters.forEach((m) => {
       if (!m.alive) return;
       if ((m.level ?? 1) !== currentLevel) return;
+      if (!isCritterUnlocked(m)) return;
       const cell = dungeonMap[m.gridRow]?.[m.gridCol];
       if (cell !== def.cell) return;
       const mult = getMonsterElementMultiplier(m, def.element);

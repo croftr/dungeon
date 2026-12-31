@@ -1447,65 +1447,65 @@ export function drawMinimap() {
     );
   }
 
-  // ── PASS 5: Player marker — high-contrast arcane cyan beacon + vision cone ──
+  // ── PASS 5: Player marker — high-contrast notched arrowhead / dart ──
   const px = player.gridCol * MM_CELL + MM_CELL / 2;
   const py = player.gridRow * MM_CELL + MM_CELL / 2;
   const angle = -FACING_ANGLES[player.facing];
 
   mmCtx.save();
   mmCtx.translate(px, py);
-  mmCtx.rotate(angle);   // 0 rad points "up" on canvas, which is forward
+  mmCtx.rotate(angle);   // 0 rad points "up" (-y) on canvas, which is forward
 
-  const dotR    = Math.max(3.8, MM_CELL * 0.34);   // prominent player position dot
-  const coneR   = Math.max(12, MM_CELL * 1.45);    // directional vision cone reach
-  const halfArc = Math.PI / 8.5;                   // ~42° field-of-view cone
+  const size   = Math.max(5.5, MM_CELL * 0.46);
+  const tipY   = -size * 1.10;
+  const wingX  =  size * 0.78;
+  const tailY  =  size * 0.85;
+  const notchY =  size * 0.42;
 
-  // Directional vision cone fanning forward
-  const coneGrad = mmCtx.createRadialGradient(0, 0, dotR * 0.4, 0, 0, coneR);
-  coneGrad.addColorStop(0,   'rgba(80, 244, 255, 0.52)');
-  coneGrad.addColorStop(0.55,'rgba(56, 214, 245, 0.20)');
-  coneGrad.addColorStop(1,   'rgba(56, 214, 245, 0)');
-  mmCtx.fillStyle = coneGrad;
+  // Soft dark drop shadow to lift the dart cleanly off parchment & floor washes
+  mmCtx.save();
+  mmCtx.shadowColor = 'rgba(4, 10, 14, 0.75)';
+  mmCtx.shadowBlur = Math.max(2.5, size * 0.45);
+  mmCtx.fillStyle = '#3cf2ff';
   mmCtx.beginPath();
-  mmCtx.moveTo(0, 0);
-  mmCtx.arc(0, 0, coneR, -Math.PI / 2 - halfArc, -Math.PI / 2 + halfArc);
+  mmCtx.moveTo(0, tipY);
+  mmCtx.lineTo(wingX, tailY);
+  mmCtx.lineTo(0, notchY);
+  mmCtx.lineTo(-wingX, tailY);
+  mmCtx.closePath();
+  mmCtx.fill();
+  mmCtx.restore();
+
+  // Left facet — bright ice-cyan highlight for crisp 3D compass-needle ridge
+  mmCtx.fillStyle = '#9cfaff';
+  mmCtx.beginPath();
+  mmCtx.moveTo(0, tipY);
+  mmCtx.lineTo(0, notchY);
+  mmCtx.lineTo(-wingX, tailY);
   mmCtx.closePath();
   mmCtx.fill();
 
-  // Subtle leading edges on the cone
-  mmCtx.strokeStyle = 'rgba(150, 250, 255, 0.72)';
-  mmCtx.lineWidth = 0.75;
+  // Right facet — deeper arcane cyan for unmistakable directional contrast
+  mmCtx.fillStyle = '#18b8d8';
   mmCtx.beginPath();
-  mmCtx.moveTo(0, 0);
-  mmCtx.lineTo(Math.cos(-Math.PI / 2 - halfArc) * coneR, Math.sin(-Math.PI / 2 - halfArc) * coneR);
-  mmCtx.moveTo(0, 0);
-  mmCtx.lineTo(Math.cos(-Math.PI / 2 + halfArc) * coneR, Math.sin(-Math.PI / 2 + halfArc) * coneR);
+  mmCtx.moveTo(0, tipY);
+  mmCtx.lineTo(wingX, tailY);
+  mmCtx.lineTo(0, notchY);
+  mmCtx.closePath();
+  mmCtx.fill();
+
+  // Bold dark outline around the full dart silhouette
+  mmCtx.strokeStyle = 'rgba(6, 16, 22, 0.96)';
+  mmCtx.lineWidth = Math.max(1.4, Math.min(2.4, size * 0.22));
+  mmCtx.lineJoin = 'miter';
+  mmCtx.miterLimit = 3;
+  mmCtx.beginPath();
+  mmCtx.moveTo(0, tipY);
+  mmCtx.lineTo(wingX, tailY);
+  mmCtx.lineTo(0, notchY);
+  mmCtx.lineTo(-wingX, tailY);
+  mmCtx.closePath();
   mmCtx.stroke();
-
-  // Outer beacon halo so the party is spotted immediately at any zoom
-  const haloR = dotR * 2.2;
-  const haloGrad = mmCtx.createRadialGradient(0, 0, dotR * 0.5, 0, 0, haloR);
-  haloGrad.addColorStop(0, 'rgba(60, 242, 255, 0.48)');
-  haloGrad.addColorStop(1, 'rgba(60, 242, 255, 0)');
-  mmCtx.fillStyle = haloGrad;
-  mmCtx.beginPath();
-  mmCtx.arc(0, 0, haloR, 0, Math.PI * 2);
-  mmCtx.fill();
-
-  // Player dot — vivid cyan beacon with bold dark outline
-  mmCtx.fillStyle = '#3cf2ff';
-  mmCtx.strokeStyle = 'rgba(6, 16, 22, 0.95)';
-  mmCtx.lineWidth = 1.6;
-  mmCtx.beginPath();
-  mmCtx.arc(0, 0, dotR, 0, Math.PI * 2);
-  mmCtx.fill();
-  mmCtx.stroke();
-
-  // Bright inner specular core for crisp jewel-like legibility
-  mmCtx.fillStyle = '#e8ffff';
-  mmCtx.beginPath();
-  mmCtx.arc(0, 0, Math.max(1.2, dotR * 0.36), 0, Math.PI * 2);
-  mmCtx.fill();
 
   mmCtx.restore();
 

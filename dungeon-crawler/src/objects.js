@@ -310,6 +310,10 @@ export function getChestCameraOffset(r, c) {
     return _chestCameraOffsets.get(`${r},${c}`) ?? null;
 }
 
+export function isWithinChestReach(playerRow, playerCol, chestRow, chestCol) {
+    return playerRow === Math.round(chestRow) && playerCol === Math.round(chestCol);
+}
+
 function _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ, { preferOffset = false } = {}) {
     const gridRow = Math.round(row);
     const gridCol = Math.round(col);
@@ -1408,12 +1412,10 @@ export function initObjects(scene, camera) {
                 }
                 break;
             } else if (obj.userData.isChest) {
-                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
-                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
-                if (distRow <= 1 && distCol <= 1) {
+                if (isWithinChestReach(player.gridRow, player.gridCol, obj.userData.gridRow, obj.userData.gridCol)) {
                     openChestModal(obj);
                 } else {
-                    showMessage("Stand near the chest to open it.");
+                    showMessage("Move closer to the chest to open it.");
                 }
                 break;
             } else if (obj.userData.isArmorStand) {

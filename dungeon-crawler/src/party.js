@@ -241,10 +241,50 @@ export const lastAttackTimes = {};
 // ─────────────────────────────────────────────
 //  PORTRAIT RENDERER
 // ─────────────────────────────────────────────
+const _portraitImageCache = new Map();
+
+function _getPortraitKey(canvas, member) {
+  const size = `${canvas.width}x${canvas.height}`;
+  if (!member || member.isEmpty) return `empty:${size}`;
+  if (member.isDead) return `dead:${size}`;
+  const portraitPath = getStancePortraitPath(member) ?? member.image;
+  if (portraitPath) return `img:${asset(portraitPath)}:${size}`;
+  return `proc:${member.skinLight ?? ''}:${member.skinDark ?? ''}:${member.hairColor ?? ''}:${member.irisColor ?? ''}:${size}`;
+}
+
+function _paintPortraitImage(ctx, img, W, H) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(img, 0, 0, W, H);
+
+  // Keep the vignette on top to match the style
+  const vigGrad = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.75);
+  vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vigGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
+  ctx.fillStyle = vigGrad;
+  ctx.fillRect(0, 0, W, H);
+}
+
 export function drawPortrait(canvas, member) {
+  if (!canvas || typeof canvas.getContext !== 'function') return;
   const W = canvas.width;
   const H = canvas.height;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const key = _getPortraitKey(canvas, member);
+  if (canvas._portraitKey === key && (canvas._portraitDrawn || canvas._portraitPendingKey === key)) {
+    return;
+  }
+
+  canvas._portraitKey = key;
+  canvas._portraitDrawn = false;
+  canvas._portraitPendingKey = null;
+
+  if (!member || member.isEmpty) {
+    ctx.clearRect(0, 0, W, H);
+    canvas._portraitDrawn = true;
+    return;
+  }
 
   // ── DEAD STATE ────────────────────────────────────────────────────────────
   if (member.isDead) {
@@ -357,26 +397,40 @@ export function drawPortrait(canvas, member) {
     vig.addColorStop(1, 'rgba(0,0,0,0.94)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
+    canvas._portraitDrawn = true;
     return;
   }
 
   // Active stance can swap the portrait art (recruits can override per-stance art).
   const portraitPath = getStancePortraitPath(member) ?? member.image;
   if (portraitPath) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      ctx.clearRect(0, 0, W, H);
-      ctx.drawImage(img, 0, 0, W, H);
+    const src = asset(portraitPath);
+    let img = _portraitImageCache.get(src);
+    if (!img) {
+      img = new Image();
+      img.crossOrigin = 'anonymous';
+      _portraitImageCache.set(src, img);
+      img.addEventListener('error', () => {
+        if (_portraitImageCache.get(src) === img) _portraitImageCache.delete(src);
+      }, { once: true });
+      img.src = src;
+    }
 
-      // Keep the vignette on top to match the style
-      const vigGrad = ctx.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, H * 0.75);
-      vigGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vigGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
-      ctx.fillStyle = vigGrad;
-      ctx.fillRect(0, 0, W, H);
-    };
-    img.src = asset(portraitPath);
+    if (img.complete && img.naturalWidth > 0) {
+      _paintPortraitImage(ctx, img, W, H);
+      canvas._portraitDrawn = true;
+    } else {
+      canvas._portraitPendingKey = key;
+      img.addEventListener('load', () => {
+        if (canvas._portraitKey !== key) return;
+        _paintPortraitImage(ctx, img, W, H);
+        canvas._portraitDrawn = true;
+        canvas._portraitPendingKey = null;
+      }, { once: true });
+      img.addEventListener('error', () => {
+        if (canvas._portraitPendingKey === key) canvas._portraitPendingKey = null;
+      }, { once: true });
+    }
     return;
   }
 
@@ -502,6 +556,7 @@ export function drawPortrait(canvas, member) {
   vigGrad.addColorStop(1, 'rgba(0,0,0,0.55)');
   ctx.fillStyle = vigGrad;
   ctx.fillRect(0, 0, W, H);
+  canvas._portraitDrawn = true;
 }
 
 // ─────────────────────────────────────────────
@@ -970,8 +1025,7 @@ function refreshAll() {
   party.forEach((member) => {
     const canvas = document.getElementById(`portrait-${member.id}`);
     if (canvas) {
-      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
-      if (!member.isEmpty) drawPortrait(canvas, member);
+      drawPortrait(canvas, member);
     }
     refreshMember(member);
   });
@@ -1340,7 +1394,6 @@ export function resurrectAll(closeReviewModals = true) {
     m.isDead = false;
     const canvas = document.getElementById(`portrait-${m.id}`);
     if (canvas) {
-      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
       drawPortrait(canvas, m);
     }
     refreshMember(m);

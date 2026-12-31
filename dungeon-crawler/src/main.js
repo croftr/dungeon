@@ -13,7 +13,7 @@ import { showNpcSubtitle, showNpcSubtitleForAudio } from './npc-subtitle.js';
 import { initParty, updateParty, party, refreshPartyCards, isMemberAutoAttack, setHp, flashPortraitHit, showMemberDamage, isPartyUnseen, resurrectAll, getEffectiveElementalResistances, buildPartyPanel } from './party.js';
 import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
-import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, tickMonsterElementFloorDamage } from './monster.js';
+import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, isCritterUnlocked, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
 import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, isCobwebAt, getChestCameraOffset, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
 import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, setElementFloorSound } from './audio.js';
@@ -761,13 +761,13 @@ function animate(now) {
     const currentLevel = window.currentLevel ?? 0;
     const playerPassable = isPassable(player.gridRow, player.gridCol);
     const meleeTarget = playerPassable && monsters.some(t =>
-      t.alive && !t._frozen &&
+      t.alive && !t._frozen && isCritterUnlocked(t) &&
       (t.level ?? 1) === currentLevel &&
       isInFrontOfPlayer(t.gridRow, t.gridCol, 1) &&
       isPassable(t.gridRow, t.gridCol)
     );
     const rangedTarget = playerPassable && monsters.some(t =>
-      t.alive && !t._frozen &&
+      t.alive && !t._frozen && isCritterUnlocked(t) &&
       (t.level ?? 1) === currentLevel &&
       isInFrontOfPlayer(t.gridRow, t.gridCol, 4) &&
       isPassable(t.gridRow, t.gridCol)
