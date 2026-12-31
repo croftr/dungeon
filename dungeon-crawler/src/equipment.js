@@ -62,6 +62,7 @@ import {
   triggerSleepEffect,
   triggerBanishmentEffect,
   triggerIncinerateEffect,
+  triggerArrowShotEffect,
 } from './quarks-intro.js';
 
 // Maximum corridor distance (in grid cells) for magical bolt projectiles.
@@ -83,6 +84,21 @@ function _boltTravelParams(target) {
     return { dist, hitType: 'monster' };
   }
   return { dist: getForwardCorridorDistance(BOLT_MAX_RANGE), hitType: 'wall' };
+}
+
+function _dispatchShootVFX(target, def, ammoDef, memberIndex, elementId = null) {
+  const dist = target
+    ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
+    : getForwardCorridorDistance(12);
+  const ammoType = ammoDef?.ammoType ?? (def?.weaponType === 'crossbow' ? 'bolt' : 'arrow');
+  triggerArrowShotEffect(dist, {
+    hitType: target ? 'monster' : 'wall',
+    ammoType,
+    ammoName: ammoDef?.name ?? '',
+    elementId,
+    damageType: ammoDef?.damageType ?? null,
+    memberIndex,
+  });
 }
 
 // Maps spell attackType → VFX + sound. Add new entries here as spells grow.
@@ -5421,6 +5437,7 @@ export function useHand(memberIndex, hand, silent = false) {
   // Play the visual + audio animation regardless of whether a target exists
   playAction(attackType, hand, memberIndex, swipeElement);
   if (isSpell || isBuff) _dispatchSpellVFX(attackType, target);
+  else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(target, def, ammoDef, memberIndex, swipeElement);
 
   if (isBuff) {
     // Legacy global buffs handled here.
@@ -5493,12 +5510,14 @@ export function useHand(memberIndex, hand, silent = false) {
           daResult = attackMonster(daTarget.id, m, def, attackType, ammoDef, !!item?.hq);
           playAction(attackType, hand, memberIndex, swipeElement);
           if (isSpell || isBuff) _dispatchSpellVFX(attackType, daTarget);
+          else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(daTarget, def, ammoDef, memberIndex, swipeElement);
         }
       } else {
         daTarget = target;
         daResult = attackMonster(target.id, m, def, attackType, ammoDef, !!item?.hq);
         playAction(attackType, hand, memberIndex, swipeElement);
         if (isSpell || isBuff) _dispatchSpellVFX(attackType, daTarget);
+        else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(daTarget, def, ammoDef, memberIndex, swipeElement);
       }
       if (daResult) {
         addLogEntry({
@@ -5746,7 +5765,10 @@ export function useWeaponSkill(memberIndex, hand) {
   const performStrike = (strikeTarget) => {
     // `hideAttackAnim` lets a skill replace the weapon's normal swing with its
     // own VFX (e.g. a fire line instead of an arrow).
-    if (!ws.hideAttackAnim) playAction(attackType, hand, memberIndex, swipeElement);
+    if (!ws.hideAttackAnim) {
+      playAction(attackType, hand, memberIndex, swipeElement);
+      if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(strikeTarget, def, ammoDef, memberIndex, swipeElement);
+    }
     if (wsSound) playSoundByUrl(wsSound);
     _dispatchWeaponSkillVFX(ws.vfx, strikeTarget);
     if (!strikeTarget) {

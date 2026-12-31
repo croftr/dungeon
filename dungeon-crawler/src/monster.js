@@ -4130,6 +4130,7 @@ const _SPELL_PROJECTILE_SPEED = {
   lightningbolt: 20,
   holybolt: 16,
   darkbolt: 14.5,
+  shoot: 22,
 };
 
 function _getImpactDelayMs(attackType, m) {

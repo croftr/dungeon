@@ -618,6 +618,7 @@ let _sharedGlowTex = null;
 let _sharedBoltStreakTex = null;
 let _sharedRingTex = null;
 const _activeBolts = [];
+const _activeArrows = [];
 const _activeImpactFx = [];
 
 function _getGlowTex() {
@@ -1247,6 +1248,12 @@ function _clearActiveBolts() {
         if (b.light && b.light.parent) b.light.parent.remove(b.light);
     }
     _activeBolts.length = 0;
+    for (const a of _activeArrows) {
+        if (a.group.parent) a.group.parent.remove(a.group);
+        _disposeObjectTree(a.group);
+        if (a.light && a.light.parent) a.light.parent.remove(a.light);
+    }
+    _activeArrows.length = 0;
     for (const fx of _activeImpactFx) {
         if (fx.ring.parent) fx.ring.parent.remove(fx.ring);
         fx.ring.geometry.dispose();
@@ -1254,6 +1261,362 @@ function _clearActiveBolts() {
         if (fx.light && fx.light.parent) fx.light.parent.remove(fx.light);
     }
     _activeImpactFx.length = 0;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  3D PHYSICAL ARROW & CROSSBOW BOLT PROJECTILE ENGINE
+//  Distinct from magical bolts: slender feathered wooden/steel arrow with
+//  subtle parabolic arc, or shorter/heavier high-velocity crossbow quarrel,
+//  plus elemental/poison tip glow, slipstream wake, and wall-stick quiver.
+// ══════════════════════════════════════════════════════════════════════════
+const ARROW_ELEMENT_PALETTE = {
+    fire:      { hex: 0xff6a1a, vecStart: [1.0, 0.72, 0.18, 0.95], vecEnd: [0.85, 0.1, 0.0, 0] },
+    ice:       { hex: 0x44ccff, vecStart: [0.85, 1.0, 1.0, 0.95],  vecEnd: [0.1, 0.45, 0.95, 0] },
+    water:     { hex: 0x22aaff, vecStart: [0.55, 0.9, 1.0, 0.9],   vecEnd: [0.0, 0.3, 0.8, 0] },
+    lightning: { hex: 0xffe040, vecStart: [1.0, 1.0, 0.75, 1.0],   vecEnd: [0.85, 0.55, 0.0, 0] },
+    holy:      { hex: 0xf5d96a, vecStart: [1.0, 1.0, 0.88, 0.95],  vecEnd: [0.92, 0.68, 0.1, 0] },
+    dark:      { hex: 0xa655e8, vecStart: [0.75, 0.4, 1.0, 0.95],  vecEnd: [0.12, 0.0, 0.22, 0] },
+    poison:    { hex: 0x44dd44, vecStart: [0.55, 1.0, 0.35, 0.95], vecEnd: [0.08, 0.45, 0.05, 0] },
+};
+
+function _buildArrowMesh({ isCrossbow, ammoName, elemPalette }) {
+    const group = new THREE.Group();
+    const lowerName = (ammoName || '').toLowerCase();
+    const isSilver = lowerName.includes('silver');
+    const isSteel = lowerName.includes('steel');
+
+    const shaftLen = isCrossbow ? 0.58 : 0.88;
+    const shaftRad = isCrossbow ? 0.015 : 0.011;
+    const headLen = isCrossbow ? 0.12 : 0.14;
+    const headRad = isCrossbow ? 0.036 : 0.032;
+
+    // 1. Shaft
+    const shaftColor = isSilver
+        ? 0xcad6e4
+        : isSteel
+            ? 0x7b8592
+            : isCrossbow
+                ? 0x5c3b20
+                : 0x8d5e2f;
+    const shaftGeo = new THREE.CylinderGeometry(shaftRad, shaftRad, shaftLen, 6);
+    shaftGeo.rotateX(Math.PI / 2);
+    const shaftMat = new THREE.MeshBasicMaterial({ color: shaftColor });
+    const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
+    shaftMesh.userData.noAO = true;
+    shaftMesh.renderOrder = 3;
+    group.add(shaftMesh);
+
+    // 2. Metallic / elemental arrowhead (4-sided broadhead or heavy bodkin quarrel)
+    const headColor = elemPalette
+        ? elemPalette.hex
+        : isSilver
+            ? 0xf4f9ff
+            : isSteel
+                ? 0xe4edf8
+                : 0xcbd2dc;
+    const headGeo = new THREE.ConeGeometry(headRad, headLen, 4);
+    headGeo.rotateX(Math.PI / 2);
+    headGeo.translate(0, 0, shaftLen * 0.5 + headLen * 0.42);
+    const headMat = new THREE.MeshBasicMaterial({ color: headColor });
+    const headMesh = new THREE.Mesh(headGeo, headMat);
+    headMesh.userData.noAO = true;
+    headMesh.renderOrder = 3;
+    group.add(headMesh);
+
+    // 3. Fletching vanes (3 angled feathers for arrows; compact 4-vane flights for bolts)
+    const fletchColor = elemPalette
+        ? elemPalette.hex
+        : isSilver
+            ? 0xd8e8ff
+            : isSteel
+                ? 0xc8d4c0
+                : 0x9cd874;
+    const fletchMat = new THREE.MeshBasicMaterial({
+        color: fletchColor,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92,
+    });
+    const vaneLen = isCrossbow ? 0.13 : 0.19;
+    const vaneWidth = isCrossbow ? 0.044 : 0.056;
+    const vaneZ = -shaftLen * 0.5 + vaneLen * 0.58;
+    const vaneCount = isCrossbow ? 4 : 3;
+    for (let v = 0; v < vaneCount; v++) {
+        const angle = (v / vaneCount) * Math.PI * 2;
+        const vaneGeo = new THREE.PlaneGeometry(vaneWidth, vaneLen);
+        vaneGeo.rotateX(Math.PI / 2);
+        vaneGeo.translate(vaneWidth * 0.5 + shaftRad * 0.6, 0, vaneZ);
+        vaneGeo.rotateZ(angle);
+        const vane = new THREE.Mesh(vaneGeo, fletchMat);
+        vane.userData.noAO = true;
+        vane.renderOrder = 3;
+        group.add(vane);
+    }
+
+    // 4. Subtle air-slice slipstream ribbon trailing behind the tip
+    const slipGroup = new THREE.Group();
+    const slipLen = isCrossbow ? 0.72 : 0.95;
+    const slipWidth = elemPalette ? 0.15 : 0.095;
+    const slipMat = new THREE.MeshBasicMaterial({
+        map: _getBoltStreakTex(),
+        color: elemPalette ? elemPalette.hex : 0xdde8f2,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: elemPalette ? 0.72 : 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+    });
+    const slipOffsetZ = shaftLen * 0.5 - slipLen * 0.48;
+    const slipGeoA = new THREE.PlaneGeometry(slipWidth, slipLen);
+    slipGeoA.rotateX(Math.PI / 2);
+    slipGeoA.translate(0, 0, slipOffsetZ);
+    const slipA = new THREE.Mesh(slipGeoA, slipMat);
+    slipA.userData.noAO = true;
+    slipA.renderOrder = 2;
+    slipGroup.add(slipA);
+
+    const slipGeoB = new THREE.PlaneGeometry(slipWidth, slipLen);
+    slipGeoB.rotateX(Math.PI / 2);
+    slipGeoB.rotateZ(Math.PI / 2);
+    slipGeoB.translate(0, 0, slipOffsetZ);
+    const slipB = new THREE.Mesh(slipGeoB, slipMat);
+    slipB.userData.noAO = true;
+    slipB.renderOrder = 2;
+    slipGroup.add(slipB);
+    group.add(slipGroup);
+
+    // 5. Crisp glowing tip flare for elemental, poison, or silver ammo
+    let tipGlow = null;
+    if (elemPalette || isSilver) {
+        const tipGlowMat = new THREE.SpriteMaterial({
+            map: _getGlowTex(),
+            color: elemPalette ? elemPalette.hex : 0xeef6ff,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: elemPalette ? 0.85 : 0.55,
+            depthWrite: false,
+        });
+        tipGlow = new THREE.Sprite(tipGlowMat);
+        tipGlow.scale.setScalar(elemPalette ? 0.24 : 0.16);
+        tipGlow.position.set(0, 0, shaftLen * 0.5 + headLen * 0.55);
+        tipGlow.userData.noAO = true;
+        tipGlow.renderOrder = 4;
+        group.add(tipGlow);
+    }
+
+    return { group, slipGroup, tipGlow, shaftLen };
+}
+
+function _spawnArrowWallSparks(pos, elemPalette) {
+    if (!batchRenderer || !sceneRef) return;
+    const tex = _getGlowTex();
+    const startCol = elemPalette ? elemPalette.vecStart : [1.0, 0.9, 0.7, 0.9];
+    const endCol = elemPalette ? elemPalette.vecEnd : [0.55, 0.45, 0.35, 0];
+
+    const sparks = new ParticleSystem({
+        duration: 0.3, looping: false,
+        startLife: new IntervalValue(0.14, 0.36),
+        startSpeed: new IntervalValue(1.4, 4.8),
+        startSize: new IntervalValue(0.025, 0.095),
+        startColor: new ConstantColor(new Vector4(...startCol)),
+        worldSpace: true, maxParticle: 40,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(elemPalette ? 32 : 18), cycle: 1, interval: 0.008, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.08, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    sparks.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(...startCol),
+        new Vector4(...endCol),
+    )));
+    sparks.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(sparks, pos, 0.8);
+}
+
+function _spawnArrowTrailSpark(pos, elemPalette) {
+    if (!batchRenderer || !sceneRef || !elemPalette) return;
+    const tex = _getGlowTex();
+    const burst = new ParticleSystem({
+        duration: 0.16, looping: false,
+        startLife: new IntervalValue(0.1, 0.24),
+        startSpeed: new IntervalValue(0.15, 0.65),
+        startSize: new IntervalValue(0.03, 0.09),
+        startColor: new ConstantColor(new Vector4(...elemPalette.vecStart)),
+        worldSpace: true, maxParticle: 8,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(4), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.035, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    burst.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(...elemPalette.vecStart),
+        new Vector4(...elemPalette.vecEnd),
+    )));
+    burst.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(burst, pos, 0.4);
+}
+
+/**
+ * Launch a 3D bow arrow or crossbow bolt down the corridor until it hits a
+ * monster or embeds into a stone wall with a brief quiver.
+ */
+export function triggerArrowShotEffect(travelCells = 2, options = {}) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const isCrossbow = options.ammoType === 'bolt';
+    const hitType = options.hitType ?? 'monster';
+    const ammoName = options.ammoName ?? '';
+    const elementKey = options.elementId
+        ?? (options.damageType === 'poison' ? 'poison' : null);
+    const elemPalette = elementKey ? (ARROW_ELEMENT_PALETTE[elementKey] ?? null) : null;
+    const memberIndex = options.memberIndex ?? 0;
+
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(dir, up).normalize();
+
+    const WORLD_PER_CELL = 2;
+    const rawDist = Math.max(0.5, travelCells) * WORLD_PER_CELL;
+    const impactDist = hitType === 'wall'
+        ? Math.max(0.75, rawDist - 0.12)
+        : Math.max(1.0, rawDist - 0.35);
+
+    // Offset slightly toward the shooter's party column & below eye-level so the
+    // arrow/bolt visibly streaks from the shooter into the target down the hall.
+    const sideSign = (memberIndex % 2 === 1) ? 1 : -1;
+    const startOffset = Math.min(0.55, impactDist * 0.4);
+    const startPos = new THREE.Vector3()
+        .copy(cameraRef.position)
+        .addScaledVector(dir, startOffset)
+        .addScaledVector(right, sideSign * 0.15)
+        .addScaledVector(up, -0.14);
+    const endPos = new THREE.Vector3()
+        .copy(cameraRef.position)
+        .addScaledVector(dir, impactDist)
+        .addScaledVector(up, -0.04);
+
+    const flightVec = endPos.clone().sub(startPos);
+    const flightDist = Math.max(0.25, flightVec.length());
+    const flightDir = flightVec.clone().divideScalar(flightDist);
+
+    const speed = isCrossbow ? 26 : 22;
+    const arcHeight = isCrossbow
+        ? Math.min(0.03, flightDist * 0.004)
+        : Math.min(0.14, flightDist * 0.018);
+
+    const { group, slipGroup, tipGlow, shaftLen } = _buildArrowMesh({ isCrossbow, ammoName, elemPalette });
+    group.position.copy(startPos);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flightDir);
+    sceneRef.add(group);
+
+    let light = null;
+    if (elemPalette) {
+        light = new THREE.PointLight(elemPalette.hex, 2.0, 4.5, 1.6);
+        light.position.copy(startPos);
+        sceneRef.add(light);
+    }
+
+    _activeArrows.push({
+        group,
+        slipGroup,
+        tipGlow,
+        shaftLen,
+        light,
+        elemPalette,
+        hitType,
+        startPos,
+        endPos,
+        flightDir,
+        flightDist,
+        speed,
+        arcHeight,
+        traveled: 0,
+        distSinceTrail: 0,
+        stuck: false,
+        stuckElapsed: 0,
+        stuckDuration: 0.45,
+        stuckBaseQuat: null,
+    });
+}
+
+function _updateArrows(dt) {
+    if (!sceneRef) return;
+    const clampedDt = Math.min(Math.max(dt, 0), 0.05);
+    const forwardAxis = new THREE.Vector3(0, 0, 1);
+    const tmpPos = new THREE.Vector3();
+    const tmpNext = new THREE.Vector3();
+    const tmpTangent = new THREE.Vector3();
+
+    for (let i = _activeArrows.length - 1; i >= 0; i--) {
+        const a = _activeArrows[i];
+
+        if (a.stuck) {
+            a.stuckElapsed += clampedDt;
+            const p = Math.min(a.stuckElapsed / a.stuckDuration, 1);
+            // High-frequency damped quiver as the shaft settles into stone
+            const wobble = Math.sin(a.stuckElapsed * 58) * (1 - p) * 0.06;
+            a.group.quaternion.copy(a.stuckBaseQuat);
+            a.group.rotateX(wobble);
+            a.group.rotateY(wobble * 0.6);
+            if (a.light) a.light.intensity = 2.0 * (1 - p);
+
+            if (p >= 1) {
+                if (a.group.parent) sceneRef.remove(a.group);
+                _disposeObjectTree(a.group);
+                if (a.light && a.light.parent) sceneRef.remove(a.light);
+                _activeArrows.splice(i, 1);
+            }
+            continue;
+        }
+
+        const step = a.speed * clampedDt;
+        a.traveled += step;
+        a.distSinceTrail += step;
+
+        const t = Math.min(a.traveled / a.flightDist, 1);
+        tmpPos.lerpVectors(a.startPos, a.endPos, t);
+        tmpPos.y += 4 * t * (1 - t) * a.arcHeight;
+        a.group.position.copy(tmpPos);
+        if (a.light) a.light.position.copy(tmpPos);
+
+        // Orient shaft along the curved flight tangent
+        const tNext = Math.min(t + 0.02, 1);
+        tmpNext.lerpVectors(a.startPos, a.endPos, tNext);
+        tmpNext.y += 4 * tNext * (1 - tNext) * a.arcHeight;
+        tmpTangent.subVectors(tmpNext, tmpPos);
+        if (tmpTangent.lengthSq() > 1e-8) {
+            tmpTangent.normalize();
+            a.group.quaternion.setFromUnitVectors(forwardAxis, tmpTangent);
+        }
+
+        if (a.elemPalette && a.distSinceTrail >= 0.55 && t < 0.95) {
+            a.distSinceTrail = 0;
+            _spawnArrowTrailSpark(tmpPos.clone(), a.elemPalette);
+        }
+
+        if (t >= 1) {
+            if (a.hitType === 'wall') {
+                // Embed shaft slightly into wall face & trigger stone sparks + quiver
+                _spawnArrowWallSparks(a.endPos.clone(), a.elemPalette);
+                a.slipGroup.visible = false;
+                if (a.tipGlow) a.tipGlow.visible = false;
+                a.group.position.copy(a.endPos).addScaledVector(a.flightDir, -a.shaftLen * 0.28);
+                a.stuckBaseQuat = a.group.quaternion.clone();
+                a.stuck = true;
+            } else {
+                // Monster hit: burst elemental sparks if elemental/poison, then clean up
+                if (a.elemPalette) _spawnArrowWallSparks(a.endPos.clone(), a.elemPalette);
+                if (a.group.parent) sceneRef.remove(a.group);
+                _disposeObjectTree(a.group);
+                if (a.light && a.light.parent) sceneRef.remove(a.light);
+                _activeArrows.splice(i, 1);
+            }
+        }
+    }
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1760,6 +2123,7 @@ export function initQuarks(scene, camera) {
 export function updateQuarks(dt) {
     if (batchRenderer) batchRenderer.update(dt);
     _updateMagicalBolts(dt);
+    _updateArrows(dt);
 }
 
 // ══════════════════════════════════════════════════════════════════════════

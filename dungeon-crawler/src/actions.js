@@ -265,8 +265,9 @@ export function playAction(attackType, hand = 'left', memberIndex = 0, elementId
   // Play the matching sound simultaneously
   playActionSound(attackType);
 
-  // Spells with no visual overlay (use 3D particles instead) — stop here
-  if (attackType === ACTIONS.FIREBALL || attackType === ACTIONS.FROSTBOLT || attackType === ACTIONS.WATERBOLT || attackType === ACTIONS.LIGHTNINGBOLT || attackType === ACTIONS.HOLYBOLT || attackType === ACTIONS.DARKBOLT || attackType === ACTIONS.BANISHMENT || attackType === ACTIONS.REGENERATE || attackType === ACTIONS.INCINERATE) {
+  // Spells and 3D ranged projectiles (bow arrows / crossbow bolts) use 3D
+  // effects in quarks-intro.js instead of a 2D SVG overlay — stop here.
+  if (attackType === ACTIONS.SHOOT || attackType === ACTIONS.FIREBALL || attackType === ACTIONS.FROSTBOLT || attackType === ACTIONS.WATERBOLT || attackType === ACTIONS.LIGHTNINGBOLT || attackType === ACTIONS.HOLYBOLT || attackType === ACTIONS.DARKBOLT || attackType === ACTIONS.BANISHMENT || attackType === ACTIONS.REGENERATE || attackType === ACTIONS.INCINERATE) {
     return;
   }
 
