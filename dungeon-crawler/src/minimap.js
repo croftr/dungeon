@@ -658,6 +658,100 @@ function _drawAlchemyMarker(ctx, cx, cy, s) {
 }
 
 /**
+ * High-visibility sanctuary / base-camp return marker (luminous emerald-and-gold
+ * safe-haven beacon with a crisp home/hearth emblem inside) so the way back to
+ * Level 0 base camp stands out immediately on the minimap at any zoom level.
+ */
+function _drawBaseCampMarker(ctx, cx, cy, s) {
+  const r = Math.max(5.8, s * 0.54);
+  const lw = Math.max(1.2, s * 0.11);
+
+  ctx.save();
+
+  // 1. Wide warm emerald-gold sanctuary beacon halo so it pops from across the map
+  const haloR = r * 2.3;
+  const halo = ctx.createRadialGradient(cx, cy, r * 0.35, cx, cy, haloR);
+  halo.addColorStop(0, 'rgba(92, 245, 178, 0.68)');
+  halo.addColorStop(0.45, 'rgba(255, 214, 102, 0.34)');
+  halo.addColorStop(1, 'rgba(64, 210, 148, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Outer luminous beacon ring + 4 cardinal waypoint ticks
+  const ringR = r * 1.36;
+  ctx.strokeStyle = 'rgba(130, 255, 198, 0.78)';
+  ctx.lineWidth = Math.max(0.95, lw * 0.75);
+  ctx.beginPath();
+  ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tickIn = ringR * 0.92;
+  const tickOut = ringR * 1.24;
+  ctx.strokeStyle = 'rgba(255, 232, 148, 0.92)';
+  ctx.lineWidth = Math.max(1.0, lw * 0.85);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - tickIn); ctx.lineTo(cx, cy - tickOut);
+  ctx.moveTo(cx, cy + tickIn); ctx.lineTo(cx, cy + tickOut);
+  ctx.moveTo(cx - tickIn, cy); ctx.lineTo(cx - tickOut, cy);
+  ctx.moveTo(cx + tickIn, cy); ctx.lineTo(cx + tickOut, cy);
+  ctx.stroke();
+
+  // 3. Bold dark ink backing + sanctuary emerald medallion + bright gold rim
+  ctx.fillStyle = 'rgba(6, 16, 11, 0.96)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + lw * 0.95, 0, Math.PI * 2);
+  ctx.fill();
+
+  const medGrad = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+  medGrad.addColorStop(0, '#3be096');
+  medGrad.addColorStop(0.65, '#199962');
+  medGrad.addColorStop(1, '#0d5e3b');
+  ctx.fillStyle = medGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffe27a';
+  ctx.lineWidth = Math.max(1.25, lw * 1.05);
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4. Crisp ivory-gold sanctuary home / camp silhouette inside the medallion
+  const hs = r * 0.64;
+  ctx.fillStyle = '#fff8dc';
+  ctx.strokeStyle = 'rgba(8, 22, 14, 0.92)';
+  ctx.lineWidth = Math.max(0.8, lw * 0.65);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  // Pitched roof peak + eaves + house walls
+  ctx.moveTo(cx, cy - hs * 0.98);
+  ctx.lineTo(cx + hs * 0.96, cy - hs * 0.06);
+  ctx.lineTo(cx + hs * 0.66, cy - hs * 0.06);
+  ctx.lineTo(cx + hs * 0.66, cy + hs * 0.84);
+  ctx.lineTo(cx - hs * 0.66, cy + hs * 0.84);
+  ctx.lineTo(cx - hs * 0.66, cy - hs * 0.06);
+  ctx.lineTo(cx - hs * 0.96, cy - hs * 0.06);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Warm hearth doorway arch inside the house
+  ctx.fillStyle = '#e88b28';
+  ctx.beginPath();
+  ctx.arc(cx, cy + hs * 0.34, hs * 0.24, Math.PI, 0);
+  ctx.lineTo(cx + hs * 0.24, cy + hs * 0.82);
+  ctx.lineTo(cx - hs * 0.24, cy + hs * 0.82);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
  * Distinct player-placed note / marker pin (vivid crimson wax-seal teardrop
  * so user notes stand out unmistakably from all dungeon-generated markers).
  */
@@ -1017,12 +1111,23 @@ function _updateNoteTooltip(clientX, clientY) {
   if (!cell) { _hideNoteTooltip(); return; }
 
   const note = getMapNote(window.currentLevel ?? 0, cell.row, cell.col);
-  if (!note) { _hideNoteTooltip(); return; }
-
-  const iconMeta = NOTE_ICON_OPTIONS.find(o => o.id === note.icon) ?? NOTE_ICON_OPTIONS[0];
-  const bodyText = note.text || `${iconMeta.label} marker`;
-  tip.innerHTML = `<div class="mm-nt-body"></div><div class="mm-nt-sub">Click pin to edit</div>`;
-  tip.querySelector('.mm-nt-body').textContent = `${iconMeta.glyph} ${bodyText}`;
+  if (note) {
+    const iconMeta = NOTE_ICON_OPTIONS.find(o => o.id === note.icon) ?? NOTE_ICON_OPTIONS[0];
+    const bodyText = note.text || `${iconMeta.label} marker`;
+    tip.innerHTML = `<div class="mm-nt-body"></div><div class="mm-nt-sub">Click pin to edit</div>`;
+    tip.querySelector('.mm-nt-body').textContent = `${iconMeta.glyph} ${bodyText}`;
+  } else {
+    const campMarker = getMinimapMarkers().find(
+      m => m.type === 'base-camp' && m.row === cell.row && m.col === cell.col
+    );
+    const explored = getExploredSet(window.currentLevel ?? 0);
+    if (!campMarker || !explored?.has(`${cell.row},${cell.col}`)) {
+      _hideNoteTooltip();
+      return;
+    }
+    tip.innerHTML = `<div class="mm-nt-body"></div>`;
+    tip.querySelector('.mm-nt-body').textContent = `⌂ ${campMarker.label || 'Base Camp'}`;
+  }
 
   const wrapRect = wrap.getBoundingClientRect();
   const localX = clientX - wrapRect.left + 14;
@@ -1383,12 +1488,15 @@ export function drawMinimap() {
 
   // Registered object markers on explored tiles
   const markers = getMinimapMarkers();
+  const baseCampMarkers = [];
   for (const m of markers) {
     if (!isExplored(m.row, m.col)) continue;
     const mx = m.col * MM_CELL + MM_CELL / 2;
     const my = m.row * MM_CELL + MM_CELL / 2;
 
-    if (m.type === 'portcullis') {
+    if (m.type === 'base-camp') {
+      baseCampMarkers.push({ mx, my });
+    } else if (m.type === 'portcullis') {
       const key = `${m.row},${m.col}`;
       drawnPortcullises.add(key);
       const isClosed = dungeonMap[m.row]?.[m.col] === 4;
@@ -1432,6 +1540,11 @@ export function drawMinimap() {
         _drawPortcullisMarker(mmCtx, c * MM_CELL + MM_CELL / 2, r * MM_CELL + MM_CELL / 2, MM_CELL, r, c, true);
       }
     }
+  }
+
+  // High-visibility base-camp return beacons drawn on top of regular markers
+  for (const bc of baseCampMarkers) {
+    _drawBaseCampMarker(mmCtx, bc.mx, bc.my, MM_CELL);
   }
 
   // ── PASS 4.7: Player-placed notes & pins (distinct crimson wax-seal markers) ──

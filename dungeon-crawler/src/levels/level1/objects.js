@@ -4,6 +4,7 @@ import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addSwirlPortal } from '../swirl-portal.js';
 import { addSanctuaryThreshold } from '../sanctuary-threshold.js';
 import { addBreakablePropPreset } from '../breakable-props.js';
+import { registerMinimapMarker } from '../../minimap-markers.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  LEVEL 1 – The Western Dungeon (Expanded 56×54 layout)
@@ -39,6 +40,12 @@ export function spawnLevel1Objects(ctx) {
     // Raised open iron portcullis + warm golden sanctuary mist over the black
     // wall behind the return tile (col 22, row 24) so the way back to base is clear.
     addSanctuaryThreshold(group, loader, 23, 24, 'west');
+    registerMinimapMarker({
+        type: 'base-camp',
+        row: 24,
+        col: 22,
+        label: 'Base Camp',
+    });
 
     // ── Schematic Trials entry swirl (SW corner alcove at col 3, row 47) ─────
     // Flat floor portal — teleports the party to the trials hub at (col 7,
