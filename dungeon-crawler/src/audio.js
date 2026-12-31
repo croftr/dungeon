@@ -2010,3 +2010,44 @@ export async function setElementFloorSound(url) {
     console.warn('[audio] setElementFloorSound failed:', err);
   }
 }
+
+/**
+ * Procedural cave water-droplet "plip" sound with a subtle damp-stone echo.
+ * Used for rare dripping ceiling tiles when the party is nearby.
+ * Only plays if the AudioContext is already unlocked/running.
+ */
+export function playWaterDripSound(volume = 0.25) {
+  if (!audioCtx || audioCtx.state !== 'running' || volume <= 0.005) return;
+  try {
+    const ctx = audioCtx;
+    const now = ctx.currentTime;
+    const bus = _getSfxBus();
+    const vol = Math.min(0.45, Math.max(0.01, volume));
+
+    // Randomize pitch slightly per droplet so repeated drips sound organic
+    const startFreq = 720 + Math.random() * 320;
+    const endFreq = startFreq * (2.05 + Math.random() * 0.35);
+
+    const triggerPlip = (time, gainPeak, f0, f1, dur) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, time);
+      osc.frequency.exponentialRampToValueAtTime(f1, time + dur * 0.68);
+
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(gainPeak, time + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+
+      osc.connect(gain);
+      gain.connect(bus);
+      osc.start(time);
+      osc.stop(time + dur + 0.01);
+    };
+
+    // Main water droplet plip
+    triggerPlip(now, vol, startFreq, endFreq, 0.085);
+    // Soft subterranean cave echo
+    triggerPlip(now + 0.115, vol * 0.26, startFreq * 0.94, endFreq * 0.90, 0.105);
+  } catch (_) {}
+}

@@ -58,9 +58,9 @@ export function spawnLevel2Objects(ctx) {
 
     // ── Core Iconic Chests ────────────────────────────────────────────────────
     // Behind Warden gate (col 3, row 4)
-    addChest(group, loader, 3, 4, Math.PI / 2, 0.7, [
+    addChest(group, loader, 3, 4, Math.PI / 2, 0, [
         'Three Eyed Familiar',
-    ], asset('/items/containers/dark-red-chest.glb'));
+    ], asset('/items/containers/dark-red-chest.glb'), true, -0.7);
 
     // Room C (col 19, row 13)
     addChest(group, loader, 19, 13, Math.PI, 0.7, [
@@ -97,10 +97,11 @@ export function spawnLevel2Objects(ctx) {
     // Portal Activator Statue in centre of demon room (Red Crystal)
     addPortalActivatorStatue(group, loader, 15, 31, 0, 0.45, ['Red Crystal']);
 
-    // Hole corridor chest (col 38, row 32)
-    addChest(group, loader, 38, 32, -Math.PI / 2, -0.5, [
+    // Hole corridor chest (col 37, row 32 — north wall, one cell west of the egg statue
+    // so the statue at (38, 32) neither obscures nor blocks player reach to the chest)
+    addChest(group, loader, 37, 32, 0, -0.7, [
         'Bloodstone Amulet',
-    ], asset('/items/containers/treasure-chest.glb'), true, 0.5);
+    ], asset('/items/containers/treasure-chest.glb'), true, 0);
 
     // Portal Activator Statue at col 38 south side (Blue Crystal)
     addPortalActivatorStatue(group, loader, 38, 32, Math.PI / 2, 0.45, ['Blue Crystal'], 0, 0.5);

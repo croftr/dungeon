@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
-import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
+import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, addCeilingHole, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
@@ -1529,6 +1529,7 @@ export function initObjects(scene, camera) {
                 } else {
                     showMessage("The corpse lies just out of reach.");
                 }
+                break;
             } else if (obj.userData.isCritterCorpse) {
                 const critterName = obj.userData.critterName || 'Rat';
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
@@ -2961,17 +2962,49 @@ function _loadBreakablePropMesh(entry, modelPath, scale, offsetY, { hidden = fal
                 child.userData.breakableProp = entry;
                 if (!hidden) interactables.push(child);
                 if (child.material) {
-                    const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(mat => {
-                        if (entry.doubleSide) mat.side = THREE.DoubleSide;
+                    const isArr = Array.isArray(child.material);
+                    const mats = isArr ? child.material : [child.material];
+                    const upgraded = mats.map(mat => {
+                        let m = mat;
+                        if (entry.materialStyle === 'wetIce') {
+                            m = new THREE.MeshPhysicalMaterial({
+                                map: mat.map || null,
+                                normalMap: mat.normalMap || null,
+                                normalScale: mat.normalScale
+                                    ? mat.normalScale.clone().multiplyScalar(1.2)
+                                    : new THREE.Vector2(1.2, 1.2),
+                                roughnessMap: mat.roughnessMap || null,
+                                metalnessMap: mat.metalnessMap || null,
+                                aoMap: mat.aoMap || null,
+                                aoMapIntensity: mat.aoMapIntensity ?? 1.0,
+                                color: new THREE.Color(0xdcf6ff),
+                                roughness: 0.75,
+                                metalness: 0.12,
+                                clearcoat: 1.0,
+                                clearcoatRoughness: 0.05,
+                                ior: 1.31,
+                                reflectivity: 0.92,
+                                specularIntensity: 1.0,
+                                specularColor: new THREE.Color(0xeefcff),
+                                envMapIntensity: 3.4,
+                                emissive: new THREE.Color(0x1b6d96),
+                                emissiveIntensity: 0.28,
+                                side: entry.doubleSide ? THREE.DoubleSide : mat.side,
+                            });
+                            mat.dispose();
+                        } else if (entry.doubleSide) {
+                            m.side = THREE.DoubleSide;
+                        }
                         ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
-                            if (mat[mapName]) {
-                                mat[mapName].magFilter = THREE.LinearFilter;
-                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
-                                mat[mapName].anisotropy = 16;
+                            if (m[mapName]) {
+                                m[mapName].magFilter = THREE.LinearFilter;
+                                m[mapName].minFilter = THREE.LinearMipmapLinearFilter;
+                                m[mapName].anisotropy = 16;
                             }
                         });
+                        return m;
                     });
+                    child.material = isArr ? upgraded : upgraded[0];
                 }
             }
         });
@@ -3114,6 +3147,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
         unblockOnSmash,
         isCobweb,
         doubleSide: opts.doubleSide ?? false,
+        materialStyle: opts.materialStyle ?? null,
         hitsToBreak,
         hitsTaken: alreadySmashed ? hitsToBreak : 0,
         hitSound: opts.hitSound ?? null,
@@ -3148,7 +3182,7 @@ export function addBreakableProp(scene, loader, col, row, rotY = 0, intactPath, 
 }
 
 /**
- * Called on a normal weapon attack when no monster is targeted.
+ * Called on a weapon or offensive spell attack when no monster is targeted.
  * If an intact breakable prop occupies a cell in front of the player within maxRange:
  * - On non-final hits: plays hitSound and shakes/tilts the prop.
  * - On the final hit: plays smashSound, squashes & seamlessly swaps to the smashed model,
@@ -3626,9 +3660,6 @@ function _fireTrap(trapObj) {
     if (def.triggerSound !== false) playTrapSound();
 
     const element = _getTrapElement(trapObj);
-    let damageMessage = element
-        ? `The ${element} trap springs! `
-        : 'The trap springs! ';
     let anyHit = false;
     party.forEach((m, i) => {
         if (m.isEmpty || m.isDead) return;
@@ -3655,7 +3686,6 @@ function _fireTrap(trapObj) {
                 element: element ?? null, trapLabel: def.label ?? 'Trap',
                 time: Date.now(), absorbed: true,
             });
-            damageMessage += `${m.name} absorbs ${gained} HP. `;
         } else {
             setHp(i, m.hp - dmg);
             showMemberDamage(i, dmg, false, element);
@@ -3665,12 +3695,11 @@ function _fireTrap(trapObj) {
                 element: element ?? null, trapLabel: def.label ?? 'Trap',
                 time: Date.now(),
             });
-            damageMessage += `${m.name} takes ${dmg} damage. `;
         }
         anyHit = true;
     });
     if (anyHit) playPartyHitSound();
-    showMessage(damageMessage.trim());
+    showMessage('<span class="msg-trapped">Trapped!</span>');
 
     party.forEach((m) => {
         if (m.isEmpty || m.isDead) return;
@@ -8017,6 +8046,12 @@ function _mountCorpseModel(parentScene, loader, col, row, contents, pileId, stag
         }
         applyCorpseMaterialStyle(model, cfg, THREE);
         wrapper.add(model);
+        parentScene.add(wrapper);
+        // Ensure world matrices (and SkinnedMesh bone matrices, e.g. bone pile GLB)
+        // are updated before registering in `interactables`. Otherwise a raycast
+        // firing before the next render frame poisons SkinnedMesh.boundingSphere
+        // using identity bone matrices, permanently breaking clicks on that corpse.
+        wrapper.updateMatrixWorld(true);
 
         wrapper.traverse((child) => {
             if (child.isMesh) {
@@ -8031,11 +8066,13 @@ function _mountCorpseModel(parentScene, loader, col, row, contents, pileId, stag
                 if (persistenceKey) {
                     child.userData.persistenceKey = persistenceKey;
                 }
+                if (child.isSkinnedMesh) {
+                    child.boundingSphere = null;
+                    child.computeBoundingSphere();
+                }
                 interactables.push(child);
             }
         });
-
-        parentScene.add(wrapper);
     });
 }
 
@@ -8121,8 +8158,13 @@ export function spawnCritterCorpse(col, row, critterName, modelPath = null, scal
         if (!wrapper.parent) return;
         const model = gltf.scene;
         model.scale.setScalar(scale);
-        // Lay the critter on its side on the dungeon floor
-        model.rotation.z = Math.PI / 2;
+        // Lay the critter on its side on the dungeon floor (except Dungeon Bat,
+        // whose wide wingspan should rest flat on its back instead of upright on one wing)
+        if (critterName === 'Dungeon Bat') {
+            model.rotation.x = -Math.PI / 2;
+        } else {
+            model.rotation.z = Math.PI / 2;
+        }
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
         model.position.y = -box.min.y + 0.01;
@@ -8299,21 +8341,43 @@ export function setWorldFlags(flags) {
     }
 }
 
-function addPitLadder(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, scale = 0.5) {
+export function addPitLadder(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, scale = 0.5) {
+    _registerContainerCameraOffset(col, row, rotY, offsetX, offsetZ, { preferOffset: true });
+    // Punch an opening in the ceiling above the ladder so it visibly leads up
+    // into a shaft back to the upper level.
+    addCeilingHole(scene, row, col, { offsetX, offsetZ });
+
+    const ladderGroup = new THREE.Group();
+    ladderGroup.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
+    ladderGroup.rotation.y = rotY;
+
+    // Solid invisible click hitbox covering the full ladder face (including gaps
+    // between rails and rungs) so clicking anywhere on the ladder works reliably
+    // without missing through open rungs or raycasting the high-poly SkinnedMesh.
+    const hitWidth = Math.max(0.75, 0.55 * scale);
+    const hitGeo = new THREE.BoxGeometry(0.35, WALL_H, hitWidth);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.set(0, WALL_H / 2, 0);
+    hitMesh.userData.isPitLadder = true;
+    hitMesh.userData.gridRow = row;
+    hitMesh.userData.gridCol = col;
+    ladderGroup.add(hitMesh);
+    interactables.push(hitMesh);
+    scene.add(ladderGroup);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/ladder.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.set(scale, scale * 1.5, scale);
-        model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
-        model.rotation.y = rotY;
         model.traverse((child) => {
             if (child.isMesh) {
-                child.userData.isPitLadder = true;
-                child.userData.gridRow = row;
-                child.userData.gridCol = col;
-                interactables.push(child);
+                // Prevent SkinnedMesh bounding-sphere frustum culling when up close
+                child.frustumCulled = false;
             }
         });
-        scene.add(model);
+        ladderGroup.add(model);
     });
 }
 

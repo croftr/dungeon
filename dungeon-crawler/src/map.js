@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { asset } from './assets.js';
+import { playWaterDripSound } from './audio.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 
 // ─────────────────────────────────────────────
@@ -886,6 +887,197 @@ function createFloorHoleGroup(row, col) {
   return group;
 }
 
+/**
+ * Builds a jagged ceiling opening with an ascending stone shaft above a pit
+ * ladder, mirroring createFloorHoleGroup so the ladder visibly leads up into
+ * a shaft back to the floor above.
+ */
+function createCeilingHoleGroup(row, col, { offsetX = 0, offsetZ = 0 } = {}) {
+  const group = new THREE.Group();
+  const rng = mulberry32((row * 73856093) ^ (col * 19349663) ^ 0x51a7ce11);
+  const half = CELL / 2;
+
+  // Clamp the hole center so the jagged opening stays cleanly inside the tile
+  // while still sitting directly over a wall-mounted ladder (e.g. offsetZ = -0.8).
+  const baseRad = 0.50;
+  const maxRad = 0.55;
+  const maxCenterOffset = half - maxRad - 0.05; // 0.40
+  const holeCx = Math.max(-maxCenterOffset, Math.min(maxCenterOffset, offsetX));
+  const holeCz = Math.max(-maxCenterOffset, Math.min(maxCenterOffset, offsetZ));
+
+  // 1. Organic jagged rim contour in shape space (x, y) — rotated +PI/2 around X
+  // maps (x, y, 0) -> (x, 0, +y) with normal pointing straight down (-Y).
+  const segments = 24;
+  const contour = [];
+  for (let i = 0; i < segments; i++) {
+    const theta = (i / segments) * Math.PI * 2;
+    const rawR = baseRad
+      + Math.sin(theta * 3 + 0.9) * 0.032
+      + Math.cos(theta * 5 - 0.5) * 0.024
+      + (rng() - 0.5) * 0.04;
+    const rad = Math.max(0.44, Math.min(maxRad, rawR));
+    contour.push({
+      x: holeCx + Math.cos(theta) * rad,
+      y: holeCz + Math.sin(theta) * rad,
+      dx: Math.cos(theta) * rad,
+      dy: Math.sin(theta) * rad,
+    });
+  }
+
+  // 2. Seamless ceiling surround with jagged cutout (matches adjacent ceilIM tiles)
+  const shape = new THREE.Shape();
+  shape.moveTo(-half, -half);
+  shape.lineTo(half, -half);
+  shape.lineTo(half, half);
+  shape.lineTo(-half, half);
+  shape.closePath();
+
+  const holePath = new THREE.Path();
+  for (let i = segments - 1; i >= 0; i--) {
+    const pt = contour[i];
+    if (i === segments - 1) holePath.moveTo(pt.x, pt.y);
+    else holePath.lineTo(pt.x, pt.y);
+  }
+  holePath.closePath();
+  shape.holes.push(holePath);
+
+  const surroundGeo = new THREE.ShapeGeometry(shape);
+  const sPos = surroundGeo.attributes.position;
+  const sUv = surroundGeo.attributes.uv;
+  const vertCount = sPos.count;
+  const uvVar = new Float32Array(vertCount * 3);
+  const shade = new Float32Array(vertCount);
+  for (let i = 0; i < vertCount; i++) {
+    const vx = sPos.getX(i);
+    const vy = sPos.getY(i);
+    sUv.setXY(i, (vx + half) / CELL, (vy + half) / CELL);
+    const onOuterEdge = Math.abs(vx) >= half - 1e-3 || Math.abs(vy) >= half - 1e-3;
+    // Soft crumbled-edge AO darkening around the jagged rim
+    shade[i] = onOuterEdge ? 1.0 : (0.58 + rng() * 0.08);
+  }
+  sUv.needsUpdate = true;
+  surroundGeo.setAttribute('uv1', sUv.clone());
+  surroundGeo.setAttribute('aUvVariation', new THREE.BufferAttribute(uvVar, 3));
+  surroundGeo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
+
+  const surroundMesh = new THREE.Mesh(surroundGeo, ceilMat);
+  surroundMesh.rotation.set(Math.PI / 2, 0, 0);
+  surroundMesh.receiveShadow = true;
+  group.add(surroundMesh);
+
+  // 3. Multi-ring ascending stone shaft (inward-facing, rising above the ceiling)
+  const rings = [
+    { y: -0.002, scale: 1.00, shade: 0.62, jitter: 0.00 },
+    { y:  0.14,  scale: 0.97, shade: 0.46, jitter: 0.022 }, // fractured ceiling lip
+    { y:  0.42,  scale: 1.03, shade: 0.34, jitter: 0.032 },
+    { y:  1.00,  scale: 1.05, shade: 0.22, jitter: 0.035 },
+    { y:  1.80,  scale: 1.06, shade: 0.14, jitter: 0.030 },
+    { y:  2.70,  scale: 1.08, shade: 0.08, jitter: 0.00 },
+  ];
+
+  const perim = new Float32Array(segments + 1);
+  for (let i = 0; i < segments; i++) {
+    const a = contour[i];
+    const b = contour[(i + 1) % segments];
+    perim[i + 1] = perim[i] + Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  const totalPerim = perim[segments];
+
+  const cols = segments + 1;
+  const rowsCount = rings.length;
+  const shaftPositions = new Float32Array(rowsCount * cols * 3);
+  const shaftUvs = new Float32Array(rowsCount * cols * 2);
+  const shaftColors = new Float32Array(rowsCount * cols * 3);
+
+  const ringJitter = rings.map((ring) => {
+    const arr = new Float32Array(segments);
+    for (let i = 0; i < segments; i++) {
+      arr[i] = ring.jitter ? (rng() - 0.5) * 2 * ring.jitter : 0;
+    }
+    return arr;
+  });
+
+  for (let ri = 0; ri < rowsCount; ri++) {
+    const ring = rings[ri];
+    for (let ci = 0; ci < cols; ci++) {
+      const idx = ri * cols + ci;
+      const segIdx = ci % segments;
+      const pt = contour[segIdx];
+      const sc = ring.scale + ringJitter[ri][segIdx];
+      const lx = holeCx + pt.dx * sc;
+      const lz = holeCz + pt.dy * sc;
+
+      shaftPositions[idx * 3]     = lx;
+      shaftPositions[idx * 3 + 1] = ring.y;
+      shaftPositions[idx * 3 + 2] = lz;
+
+      shaftUvs[idx * 2]     = (perim[ci] / totalPerim) * 2.0;
+      shaftUvs[idx * 2 + 1] = ring.y / WALL_H;
+
+      const s = ring.shade * (0.92 + (segIdx % 3) * 0.04);
+      shaftColors[idx * 3]     = s;
+      shaftColors[idx * 3 + 1] = s * 0.96;
+      shaftColors[idx * 3 + 2] = s * 0.90;
+    }
+  }
+
+  const shaftIndices = [];
+  for (let ri = 0; ri < rowsCount - 1; ri++) {
+    for (let ci = 0; ci < segments; ci++) {
+      const v0 = ri * cols + ci;
+      const v1 = ri * cols + ci + 1;
+      const v2 = (ri + 1) * cols + ci + 1;
+      const v3 = (ri + 1) * cols + ci;
+      // Inward-facing winding for ascending shaft viewed from below
+      shaftIndices.push(v0, v1, v2, v0, v2, v3);
+    }
+  }
+
+  const shaftGeo = new THREE.BufferGeometry();
+  shaftGeo.setAttribute('position', new THREE.BufferAttribute(shaftPositions, 3));
+  shaftGeo.setAttribute('uv', new THREE.BufferAttribute(shaftUvs, 2));
+  shaftGeo.setAttribute('uv1', new THREE.BufferAttribute(shaftUvs.slice(), 2));
+  shaftGeo.setAttribute('color', new THREE.BufferAttribute(shaftColors, 3));
+  shaftGeo.setIndex(shaftIndices);
+  shaftGeo.computeVertexNormals();
+
+  const shaftMesh = new THREE.Mesh(shaftGeo, pitShaftMat);
+  shaftMesh.receiveShadow = true;
+  group.add(shaftMesh);
+
+  // Dark cap at the top of the shaft so no empty sky/background shows through
+  const topCapGeo = new THREE.CircleGeometry(0.75, 16);
+  const topCap = new THREE.Mesh(topCapGeo, blackWallMat);
+  topCap.rotation.set(Math.PI / 2, 0, 0);
+  topCap.position.set(holeCx, 2.68, holeCz);
+  group.add(topCap);
+
+  return group;
+}
+
+/**
+ * Punches a ceiling hole in the cell at (row, col), hiding its flat ceiling
+ * instance in buildLevel's ceilIM and mounting a jagged ceiling opening +
+ * ascending stone shaft into `scene`.
+ */
+export function addCeilingHole(scene, row, col, { offsetX = 0, offsetZ = 0 } = {}) {
+  const key = `${row},${col}`;
+  _overriddenCeilCells.add(key);
+
+  if (_currentCeilIM && _ceilInstanceIndex.has(key)) {
+    const idx = _ceilInstanceIndex.get(key);
+    const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+    _currentCeilIM.setMatrixAt(idx, zeroMat);
+    _currentCeilIM.instanceMatrix.needsUpdate = true;
+  }
+
+  const holeGroup = createCeilingHoleGroup(row, col, { offsetX, offsetZ });
+  holeGroup.position.set(col * CELL, WALL_H, row * CELL);
+  holeGroup.userData.isCeilingHole = true;
+  scene.add(holeGroup);
+  return holeGroup;
+}
+
 // ── Element floor registry ────────────────────────────────────────────────
 // Each entry in element-floors.json maps a cell id to a tinted overlay tile
 // that ticks elemental damage. To add a new one (e.g. acid, holy) just add a
@@ -1019,6 +1211,12 @@ export function buildLevel(scene) {
   _overriddenCeilCells.clear();
   _overriddenWallBoxes.clear();
   _overriddenWallFaces.clear();
+  _ceilInstanceIndex.clear();
+  _currentCeilIM = null;
+  for (const d of _ceilingSlimeDrips) {
+    if (d.splashMat) d.splashMat.dispose();
+  }
+  _ceilingSlimeDrips.length = 0;
 
   let wallCount = 0, blackWallCount = 0, floorCount = 0, ceilCount = 0;
   for (let row = 0; row < ROWS; row++) {
@@ -1111,6 +1309,7 @@ export function buildLevel(scene) {
         // Ceiling for everything except the open-air bridge.
         if (cell !== CELL_BRIDGE) {
           dummy.position.set(wx, WALL_H, wz); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.updateMatrix();
+          _ceilInstanceIndex.set(`${r},${c}`, cI);
           ceilIM.setMatrixAt(cI++, dummy.matrix);
         }
         if (cell !== CELL_HOLE) {
@@ -1167,8 +1366,11 @@ export function buildLevel(scene) {
   scene.add(blackWallIM); currentMapMeshes.push(blackWallIM);
   scene.add(floorIM); currentMapMeshes.push(floorIM);
   scene.add(ceilIM); currentMapMeshes.push(ceilIM);
+  _currentCeilIM = ceilIM;
 }
 
+let _currentCeilIM = null;
+const _ceilInstanceIndex = new Map();
 const _overriddenFloorCells = new Set();
 const _overriddenCeilCells = new Set();
 const _overriddenWallBoxes = new Set();
@@ -1344,6 +1546,196 @@ export function buildCeilingZone(scene, floorCells, texPath, { blendEdges = fals
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  3D HANGING TENDRILS & ANIMATED FALLING DROPLETS FOR CEILING HOLES (SLIME & WATER)
+// ─────────────────────────────────────────────────────────────────────────────
+const _ceilingSlimeDrips = [];
+
+let _slimeTendrilGeo = null;
+let _slimeDropGeo = null;
+let _slimeSplashGeo = null;
+let _slimeDripMat = null;
+let _waterDripMat = null;
+
+function _ensureSlimeDripAssets() {
+  if (_slimeTendrilGeo) return;
+  // Tapered cone pointing straight down from y = 0 to y = -1
+  _slimeTendrilGeo = new THREE.ConeGeometry(0.032, 1, 6);
+  _slimeTendrilGeo.rotateX(Math.PI);
+  _slimeTendrilGeo.translate(0, -0.5, 0);
+
+  _slimeDropGeo = new THREE.SphereGeometry(0.026, 7, 6);
+
+  _slimeSplashGeo = new THREE.CircleGeometry(0.075, 10);
+  _slimeSplashGeo.rotateX(-Math.PI / 2);
+
+  _slimeDripMat = new THREE.MeshStandardMaterial({
+    color: 0x4ea836,
+    emissive: 0x163d12,
+    emissiveIntensity: 0.48,
+    roughness: 0.14,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 0.84,
+  });
+
+  _waterDripMat = new THREE.MeshStandardMaterial({
+    color: 0x1a2c3b,
+    emissive: 0x0a1520,
+    emissiveIntensity: 0.35,
+    roughness: 0.08,
+    metalness: 0.18,
+    transparent: true,
+    opacity: 0.80,
+  });
+}
+
+function _addCeilingDrips(scene, holeCells, style = 'slime') {
+  if (!holeCells || holeCells.length === 0) return;
+  _ensureSlimeDripAssets();
+
+  const isWater = style === 'water';
+  const baseMat = isWater ? _waterDripMat : _slimeDripMat;
+
+  for (const [r, c] of holeCells) {
+    const group = new THREE.Group();
+    const wx = c * CELL;
+    const wz = r * CELL;
+    group.position.set(wx, WALL_H - 0.008, wz);
+
+    // Deterministic per-cell PRNG so tendrils & timing vary organically across holes
+    let s = ((r * 73856093) ^ (c * 19349663) ^ (isWater ? 0x77a7e2 : 0x511a3)) >>> 0;
+    const nextRand = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+
+    const tendrilTips = [];
+    const tendrilCount = isWater ? 3 : 5;
+    for (let i = 0; i < tendrilCount; i++) {
+      const angle = (i / tendrilCount) * Math.PI * 2 + (nextRand() - 0.5) * 0.55;
+      const rad = isWater ? (0.14 + nextRand() * 0.12) : (0.24 + nextRand() * 0.14);
+      const tx = Math.cos(angle) * rad;
+      const tz = Math.sin(angle) * rad;
+      const len = isWater ? (0.06 + nextRand() * 0.09) : (0.14 + nextRand() * 0.22);
+      const widthScale = isWater ? (0.42 + nextRand() * 0.30) : (0.75 + nextRand() * 0.65);
+
+      const tendril = new THREE.Mesh(_slimeTendrilGeo, baseMat);
+      tendril.position.set(tx, 0, tz);
+      tendril.scale.set(widthScale, len, widthScale);
+      tendril.userData.noAO = true;
+      group.add(tendril);
+      tendrilTips.push({ x: tx, z: tz, len });
+    }
+
+    // Animated falling droplets (2 per slime hole, 1-2 per dark water leak)
+    const dropCount = isWater ? (nextRand() < 0.45 ? 2 : 1) : 2;
+    for (let d = 0; d < dropCount; d++) {
+      const tip = tendrilTips[(d * 2) % tendrilTips.length];
+      const drop = new THREE.Mesh(_slimeDropGeo, baseMat);
+      drop.userData.noAO = true;
+      drop.position.set(tip.x, -tip.len, tip.z);
+      group.add(drop);
+
+      const splashMat = baseMat.clone();
+      splashMat.opacity = 0;
+      splashMat.depthWrite = false;
+      const splash = new THREE.Mesh(_slimeSplashGeo, splashMat);
+      splash.userData.noAO = true;
+      splash.position.set(tip.x, -(WALL_H - 0.022), tip.z);
+      splash.visible = false;
+      group.add(splash);
+
+      const swellDuration = isWater ? (2.0 + nextRand() * 2.2) : (1.4 + nextRand() * 1.4);
+      _ceilingSlimeDrips.push({
+        style,
+        wx: wx + tip.x,
+        wz: wz + tip.z,
+        drop,
+        splash,
+        splashMat,
+        tipY: -tip.len,
+        floorY: -(WALL_H - 0.022),
+        phase: 'swell',
+        timer: nextRand() * swellDuration,
+        swellDuration,
+        vy: 0,
+      });
+    }
+
+    scene.add(group);
+    currentMapMeshes.push(group);
+  }
+}
+
+export function addCeilingSlimeDrips(scene, holeCells) {
+  _addCeilingDrips(scene, holeCells, 'slime');
+}
+
+export function addCeilingWaterDrips(scene, holeCells) {
+  _addCeilingDrips(scene, holeCells, 'water');
+}
+
+const WATER_DRIP_SOUND_MAX_DIST = CELL * 3.5;
+
+export function updateMapEffects(dt, camera = null) {
+  if (_ceilingSlimeDrips.length === 0) return;
+  const step = Math.min(dt, 0.1);
+
+  for (let i = 0; i < _ceilingSlimeDrips.length; i++) {
+    const d = _ceilingSlimeDrips[i];
+    const isWater = d.style === 'water';
+    if (d.phase === 'swell') {
+      d.timer += step;
+      const t = Math.min(1, d.timer / d.swellDuration);
+      const baseScale = isWater ? 0.78 : 1.0;
+      const s = (0.25 + 0.75 * t) * baseScale;
+      d.drop.visible = true;
+      d.drop.position.y = d.tipY - 0.02 * t;
+      d.drop.scale.set(s, s * (1.0 + 0.55 * t), s);
+      if (d.timer >= d.swellDuration) {
+        d.phase = 'fall';
+        d.vy = isWater ? 0.40 : 0.25;
+      }
+    } else if (d.phase === 'fall') {
+      d.vy += (isWater ? 5.6 : 4.2) * step;
+      d.drop.position.y -= d.vy * step;
+      // Slight vertical stretch while falling
+      const w = isWater ? 0.65 : 0.85;
+      d.drop.scale.set(w, isWater ? 1.55 : 1.75, w);
+      if (d.drop.position.y <= d.floorY) {
+        d.drop.visible = false;
+        d.phase = 'splash';
+        d.timer = 0;
+        d.splash.visible = true;
+        d.splash.scale.setScalar(0.35);
+        d.splashMat.opacity = isWater ? 0.48 : 0.55;
+
+        // Play proximity water-drip sound when the party is close to a dark water leak
+        if (isWater && camera?.position) {
+          const dist = Math.hypot(camera.position.x - d.wx, camera.position.z - d.wz);
+          if (dist < WATER_DRIP_SOUND_MAX_DIST) {
+            const atten = Math.pow(1 - dist / WATER_DRIP_SOUND_MAX_DIST, 1.5);
+            playWaterDripSound(0.28 * atten);
+          }
+        }
+      }
+    } else {
+      d.timer += step;
+      const dur = isWater ? 0.42 : 0.35;
+      const t = Math.min(1, d.timer / dur);
+      d.splash.scale.setScalar(0.35 + (isWater ? 1.45 : 1.15) * t);
+      d.splashMat.opacity = (isWater ? 0.48 : 0.55) * (1 - t);
+      if (t >= 1) {
+        d.splash.visible = false;
+        d.phase = 'swell';
+        d.timer = 0;
+        d.drop.position.y = d.tipY;
+      }
+    }
+  }
+}
+
 
 export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPortcullis = false, blendEdges = false } = {}) {
   const baseOpts = {
@@ -1433,9 +1825,12 @@ export function buildRareDungeonTiles(scene, levelNum, {
   floorTextures = [],
   wallTextures = [],
   ceilTextures = [],
+  waterDripCeilTexture = null,
   floorChance = 0.055,
   wallChance = 0.038,
   ceilChance = 0.055,
+  waterDripChance = 0.018,
+  waterDripMinSpacing = 7,
   minSpacing = 4,
 } = {}) {
   const rng = mulberry32((((levelNum + 1) * 0x9e3779b1) ^ 0x51a7c3) >>> 0);
@@ -1510,6 +1905,38 @@ export function buildRareDungeonTiles(scene, levelNum, {
       im.instanceMatrix.needsUpdate = true;
       scene.add(im); currentMapMeshes.push(im);
     });
+    for (const [r, c] of chosen) _overriddenCeilCells.add(`${r},${c}`);
+  }
+
+  // ── 2b. Extra-Rare Dripping Dark-Water Ceiling Tiles ──────────────────────
+  if (waterDripCeilTexture) {
+    const waterRng = mulberry32((((levelNum + 1) * 0x85ebca6b) ^ 0x2d4f8a) >>> 0);
+    const waterCells = [];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (dungeonMap[r][c] !== CELL_FLOOR) continue;
+        if (_overriddenCeilCells.has(`${r},${c}`)) continue;
+        if (waterRng() >= waterDripChance) continue;
+        if (isTooClose(waterCells, r, c, waterDripMinSpacing)) continue;
+        waterCells.push([r, c]);
+        _overriddenCeilCells.add(`${r},${c}`);
+      }
+    }
+    if (waterCells.length > 0) {
+      const mat = createPbrSurfaceMaterial(waterDripCeilTexture, { roughness: 0.78, metalness: 0.12 });
+      const im = new THREE.InstancedMesh(tileGeo, mat, waterCells.length);
+      im.receiveShadow = true;
+      for (let i = 0; i < waterCells.length; i++) {
+        const [r, c] = waterCells[i];
+        dummy.position.set(c * CELL, WALL_H - 0.004, r * CELL);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im); currentMapMeshes.push(im);
+      addCeilingWaterDrips(scene, waterCells);
+    }
   }
 
   // ── 3. Rare Wall Faces ────────────────────────────────────────────────────

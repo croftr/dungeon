@@ -2643,6 +2643,27 @@ label.mm-setting-label {
   font-weight: 700;
 }
 
+#message .msg-trapped {
+  display: inline-block;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+  color: #ff4a3d;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.98),
+    0 0 18px rgba(255, 58, 38, 0.72),
+    0 0 34px rgba(180, 20, 12, 0.55);
+  animation: trapped-impact 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes trapped-impact {
+  0%   { transform: scale(1.38) rotate(-2deg); opacity: 0.2; }
+  35%  { transform: scale(0.94) rotate(1.5deg); opacity: 1; }
+  65%  { transform: scale(1.04) rotate(-0.6deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
 /* Torn dark-parchment body behind the text */
 #message::before {
   content: '';
@@ -13961,7 +13982,7 @@ body.cursor-interact #renderer-canvas {
 }
 
 .dramatic-levelup-close {
-  pointer-events: all;
+  pointer-events: none;
   position: relative;
   isolation: isolate;
   background: transparent;
@@ -14033,8 +14054,13 @@ body.cursor-interact #renderer-canvas {
 }
 
 .dramatic-levelup-card {
-  pointer-events: all;
+  pointer-events: none;
   cursor: pointer;
+}
+
+.dramatic-levelup-group.dl-show .dramatic-levelup-close,
+.dramatic-levelup-group.dl-show .dramatic-levelup-card {
+  pointer-events: all;
 }
 
 .dramatic-levelup-group {

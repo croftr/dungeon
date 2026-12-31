@@ -104,8 +104,42 @@ function _isCritterConditionMet(level) {
 }
 
 export function isCritterUnlocked(m) {
-  if (!m || m.behavior !== 'critter') return true;
+  if (!m) return true;
+  if (m.spawnAfterKill != null) {
+    const lvl = m.level ?? 1;
+    const req = monsters.find(x => (x.level ?? 1) === lvl && x.id === m.spawnAfterKill);
+    if (!req || req.alive) return false;
+  }
+  if (m.behavior !== 'critter') return true;
   return _collections.unlockedCritterLevels.has(m.level ?? 1);
+}
+
+/**
+ * Spawns any monsters on the same level gated by `spawnAfterKill: killedMonster.id`
+ * (e.g. Level 2's Treasure Goblin appearing once the Demon is slain).
+ */
+function _spawnUnlockedDependents(killedMonster, scene = _sceneRef) {
+  if (!killedMonster || !scene) return;
+  const level = killedMonster.level ?? 1;
+  if ((window.currentLevel ?? 0) !== level) return;
+  monsters.forEach((c) => {
+    if (c.spawnAfterKill !== killedMonster.id) return;
+    if ((c.level ?? 1) !== level) return;
+    if (!c.alive || c.mesh) return;
+    if (!isCritterUnlocked(c)) return;
+    if (window.easyMode && !c._easyModeApplied) {
+      c.hp = Math.ceil(c.hp * 0.5);
+      c.hpMax = Math.ceil(c.hpMax * 0.5);
+      if (Array.isArray(c.members)) {
+        for (const s of c.members) {
+          s.hp = Math.ceil(s.hp * 0.5);
+          s.hpMax = Math.ceil(s.hpMax * 0.5);
+        }
+      }
+      c._easyModeApplied = true;
+    }
+    _loadMonster(c, scene);
+  });
 }
 
 function _checkAndUnlockCrittersForLevel(level, scene = _sceneRef, announce = true) {
@@ -4591,9 +4625,10 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
       // skip the aggregate award here.
       if (m.xp > 0 && !window.arenaState.active && !isQuartetDeath) awardXP(m.xp);
 
-      // Check if this kill unlocks critters on the current level
+      // Check if this kill unlocks critters or kill-gated monsters on the current level
       if (!window.arenaState.active) {
         _checkAndUnlockCrittersForLevel(m.level ?? 1, _sceneRef, true);
+        _spawnUnlockedDependents(m, _sceneRef);
       }
 
       // Quartet: each sub already played its own death anim via the per-sub

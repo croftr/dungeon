@@ -96,7 +96,10 @@ function showDramaticLevelUp(levelUps) {
 
     card.appendChild(canvas);
     card.appendChild(text);
-    card.addEventListener('click', () => openSkillTreeFor(member));
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openSkillTreeFor(member);
+    });
     cardsRow.appendChild(card);
   }
 
@@ -121,8 +124,14 @@ function showDramaticLevelUp(levelUps) {
     setTimeout(() => container.remove(), 600);
   }
 
-  skillTreeBtn.addEventListener('click', () => openSkillTreeFor(levelUps[0]?.member));
-  closeBtnBottom.addEventListener('click', dismiss);
+  skillTreeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openSkillTreeFor(levelUps[0]?.member);
+  });
+  closeBtnBottom.addEventListener('click', (e) => {
+    e.stopPropagation();
+    dismiss();
+  });
 
   // Trigger animation
   requestAnimationFrame(() => {

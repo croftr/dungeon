@@ -97,7 +97,7 @@ async function bakePbrFromDiffuse(inputFile, baseName) {
 
   // Tune surface wetness / normal depth by material theme
   const lower = baseName.toLowerCase();
-  const isIcyOrWet = lower.includes('ice') || lower.includes('wet') || lower.includes('swamp');
+  const isIcyOrWet = lower.includes('ice') || lower.includes('wet') || lower.includes('swamp') || lower.includes('slime') || lower.includes('water') || lower.includes('drip');
   const wetness = isIcyOrWet ? 0.20 : lower.includes('ceiling') ? 0.44 : lower.includes('floor') ? 0.32 : 0.36;
   const normalStrength = lower.includes('ceiling') ? 7.0 : 8.2;
 
@@ -173,9 +173,11 @@ async function bakePbrFromDiffuse(inputFile, baseName) {
 async function main() {
   await fs.mkdir(OUT_DIR, { recursive: true });
   const entries = await fs.readdir(TEX_DIR, { withFileTypes: true });
+  const filters = process.argv.slice(2).map((s) => s.toLowerCase());
   const texFiles = entries
     .filter((e) => e.isFile() && e.name.endsWith('.webp') && !e.name.startsWith('detail-atlas'))
-    .map((e) => e.name);
+    .map((e) => e.name)
+    .filter((name) => filters.length === 0 || filters.some((f) => name.toLowerCase().includes(f)));
 
   // Process in batches of 4 so CPU/memory stay fast and bounded
   for (let i = 0; i < texFiles.length; i += 4) {

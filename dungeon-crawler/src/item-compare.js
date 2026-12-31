@@ -125,7 +125,7 @@ export function getComparisonTarget(member, item) {
   if (!member || !item || item.isSkill || item.isCustom || item.isStatusEffect) return null;
   const def = getItemDef(item.name);
   if (!def) return null;
-  if (def.type === 'potion' || def.type === 'spellbook' || def.type === 'stance-tome' || def.isSpellBook) {
+  if (def.type === 'potion' || def.type === 'spellbook' || def.type === 'stance-tome' || def.type === 'trapper-manual' || def.isSpellBook) {
     return null;
   }
 

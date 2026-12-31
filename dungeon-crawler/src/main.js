@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, buildRareDungeonTiles, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
+import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, addCeilingSlimeDrips, updateMapEffects, buildRareDungeonTiles, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { resolveElementalAmount } from './elements.js';
 import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES, isInFrontOfPlayer, setPlayerFrozen } from './player.js';
@@ -269,9 +269,12 @@ function applyRareDungeonTiles(scene, levelNum) {
     floorTextures,
     wallTextures: RARE_WALL_TEXTURES,
     ceilTextures: RARE_CEIL_TEXTURES,
+    waterDripCeilTexture: asset('/textures/ceiling-water-drip.webp'),
     floorChance: 0.055,
     wallChance: 0.038,
     ceilChance: 0.055,
+    waterDripChance: 0.018,
+    waterDripMinSpacing: 7,
     minSpacing: 4,
   });
 }
@@ -789,6 +792,7 @@ function animate(now) {
   }
 
   updateObjects(dt);
+  updateMapEffects(dt, camera);
   updateLighting(lights, camera, dt);
   updateMonsters(dt, camera, scene);
   updateParticles(dt);
@@ -2993,6 +2997,60 @@ function applyLevel2Textures(scene) {
   }));
   buildFloorZone(scene, pitFloors, asset('/textures/black-stone2.webp'));
   buildInnerTextureZone(scene, pitFloors, asset('/textures/wet-wall.webp'), { skipPortcullis: true });
+
+  // Slime ceiling across the entire pit drop-in area + Pit Undercroft Extension,
+  // with deterministic, well-spaced variants for visual interest:
+  //   - slime-ceiling-hole.webp (+ 3D dripping slime tendrils & droplets)
+  //   - slime-ceiling-crack.webp (deep fractured ooze fissure)
+  const slimeBaseCeil = [];
+  const slimeHoleCeil = [];
+  const slimeCrackCeil = [];
+  const chosenSlimeVariants = [];
+  // Anchor one dripping ceiling hole near the pit arrival corridor so it's immediately visible
+  const guaranteedHoleKeys = new Set(['36,16', '39,23', '39,30', '39,37', '40,46', '45,37', '45,47']);
+  const isNearSlimeVariant = (r, c, minDist) =>
+    chosenSlimeVariants.some(([vr, vc]) => Math.max(Math.abs(vr - r), Math.abs(vc - c)) < minDist);
+
+  // First pass: place guaranteed dripping holes on valid pit floor cells
+  const pitCellSet = new Set(pitFloors.map(([r, c]) => `${r},${c}`));
+  for (const key of guaranteedHoleKeys) {
+    if (!pitCellSet.has(key)) continue;
+    const [r, c] = key.split(',').map(Number);
+    slimeHoleCeil.push([r, c]);
+    chosenSlimeVariants.push([r, c]);
+  }
+
+  // Second pass: scatter cracked slime fissures and additional dripping holes deterministically
+  let slimeSeed = 0x511ce2;
+  const slimeRng = () => {
+    slimeSeed = (Math.imul(slimeSeed, 1664525) + 1013904223) >>> 0;
+    return slimeSeed / 4294967296;
+  };
+  for (const [r, c] of pitFloors) {
+    const key = `${r},${c}`;
+    if (guaranteedHoleKeys.has(key)) continue;
+    // Keep stairs cell (41, 13) and immediate pit drop (37, 13) on clean base slime ceiling
+    if ((r === 41 && c === 13) || (r === 37 && c === 13)) {
+      slimeBaseCeil.push([r, c]);
+      continue;
+    }
+    const roll = slimeRng();
+    if (roll < 0.14 && !isNearSlimeVariant(r, c, 3)) {
+      if (roll < 0.05) {
+        slimeHoleCeil.push([r, c]);
+      } else {
+        slimeCrackCeil.push([r, c]);
+      }
+      chosenSlimeVariants.push([r, c]);
+    } else {
+      slimeBaseCeil.push([r, c]);
+    }
+  }
+
+  buildCeilingZone(scene, slimeBaseCeil, asset('/textures/slime-ceiling.webp'));
+  buildCeilingZone(scene, slimeCrackCeil, asset('/textures/slime-ceiling-crack.webp'));
+  buildCeilingZone(scene, slimeHoleCeil, asset('/textures/slime-ceiling-hole.webp'));
+  addCeilingSlimeDrips(scene, slimeHoleCeil);
 
   // Iron Warden room (cols 7-9, rows 3-5) + chest room behind portcullis (cols 3-5, rows 3-5)
   buildFloorZone(

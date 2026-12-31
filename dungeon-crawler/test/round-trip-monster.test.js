@@ -240,4 +240,39 @@ describe('round-trip: monster.js', () => {
 
     expect(ids).not.toContain('test-summon-treekin');
   });
+
+  it('Level 2 Treasure Goblin (id 299) stays locked until Level 2 Demon (id 9) is killed', async () => {
+    const mod = await freshImport('src/monster.js');
+
+    const demon = mod.monsters.find(m => (m.level ?? 1) === 2 && m.id === 9);
+    const l2Goblin = mod.monsters.find(m => (m.level ?? 1) === 2 && m.id === 299);
+    const l1Goblin = mod.monsters.find(m => (m.level ?? 1) === 1 && m.id === 199);
+
+    expect(demon).toBeDefined();
+    expect(l2Goblin).toBeDefined();
+    expect(l1Goblin).toBeDefined();
+
+    // Before Demon is killed: L2 Treasure Goblin is locked, L1 Treasure Goblin is unlocked
+    expect(demon.alive).toBe(true);
+    expect(mod.isCritterUnlocked(l2Goblin)).toBe(false);
+    expect(mod.isCritterUnlocked(l1Goblin)).toBe(true);
+
+    // Not blocking its tile on Level 2 while locked
+    window.currentLevel = 2;
+    expect(mod.isMonsterAt(l2Goblin.gridRow, l2Goblin.gridCol)).toBe(false);
+
+    // Kill the Demon -> L2 Treasure Goblin unlocks immediately
+    demon.alive = false;
+    demon.hp = 0;
+    expect(mod.isCritterUnlocked(l2Goblin)).toBe(true);
+    expect(mod.isMonsterAt(l2Goblin.gridRow, l2Goblin.gridCol)).toBe(true);
+
+    // Save/restore round-trip preserves unlocked state
+    const snap = jsonRoundTrip(mod.captureMonsterState());
+    const mod2 = await freshImport('src/monster.js');
+    const l2GoblinFresh = mod2.monsters.find(m => (m.level ?? 1) === 2 && m.id === 299);
+    expect(mod2.isCritterUnlocked(l2GoblinFresh)).toBe(false);
+    mod2.restoreMonsterState(snap);
+    expect(mod2.isCritterUnlocked(l2GoblinFresh)).toBe(true);
+  });
 });

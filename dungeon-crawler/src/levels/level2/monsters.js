@@ -180,14 +180,15 @@ export const level2Monsters = [
     asset('/monsters/giant/Meshy_AI_Bare_Chested_Berserke_biped_Animation_Idle_11_withSkin.glb')
   ),
 
-  // Treasure Goblin — spawns once on Level 2, flees when spotted and vanishes after 60s
-  inst(D.treasureGoblin, 299, 19, 14,
+  // Treasure Goblin — spawns on Level 2 only after the Demon (id 9) is killed;
+  // flees when spotted and vanishes after 60s
+  Object.assign(inst(D.treasureGoblin, 299, 19, 14,
     asset('/monsters/treasure-goblin/idle.glb'),
     null, null, 0.45, 0, 0, 2,
     { bounds: { minRow: 16, maxRow: 22, minCol: 11, maxCol: 17 }, speed: 0.7, waitTime: 1.8 },
     asset('/monsters/treasure-goblin/dead.glb'),
     asset('/monsters/treasure-goblin/getting-hit.glb'),
-    asset('/monsters/treasure-goblin/walking.glb')),
+    asset('/monsters/treasure-goblin/walking.glb')), { spawnAfterKill: 9 }),
 
   // ── Post-Demon & Aqua Man Critters (all 8 types spawn once both are slain) ─
   inst(D.rat, 298, 2, 21,

@@ -1588,7 +1588,7 @@ function populateTooltip(obj, showBuyPrice = false, compareMember = null) {
   const def = getItemDef(obj.name);
 
   // ── Potions & loot: simplified tooltip (description + value + weight only) ──
-  const isConsumable = def?.type === 'potion' || def?.slot === 'loot' || def?.type === 'stance-tome';
+  const isConsumable = def?.type === 'potion' || def?.slot === 'loot' || def?.type === 'stance-tome' || def?.type === 'trapper-manual';
   if (isConsumable) {
     slotEl.textContent = '';
     actionEl.textContent = '';
@@ -2701,7 +2701,7 @@ function onInventoryCellClick(e) {
     return;
   }
 
-  if (def?.type === 'stance-tome') {
+  if (def?.type === 'stance-tome' || def?.type === 'trapper-manual') {
     showMessage(`Right-click ${item.name} to study it.`);
     return;
   }
@@ -5025,6 +5025,10 @@ function _executeLineSpell(caster, casterIndex, hand, spellDef) {
     // Find monsters currently in the line (it might change each tick if they move)
     const targets = monsters.filter(m => m.alive && !m._frozen && isCritterUnlocked(m) && isInFrontOfPlayer(m.gridRow, m.gridCol, maxRange));
 
+    if (targets.length === 0) {
+      trySmashPropInFront(maxRange);
+    }
+
     targets.forEach(target => {
       // Use attackMonster, passing spellDef as the faux weaponDef to carry the damage formula
       const result = attackMonster(target.id, caster, spellDef, spellDef.attackType);
@@ -5462,7 +5466,8 @@ export function useHand(memberIndex, hand, silent = false) {
   }
 
   if (!target) {
-    if (!isSpell && !tryHitFrozenMonsterInFront(maxRange, attackType)) {
+    const hitFrozen = !isSpell && tryHitFrozenMonsterInFront(maxRange, attackType);
+    if (!hitFrozen) {
       trySmashPropInFront(maxRange);
     }
     return;
@@ -5755,7 +5760,10 @@ export function useWeaponSkill(memberIndex, hand) {
       if (!ws.hideAttackAnim) playAction(attackType, hand, memberIndex, swipeElement);
       if (wsSound) playSoundByUrl(wsSound);
       _dispatchSpellVFX(attackType, castTarget);
-      if (!castTarget) return;
+      if (!castTarget) {
+        trySmashPropInFront(wsRange);
+        return;
+      }
       const result = attackMonster(castTarget.id, m, skillDef, attackType, ammoDef, !!item?.hq);
       _logWeaponSkillHit(m, ws, attackType, result, castTarget, false);
       _logAppliedEffects(m.name, result.monsterName || castTarget.name, result.stunned, result.appliedEffects);
@@ -5787,7 +5795,9 @@ export function useWeaponSkill(memberIndex, hand) {
     if (wsSound) playSoundByUrl(wsSound);
     _dispatchWeaponSkillVFX(ws.vfx, strikeTarget);
     if (!strikeTarget) {
-      tryHitFrozenMonsterInFront(isRanged ? 4 : 1, attackType);
+      if (!tryHitFrozenMonsterInFront(isRanged ? 4 : 1, attackType)) {
+        trySmashPropInFront(isRanged ? 4 : 1);
+      }
       return;
     }
     const result = attackMonster(strikeTarget.id, m, skillDef, attackType, ammoDef, !!item?.hq);
