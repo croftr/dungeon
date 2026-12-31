@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
+import { buildLevel, buildTextureZone, buildInnerTextureZone, buildFloorZone, buildCeilingZone, buildRareDungeonTiles, findCell, CELL_START, CELL_FLOOR, changeMapArray, level0Map, level1Map, level2Map, level3Map, level4Map, level5Map, cellToWorld, isPassable, CELL_HOLE, CELL_STAIRS_UP, CELL_CHASM, dungeonMap, invalidateWallTextures, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { resolveElementalAmount } from './elements.js';
 import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES, isInFrontOfPlayer, setPlayerFrozen } from './player.js';
@@ -234,7 +234,51 @@ onResize();
 // ─────────────────────────────────────────────
 //  BUILD WORLD
 // ─────────────────────────────────────────────
+const RARE_FLOOR_TEXTURES = [
+  asset('/textures/floor1-grate.webp'),
+  asset('/textures/floor1-rune.webp'),
+  asset('/textures/floor1-puddle.webp'),
+];
+const RARE_WALL_TEXTURES = [
+  asset('/textures/wall-slime-crack.webp'),
+  asset('/textures/wall-vent.webp'),
+  asset('/textures/wall-drain.webp'),
+];
+const RARE_CEIL_TEXTURES = [
+  asset('/textures/ceiling-root-hole.webp'),
+  asset('/textures/ceiling-chains.webp'),
+  asset('/textures/ceiling-shaft.webp'),
+];
+
+function applyLevel0Textures(scene) {
+  // Starter-room cracked wall and ceiling root-hole
+  buildInnerTextureZone(scene, [[9, 11]], asset('/textures/wall-slime-crack.webp'));
+  buildCeilingZone(scene, [[10, 11]], asset('/textures/ceiling-root-hole.webp'));
+}
+
+// Sparsely scatter discrete rare focal tiles on any normal dungeon area that
+// uses the base stone floor, wall, and ceiling textures (Levels 0–5; themed
+// zones and special cells are automatically skipped by buildRareDungeonTiles).
+function applyRareDungeonTiles(scene, levelNum) {
+  if (levelNum < 0 || levelNum > 5) return;
+  // Keep floor grates out of Level 0 (starter camp); scatter them in Levels 1–5
+  const floorTextures = levelNum === 0
+    ? RARE_FLOOR_TEXTURES.filter(t => !t.includes('floor1-grate'))
+    : RARE_FLOOR_TEXTURES;
+  buildRareDungeonTiles(scene, levelNum, {
+    floorTextures,
+    wallTextures: RARE_WALL_TEXTURES,
+    ceilTextures: RARE_CEIL_TEXTURES,
+    floorChance: 0.055,
+    wallChance: 0.038,
+    ceilChance: 0.055,
+    minSpacing: 4,
+  });
+}
+
 buildLevel(scene);
+applyLevel0Textures(scene);
+applyRareDungeonTiles(scene, 0);
 
 // ─────────────────────────────────────────────
 //  LIGHTING
@@ -488,6 +532,7 @@ setCallbacks({
         clearObjects(scene);
         buildLevel(scene);
         applyLevel1Textures(scene);
+        applyRareDungeonTiles(scene, 1);
         spawnObjectsForLevel();
 
         // Teleport to the secret room (row 52, col 4)
@@ -3007,6 +3052,7 @@ function applyLevel2Textures(scene) {
 window.rebuildLevel2Geometry = function () {
   buildLevel(scene);
   applyLevel2Textures(scene);
+  applyRareDungeonTiles(scene, 2);
 };
 
 // Level 3 special texture zones (swamp room + the cauldron alcove/passage/treasure
@@ -3078,6 +3124,7 @@ function applyLevel3Textures(scene) {
 window.rebuildLevel3Geometry = function () {
   buildLevel(scene);
   applyLevel3Textures(scene);
+  applyRareDungeonTiles(scene, 3);
 };
 
 // Level 4 special texture zones (demon-wall / black-stone2 over everything except
@@ -3112,6 +3159,7 @@ function applyLevel4Textures(scene) {
 window.rebuildLevel4Geometry = function () {
   buildLevel(scene);
   applyLevel4Textures(scene);
+  applyRareDungeonTiles(scene, 4);
 };
 
 let _levelLoadSeq = 0;
@@ -3302,6 +3350,9 @@ window.loadLevel = function (levelNum, options = {}) {
   // 2. Rebuild map meshes for walls/floors
   buildLevel(scene);
 
+  // Level 0 starter-room cracked wall & ceiling root-hole
+  if (levelNum === 0) applyLevel0Textures(scene);
+
   // Level 1 special texture zones (ogre room + mushroom areas)
   if (levelNum === 1) applyLevel1Textures(scene);
 
@@ -3370,6 +3421,9 @@ window.loadLevel = function (levelNum, options = {}) {
     buildInnerTextureZone(scene, ICE_ZONE_FLOORS, asset('/textures/ice-wall.webp'));
     buildCeilingZone(scene, ICE_ZONE_FLOORS, asset('/textures/ice-ceiling.webp'));
   }
+
+  // Sparsely scatter discrete rare focal tiles on any remaining base-stone areas
+  applyRareDungeonTiles(scene, levelNum);
 
   // 3. Clear and respawn level objects
   clearObjects(scene);
@@ -3718,10 +3772,12 @@ window._arenaExit = function (won) {
     const maps = [level0Map, level1Map, level2Map, level3Map, level4Map, level5Map];
     changeMapArray(maps[pre.level] ?? level0Map);
     buildLevel(scene);
-    if (pre.level === 1) applyLevel1Textures(scene);
+    if (pre.level === 0) applyLevel0Textures(scene);
+    else if (pre.level === 1) applyLevel1Textures(scene);
     else if (pre.level === 2) applyLevel2Textures(scene);
     else if (pre.level === 3) applyLevel3Textures(scene);
     else if (pre.level === 4) applyLevel4Textures(scene);
+    applyRareDungeonTiles(scene, pre.level);
     clearObjects(scene);
     spawnObjectsForLevel();
     updateRecruitsMeshState();

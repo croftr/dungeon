@@ -1013,8 +1013,12 @@ export function buildLevel(scene) {
     }
   });
   currentMapMeshes = [];
-  // Clear floor zone registry for the new level
+  // Clear floor zone registry and themed-zone override trackers for the new level
   for (const k of Object.keys(_floorZoneMap)) delete _floorZoneMap[k];
+  _overriddenFloorCells.clear();
+  _overriddenCeilCells.clear();
+  _overriddenWallBoxes.clear();
+  _overriddenWallFaces.clear();
 
   let wallCount = 0, blackWallCount = 0, floorCount = 0, ceilCount = 0;
   for (let row = 0; row < ROWS; row++) {
@@ -1165,6 +1169,11 @@ export function buildLevel(scene) {
   scene.add(ceilIM); currentMapMeshes.push(ceilIM);
 }
 
+const _overriddenFloorCells = new Set();
+const _overriddenCeilCells = new Set();
+const _overriddenWallBoxes = new Set();
+const _overriddenWallFaces = new Set();
+
 export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floorTexPath) {
   const wM = createPbrSurfaceMaterial(wallTexPath, {
     polygonOffset: true,
@@ -1177,6 +1186,7 @@ export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floo
   }
 
   for (const [r, c] of wallCells) {
+    _overriddenWallBoxes.add(`${r},${c}`);
     const m = new THREE.Mesh(wallGeo, wM);
     m.castShadow = true;
     m.receiveShadow = true;
@@ -1184,6 +1194,7 @@ export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floo
     scene.add(m); currentMapMeshes.push(m);
   }
   if (fM) for (const [r, c] of floorCells) {
+    _overriddenFloorCells.add(`${r},${c}`);
     const m = new THREE.Mesh(tileGeo, fM);
     m.receiveShadow = true;
     m.rotation.set(-Math.PI / 2, 0, 0);
@@ -1283,6 +1294,7 @@ export function buildFloorZone(scene, floorCells, texPath, zoneType = null, { bl
   const baseMat = blendEdges ? null : createPbrSurfaceMaterial(texPath);
 
   for (const [r, c] of floorCells) {
+    _overriddenFloorCells.add(`${r},${c}`);
     let mat = baseMat;
     if (blendEdges) {
       // PlaneGeometry rotated -PI/2 around X: uv.x=0 is West, uv.x=1 is East, uv.y=0 is South, uv.y=1 is North
@@ -1314,6 +1326,7 @@ export function buildCeilingZone(scene, floorCells, texPath, { blendEdges = fals
   const baseMat = blendEdges ? null : createPbrSurfaceMaterial(texPath, baseOpts);
 
   for (const [r, c] of floorCells) {
+    _overriddenCeilCells.add(`${r},${c}`);
     let mat = baseMat;
     if (blendEdges) {
       // PlaneGeometry rotated +PI/2 around X: uv.x=0 is West, uv.x=1 is East, uv.y=0 is North, uv.y=1 is South
@@ -1357,6 +1370,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
   for (const [r, c] of floorCells) {
     // North Wall (rotY=0: uv.x=0 is West, uv.x=1 is East)
     if (isWall(r - 1, c)) {
+      _overriddenWallFaces.add(`${r},${c},N`);
       const mat = blendEdges
         ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r, c - 1), isZoneBoundary(r, c + 1), false, false)
         : baseMat;
@@ -1368,6 +1382,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
     }
     // South Wall (rotY=PI: uv.x=0 is East, uv.x=1 is West)
     if (isWall(r + 1, c)) {
+      _overriddenWallFaces.add(`${r},${c},S`);
       const mat = blendEdges
         ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r, c + 1), isZoneBoundary(r, c - 1), false, false)
         : baseMat;
@@ -1379,6 +1394,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
     }
     // West Wall (rotY=PI/2: uv.x=0 is South, uv.x=1 is North)
     if (isWall(r, c - 1)) {
+      _overriddenWallFaces.add(`${r},${c},W`);
       const mat = blendEdges
         ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r + 1, c), isZoneBoundary(r - 1, c), false, false)
         : baseMat;
@@ -1390,6 +1406,7 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
     }
     // East Wall (rotY=-PI/2: uv.x=0 is North, uv.x=1 is South)
     if (isWall(r, c + 1)) {
+      _overriddenWallFaces.add(`${r},${c},E`);
       const mat = blendEdges
         ? createEdgeBlendedZoneMaterial(wallTexPath, baseOpts, isZoneBoundary(r - 1, c), isZoneBoundary(r + 1, c), false, false)
         : baseMat;
@@ -1399,5 +1416,149 @@ export function buildInnerTextureZone(scene, floorCells, wallTexPath, { skipPort
       m.rotation.set(0, -Math.PI / 2, 0);
       scene.add(m); currentMapMeshes.push(m);
     }
+  }
+}
+
+const rareWallPlaneGeo = new THREE.PlaneGeometry(CELL, WALL_H);
+rareWallPlaneGeo.setAttribute('uv1', rareWallPlaneGeo.attributes.uv);
+
+/**
+ * Sparsely scatter discrete rare visual-only floor, wall, and ceiling tiles across
+ * any normal dungeon cells that still use the base stone textures (automatically
+ * skipping all themed zones, holes, bridges, chasms, stairs, portals, and special cells).
+ * Uses one InstancedMesh per rare texture for minimal draw calls and deterministic
+ * placement per levelNum.
+ */
+export function buildRareDungeonTiles(scene, levelNum, {
+  floorTextures = [],
+  wallTextures = [],
+  ceilTextures = [],
+  floorChance = 0.055,
+  wallChance = 0.038,
+  ceilChance = 0.055,
+  minSpacing = 4,
+} = {}) {
+  const rng = mulberry32((((levelNum + 1) * 0x9e3779b1) ^ 0x51a7c3) >>> 0);
+  const isTooClose = (chosen, r, c, dist) => {
+    for (let i = 0; i < chosen.length; i++) {
+      if (Math.max(Math.abs(chosen[i][0] - r), Math.abs(chosen[i][1] - c)) < dist) return true;
+    }
+    return false;
+  };
+
+  const dummy = new THREE.Object3D();
+
+  // ── 1. Rare Floor Tiles ───────────────────────────────────────────────────
+  if (floorTextures.length > 0) {
+    const chosen = [];
+    const buckets = floorTextures.map(() => []);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (dungeonMap[r][c] !== CELL_FLOOR) continue;
+        if (_overriddenFloorCells.has(`${r},${c}`)) continue;
+        if (rng() >= floorChance) continue;
+        if (isTooClose(chosen, r, c, minSpacing)) continue;
+        chosen.push([r, c]);
+        const idx = Math.floor(rng() * floorTextures.length);
+        buckets[idx].push([r, c]);
+      }
+    }
+    buckets.forEach((cells, idx) => {
+      if (cells.length === 0) return;
+      const mat = createPbrSurfaceMaterial(floorTextures[idx], { roughness: 0.88, metalness: 0.04 });
+      const im = new THREE.InstancedMesh(tileGeo, mat, cells.length);
+      im.receiveShadow = true;
+      for (let i = 0; i < cells.length; i++) {
+        const [r, c] = cells[i];
+        dummy.position.set(c * CELL, 0.004, r * CELL);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im); currentMapMeshes.push(im);
+    });
+  }
+
+  // ── 2. Rare Ceiling Tiles ─────────────────────────────────────────────────
+  if (ceilTextures.length > 0) {
+    const chosen = [];
+    const buckets = ceilTextures.map(() => []);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (dungeonMap[r][c] !== CELL_FLOOR) continue;
+        if (_overriddenCeilCells.has(`${r},${c}`)) continue;
+        if (rng() >= ceilChance) continue;
+        if (isTooClose(chosen, r, c, minSpacing)) continue;
+        chosen.push([r, c]);
+        const idx = Math.floor(rng() * ceilTextures.length);
+        buckets[idx].push([r, c]);
+      }
+    }
+    buckets.forEach((cells, idx) => {
+      if (cells.length === 0) return;
+      const mat = createPbrSurfaceMaterial(ceilTextures[idx], { roughness: 0.90, metalness: 0.10 });
+      const im = new THREE.InstancedMesh(tileGeo, mat, cells.length);
+      im.receiveShadow = true;
+      for (let i = 0; i < cells.length; i++) {
+        const [r, c] = cells[i];
+        dummy.position.set(c * CELL, WALL_H - 0.004, r * CELL);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im); currentMapMeshes.push(im);
+    });
+  }
+
+  // ── 3. Rare Wall Faces ────────────────────────────────────────────────────
+  if (wallTextures.length > 0) {
+    const chosen = [];
+    const buckets = wallTextures.map(() => []);
+    const dirs = [
+      { key: 'N', dr: -1, dc: 0, rotY: 0,            ox: 0,                  oz: -0.5 * CELL + 0.008 },
+      { key: 'S', dr:  1, dc: 0, rotY: Math.PI,      ox: 0,                  oz:  0.5 * CELL - 0.008 },
+      { key: 'W', dr:  0, dc: -1, rotY: Math.PI / 2, ox: -0.5 * CELL + 0.008, oz: 0 },
+      { key: 'E', dr:  0, dc:  1, rotY: -Math.PI / 2, ox:  0.5 * CELL - 0.008, oz: 0 },
+    ];
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (dungeonMap[r][c] !== CELL_FLOOR) continue;
+        for (const d of dirs) {
+          const wr = r + d.dr, wc = c + d.dc;
+          if (wr < 0 || wr >= ROWS || wc < 0 || wc >= COLS) continue;
+          if (dungeonMap[wr][wc] !== CELL_WALL) continue;
+          if (_overriddenWallFaces.has(`${r},${c},${d.key}`)) continue;
+          if (_overriddenWallBoxes.has(`${wr},${wc}`)) continue;
+          if (rng() >= wallChance) continue;
+          if (isTooClose(chosen, r, c, minSpacing)) continue;
+          chosen.push([r, c]);
+          const idx = Math.floor(rng() * wallTextures.length);
+          buckets[idx].push({ r, c, d });
+        }
+      }
+    }
+    buckets.forEach((faces, idx) => {
+      if (faces.length === 0) return;
+      const mat = createPbrSurfaceMaterial(wallTextures[idx], {
+        roughness: 0.90,
+        metalness: 0.04,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+      const im = new THREE.InstancedMesh(rareWallPlaneGeo, mat, faces.length);
+      im.receiveShadow = true;
+      for (let i = 0; i < faces.length; i++) {
+        const { r, c, d } = faces[i];
+        dummy.position.set(c * CELL + d.ox, WALL_H / 2, r * CELL + d.oz);
+        dummy.rotation.set(0, d.rotY, 0);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im); currentMapMeshes.push(im);
+    });
   }
 }
