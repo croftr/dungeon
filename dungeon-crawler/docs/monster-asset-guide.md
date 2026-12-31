@@ -169,3 +169,52 @@ dracoLoader.setDecoderPath(asset('/draco/'));
 export const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 ```
+
+---
+
+## AI Monster Generation Playbook (Meshy + ElevenLabs)
+
+End-to-end recipe for generating complete, animated, weapon-wielding monsters via API (see `scripts/generate-goblin-warrior-model.mjs`, `scripts/generate-goblin-cutthroat-model.mjs`, and their `*-sounds.mjs` counterparts as templates):
+
+### 1. Character Model, Rig & Animations (Meshy API)
+- **Preview (`/v2/text-to-3d`, `mode: "preview"`)**: Use `ai_model: "latest"`, `pose_mode: "a-pose"`, `target_polycount: 20000`, `should_remesh: true`. Keep hands empty in the A-pose prompt — Meshy strips or distorts handheld props during A-pose rigging; attach weapons separately via `handWeapon` (step 2).
+- **Refine (`/v2/text-to-3d`, `mode: "refine"`)**: `enable_pbr: true` with a gritty dark-fantasy `texture_prompt`.
+- **Auto-Rigging (`/v1/rigging`)**: Set `height_meters` (e.g. `1.25` for goblins, `1.7–2.2` for humanoids/brutes). Download `result.basic_animations.walking_glb_url` as `walking.glb`.
+- **Animations (`/v1/animations`)**: Query `GET /v1/animations/library?category=Fighting` for live `action_id`s. Proven biped combat set:
+  - Idle: `0` (`Idle`) or `11` (`Idle_02`)
+  - Combat idle: `89` (`Combat Idel`)
+  - Standard attack: `219` (`Right-hand Sword Slash`), `240` (`Thrust Slash`), or `4` (`Attack`)
+  - Combo attack: `92` (`Double Combo Attack`)
+  - Special attack: `238` (`Axe Spin Attack`) or `242` (`Charged Slash`)
+  - Hit reaction: `178` (`Hit Reaction`) or `179` (`Hit Reaction 1`) — avoid `7` (`BeHit_FlyUp`)
+  - Death: `8` (`Dead`) or `189` (`Dying Backwards`)
+- Delete unused `base.glb` and `.meshy-state.json` before compression.
+
+### 2. Separate Bone-Attached Weapon (`handWeapon`)
+- Generate the weapon vertically upright (handle at `-Y`, business end at `+Y`) via `scripts/meshy-generate.mjs` (`--model latest --polycount 8000`).
+- Compress with WebP → Draco.
+- Configure `handWeapon` on the monster entry in `src/data/monsters.json` (loaded automatically by `src/monster.js` onto the `RightHand` bone; `Armature` scale is `0.01`, so bone local units are centimeters):
+  ```json
+  "handWeapon": {
+    "glb": "/monsters/<monster-name>/weapon.glb",
+    "bone": "RightHand",
+    "scale": 32.5,
+    "gripOffsetY": 0.65,
+    "position": [-3.0, 8.5, 0.0],
+    "rotation": [1.5708, 0, 0]
+  }
+  ```
+  - `-X` moves inward into the palm; `+Y` moves from wrist into fingers; `rotation.x = 1.5708` (`+π/2`) points the weapon forward along `RightHand` `+Z`.
+
+### 3. Animation Timing & Audio Sync
+- **Measure swing peaks before compressing** (or via `@gltf-transform/core`): inspect each attack clip's duration and right-arm/spine angular velocity peaks (normalized `0..1`).
+  - Place `damageTimings` at the exact swing apex.
+  - Place `soundTimings` slightly ahead of impact (e.g. `0.06–0.12` earlier) so the whoosh/shriek crests right as damage lands.
+- **ElevenLabs SFX (`/v1/sound-generation?output_format=mp3_44100_128`)**: Generate 6 crisp, immediate-onset MP3s (`slash-attack.mp3`, `double-slash.mp3`, special attack, `getting-hit.mp3`, `death.mp3`, `aggro.mp3`) and wire:
+  - Attack sounds in `_applyMultiAttacks(...)` in `src/monster.js`
+  - `physicalHitSound`, `deathSound`, `aggroSound` directly on the monster in `src/data/monsters.json`
+
+### 4. Known Gotchas (Already Handled in `src/monster.js`)
+- **Full-screen bloom flashing**: Meshy PBR + Draco quantization can produce zero-length `TANGENT` vertices (`normalize(vec3(0))` → `NaN` → smeared across the screen by `UnrealBloomPass` on `HalfFloatType`). `src/monster.js` automatically sanitizes degenerate tangents on both monster meshes and `handWeapon` props at load time.
+- **Level 0 testing**: Spawn new monsters in `src/levels/level0/monsters.js` at `row 10, col 17–20` (east room, well clear of player spawn) with a small patrol box to inspect idle, walk, aggro, combat stance, attacks, hit reactions, and death before swapping them into dungeon levels.
+- **S3 sync**: `public/monsters/*` and `public/icons/*` are gitignored — run `bash sync-s3.sh` to deploy new assets.
