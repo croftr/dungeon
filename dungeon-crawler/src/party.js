@@ -105,13 +105,14 @@ function _memberCardHTML(i) {
   return `
       <div class="member-card" id="member-${i}">
         <div class="member-main">
-          <div class="portrait"><canvas class="portrait-canvas" id="portrait-${i}" width="84" height="84"></canvas><div class="levelup-indicator" id="levelup-${i}" title="Level-up skill point available">⬆</div></div>
+          <div class="portrait"><canvas class="portrait-canvas" id="portrait-${i}" width="96" height="96"></canvas><div class="levelup-indicator" id="levelup-${i}" title="Level-up skill point available">⬆</div></div>
           <div class="member-info">
             <div class="status-banner" id="status-banner-${i}"></div>
             <div class="info-row">
               <div class="bars">
                 <div class="bar-row">
                   <div class="bar-track">
+                    <div class="bar-trail" id="bar-hp-trail-${i}"></div>
                     <div class="bar-fill bar-hp" id="bar-hp-${i}"></div><span class="bar-value" id="val-hp-${i}"></span>
                   </div>
                 </div>
@@ -577,32 +578,40 @@ function refreshMember(m) {
   if (card) card.style.display = 'flex';
   if (card) card.classList.toggle('member-card--dead', !!m.isDead);
 
-  // Party buff visual states
+  // Party buff & medallion rim visual states
   const now2 = performance.now();
   const hasInvincible = (m.activeDebuffs ?? []).some(d => now2 < d.expiresAt && STATUS_EFFECT_DEFS[d.effectId]?.invincible);
   const hasUnseen = (m.activeDebuffs ?? []).some(d => now2 < d.expiresAt && STATUS_EFFECT_DEFS[d.effectId]?.unseen);
-  if (card) card.classList.toggle('member-card--invincible', hasInvincible && !m.isDead);
-  if (card) card.classList.toggle('member-card--unseen', hasUnseen && !m.isDead);
+  const isLowHp = !m.isDead && m.hpMax > 0 && (m.hp / m.hpMax) <= 0.25;
+  const hasStance = !m.isDead && !!m.stance;
+  if (card) {
+    card.classList.toggle('member-card--invincible', hasInvincible && !m.isDead);
+    card.classList.toggle('member-card--unseen', hasUnseen && !m.isDead);
+    card.classList.toggle('member-card--low-hp', isLowHp);
+    card.classList.toggle('member-card--stance', hasStance);
+  }
 
   const hasPick = !m.isDead && (m.pendingNodePicks ?? 0) > 0;
   const levelupEl = document.getElementById(`levelup-${i}`);
   if (levelupEl) levelupEl.classList.toggle('is-active', hasPick);
 
-  // The auto-attack toggle shares the level-up indicator's corner; yield to the
-  // indicator while a level-up pick is pending (you won't toggle auto then).
+  // Auto-attack toggle orbits the top-outer rim while level-up orbits bottom-outer.
   const autoToggleEl = document.getElementById(`auto-toggle-${i}`);
   if (autoToggleEl) {
-    autoToggleEl.style.display = hasPick ? 'none' : '';
+    autoToggleEl.style.display = '';
     autoToggleEl.classList.toggle('is-on', m.autoAttack === true);
   }
 
   const nameEl = document.getElementById(`name-${i}`);
   if (nameEl) nameEl.textContent = m.name;
 
+  const hpPct = pct(m.hp, m.hpMax);
   const hpFill = document.getElementById(`bar-hp-${i}`);
+  const hpTrail = document.getElementById(`bar-hp-trail-${i}`);
   const mpFill = document.getElementById(`bar-mp-${i}`);
   const spFill = document.getElementById(`bar-sp-${i}`);
-  if (hpFill) hpFill.style.width = pct(m.hp, m.hpMax);
+  if (hpFill) hpFill.style.width = hpPct;
+  if (hpTrail) hpTrail.style.width = hpPct;
   if (mpFill) mpFill.style.width = pct(m.mp, m.mpMax);
   if (spFill) spFill.style.width = pct(m.sp ?? 100, m.spMax ?? 100);
 

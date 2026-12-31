@@ -2643,27 +2643,6 @@ label.mm-setting-label {
   font-weight: 700;
 }
 
-#message .msg-trapped {
-  display: inline-block;
-  font-size: 32px;
-  font-weight: 800;
-  letter-spacing: 5px;
-  text-transform: uppercase;
-  color: #ff4a3d;
-  text-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.98),
-    0 0 18px rgba(255, 58, 38, 0.72),
-    0 0 34px rgba(180, 20, 12, 0.55);
-  animation: trapped-impact 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes trapped-impact {
-  0%   { transform: scale(1.38) rotate(-2deg); opacity: 0.2; }
-  35%  { transform: scale(0.94) rotate(1.5deg); opacity: 1; }
-  65%  { transform: scale(1.04) rotate(-0.6deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-
 /* Torn dark-parchment body behind the text */
 #message::before {
   content: '';
@@ -2709,8 +2688,8 @@ label.mm-setting-label {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: auto auto;
-  padding: 16px;
-  row-gap: 12px;
+  padding: 18px 22px;
+  row-gap: 18px;
   align-items: end;
   pointer-events: none;
   transition: opacity 0.3s ease, transform 0.3s ease;
@@ -2776,8 +2755,54 @@ label.mm-setting-label {
   flex-direction: row-reverse;
 }
 
-/* Add dummy rule to keep CSS valid, or just no-op comment */
-/* Reversed rows handle the alignment intrinsically */
+/* Mirror medallion breakout + orbital badges on right-side cards */
+#member-1 .portrait,
+#member-3 .portrait {
+  margin: -10px -14px -6px 4px;
+}
+
+#member-1 .auto-toggle,
+#member-3 .auto-toggle {
+  left: auto;
+  right: -6px;
+}
+
+#member-1 .levelup-indicator,
+#member-3 .levelup-indicator {
+  left: auto;
+  right: -2px;
+}
+
+/* Flip torn-parchment silhouettes so all 4 cards feel hand-cut */
+#member-1::before,
+#member-1::after {
+  transform: scaleX(-1);
+}
+
+#member-2::before,
+#member-2::after {
+  transform: scaleY(-1);
+}
+
+#member-3::before,
+#member-3::after {
+  transform: scale(-1, -1);
+}
+
+/* Subtle front-row (warm burnished gold) vs back-row (aged pewter-bronze) medallion tint */
+#member-0,
+#member-1 {
+  --bezel-hi: #cfa95a;
+  --bezel-mid: #7d5b28;
+  --bezel-rim: rgba(212, 170, 88, 0.35);
+}
+
+#member-2,
+#member-3 {
+  --bezel-hi: #8c8474;
+  --bezel-mid: #4e463b;
+  --bezel-rim: rgba(148, 140, 122, 0.25);
+}
 
 /* Fix borders for reversed row */
 #member-1 .slot-group+.slot-group,
@@ -2792,8 +2817,8 @@ label.mm-setting-label {
 
 #party-panel.layout-classic {
   column-gap: 230px;
-  row-gap: 6px;
-  padding: 12px;
+  row-gap: 16px;
+  padding: 16px;
 }
 
 #party-panel.layout-classic #member-0,
@@ -2817,6 +2842,23 @@ label.mm-setting-label {
   flex-direction: row;
 }
 
+#party-panel.layout-classic #member-1 .portrait,
+#party-panel.layout-classic #member-3 .portrait {
+  margin: -10px 4px -6px -14px;
+}
+
+#party-panel.layout-classic #member-1 .auto-toggle,
+#party-panel.layout-classic #member-3 .auto-toggle {
+  left: -6px;
+  right: auto;
+}
+
+#party-panel.layout-classic #member-1 .levelup-indicator,
+#party-panel.layout-classic #member-3 .levelup-indicator {
+  left: -2px;
+  right: auto;
+}
+
 #party-panel.layout-classic #member-1 .slot-group+.slot-group,
 #party-panel.layout-classic #member-3 .slot-group+.slot-group {
   margin-right: 0;
@@ -2830,9 +2872,9 @@ label.mm-setting-label {
 #party-panel.layout-right {
   grid-template-columns: auto auto;
   justify-content: end;
-  column-gap: 8px;
-  row-gap: 6px;
-  padding: 16px;
+  column-gap: 18px;
+  row-gap: 16px;
+  padding: 18px 20px;
 }
 
 #party-panel.layout-right #member-0,
@@ -2850,6 +2892,23 @@ label.mm-setting-label {
 #party-panel.layout-right #member-1 .status-banner,
 #party-panel.layout-right #member-3 .status-banner {
   flex-direction: row;
+}
+
+#party-panel.layout-right #member-1 .portrait,
+#party-panel.layout-right #member-3 .portrait {
+  margin: -10px 4px -6px -14px;
+}
+
+#party-panel.layout-right #member-1 .auto-toggle,
+#party-panel.layout-right #member-3 .auto-toggle {
+  left: -6px;
+  right: auto;
+}
+
+#party-panel.layout-right #member-1 .levelup-indicator,
+#party-panel.layout-right #member-3 .levelup-indicator {
+  left: -2px;
+  right: auto;
 }
 
 #party-panel.layout-right #member-1 .slot-group+.slot-group,
@@ -3245,7 +3304,7 @@ label.mm-setting-label {
   gap: 4px;
   height: 20px;
   min-height: 20px;
-  padding: 2px 0;
+  padding: 1px 3px;
   background: linear-gradient(to bottom, #080604 0%, #16100a 100%);
   border: 1px solid #1a120a;
   border-bottom: 1px solid #3a2a15;
@@ -3257,12 +3316,13 @@ label.mm-setting-label {
 }
 
 .status-banner .buff-icon {
-  width: 18px;
-  height: 18px;
-  border: 1px solid #c8a84a;
-  border-radius: 3px;
-  background-color: #0e0905;
-  box-shadow: 0 0 4px #000;
+  width: 19px;
+  height: 19px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
   pointer-events: auto;
   cursor: help;
 }
@@ -3294,45 +3354,80 @@ label.mm-setting-label {
   gap: 4px;
 }
 
-/* Portrait box */
+/* Portrait medallion — oversized forged-metal ring breaking out of the parchment,
+   with a deep recessed inner well holding the circular portrait */
 .portrait {
   position: relative;
   flex-shrink: 0;
-  width: 84px;
-  height: 84px;
-  padding: 0;
+  align-self: center;
+  width: 96px;
+  height: 96px;
+  margin: -10px 4px -6px -14px;
+  padding: 5px;
   box-sizing: border-box;
   border: none;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  border-radius: 50%;
+  background: conic-gradient(
+    from 215deg,
+    #281b0e 0deg,
+    var(--bezel-hi, #c29b50) 44deg,
+    #4c361a 96deg,
+    #181008 164deg,
+    var(--bezel-mid, #765728) 226deg,
+    #382512 288deg,
+    #140c06 340deg,
+    #281b0e 360deg
+  );
+  box-shadow:
+    0 7px 16px rgba(0, 0, 0, 0.94),
+    0 0 0 2px rgba(10, 6, 3, 0.94),
+    0 0 0 5px rgba(0, 0, 0, 0.34),
+    inset 0 1px 2px var(--bezel-rim, rgba(255, 224, 150, 0.32)),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.88);
   cursor: pointer;
-  transition: filter 0.15s ease, transform 0.15s ease;
+  z-index: 2;
+  transition: filter 0.16s ease, transform 0.16s ease, box-shadow 0.22s ease;
+}
+
+/* Deep recessed inner bevel so the portrait sits sunken inside the bronze collar */
+.portrait::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow:
+    inset 0 5px 11px rgba(0, 0, 0, 0.92),
+    inset 0 -2px 5px rgba(255, 212, 132, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.92);
 }
 
 .portrait .portrait-canvas {
-  border-radius: 2px;
+  border-radius: 50%;
   overflow: hidden;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+  object-fit: cover;
+  box-shadow: none;
 }
 
 .levelup-indicator {
   position: absolute;
-  top: -6px;
-  left: -6px;
-  width: 20px;
-  height: 20px;
+  bottom: -2px;
+  left: -2px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: radial-gradient(circle at 30% 30%, #fff4b0 0%, #f5c542 55%, #b07a1a 100%);
   border: 1.5px solid #fff8c8;
   color: #3a2400;
   font-size: 11px;
   font-weight: 900;
-  line-height: 18px;
+  line-height: 20px;
   text-align: center;
   font-family: sans-serif;
-  box-shadow: 0 0 8px rgba(255, 210, 80, 0.95), 0 0 14px rgba(255, 180, 40, 0.6);
+  box-shadow: 0 0 8px rgba(255, 210, 80, 0.95), 0 0 14px rgba(255, 180, 40, 0.6), 0 2px 5px rgba(0, 0, 0, 0.9);
   pointer-events: none;
-  z-index: 5;
+  z-index: 7;
   display: none;
   animation: levelup-pulse 1.4s ease-in-out infinite;
 }
@@ -3341,43 +3436,47 @@ label.mm-setting-label {
   display: block;
 }
 
-/* Per-member auto-attack toggle — small "A" button at the card's top-left,
-   sharing the level-up indicator's corner (hidden while a level-up pick is due). */
+/* Per-member auto-attack toggle — riveted brass stud orbiting the medallion's top-outer rim */
 .auto-toggle {
   position: absolute;
-  top: -7px;
-  left: -7px;
-  width: 20px;
-  height: 20px;
+  top: -6px;
+  left: -6px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: sans-serif;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1;
   cursor: pointer;
-  z-index: 6;
-  /* Inactive (off) — recessed dark brass */
-  background: radial-gradient(circle at 30% 30%, #4a4036 0%, #2a2118 70%, #160f08 100%);
-  border: 1.5px solid #5a4a2a;
-  color: #8a7a55;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  z-index: 8;
+  /* Inactive (off) — recessed dark brass stud */
+  background: radial-gradient(circle at 32% 28%, #524432 0%, #2b2116 68%, #140d07 100%);
+  border: 1.5px solid #6b5632;
+  color: #9e8a62;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.92), inset 0 1px 1px rgba(255, 224, 160, 0.25);
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
 }
 
 .auto-toggle:hover {
-  border-color: #c8a84a;
-  color: #d8c084;
+  border-color: #d8b860;
+  color: #f0da9a;
+  transform: scale(1.08);
+}
+
+.auto-toggle:active {
+  transform: scale(0.94);
 }
 
 .auto-toggle.is-on {
   background: radial-gradient(circle at 30% 30%, #b8f5a0 0%, #4fc542 55%, #1a7a1a 100%);
   border-color: #c8ffb0;
   color: #0a3a00;
-  box-shadow: 0 0 8px rgba(80, 220, 80, 0.85), 0 0 14px rgba(40, 180, 40, 0.5);
+  box-shadow: 0 0 8px rgba(80, 220, 80, 0.85), 0 0 14px rgba(40, 180, 40, 0.5), 0 2px 5px rgba(0, 0, 0, 0.85);
 }
 
 .member-card--dead .auto-toggle {
@@ -3389,18 +3488,18 @@ label.mm-setting-label {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 0 8px rgba(255, 210, 80, 0.95), 0 0 14px rgba(255, 180, 40, 0.6);
+    box-shadow: 0 0 8px rgba(255, 210, 80, 0.95), 0 0 14px rgba(255, 180, 40, 0.6), 0 2px 5px rgba(0, 0, 0, 0.9);
   }
 
   50% {
     transform: scale(1.15);
-    box-shadow: 0 0 12px rgba(255, 230, 130, 1), 0 0 22px rgba(255, 200, 60, 0.85);
+    box-shadow: 0 0 12px rgba(255, 230, 130, 1), 0 0 22px rgba(255, 200, 60, 0.85), 0 2px 5px rgba(0, 0, 0, 0.9);
   }
 }
 
 .portrait:hover {
-  filter: brightness(1.2);
-  transform: scale(1.02);
+  filter: brightness(1.14);
+  transform: scale(1.035);
 }
 
 .portrait-canvas {
@@ -3412,7 +3511,7 @@ label.mm-setting-label {
 .bars {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
   width: 100%;
 }
@@ -3430,10 +3529,37 @@ label.mm-setting-label {
   position: relative;
   flex: 1;
   height: 19px;
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid #3a3020;
-  border-radius: 2px;
+  background: linear-gradient(to bottom, #070503 0%, #150f09 100%);
+  border: 1px solid #2a1e11;
+  border-bottom-color: #4c381f;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.95), 0 1px 0 rgba(255, 220, 150, 0.08);
   overflow: hidden;
+}
+
+/* Subtle glass-vial specular sheen across the top edge of the trough */
+.bar-track::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  top: 1px;
+  height: 4px;
+  background: linear-gradient(to bottom, rgba(255, 245, 220, 0.14), rgba(255, 245, 220, 0));
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Delayed damage-drain ghost bar behind HP */
+.bar-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, #ffe0b0 0%, #e06a44 45%, #8f2214 100%);
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.18s;
 }
 
 .bar-fill {
@@ -3441,23 +3567,24 @@ label.mm-setting-label {
   left: 0;
   top: 0;
   bottom: 0;
+  z-index: 2;
   border-radius: 2px;
-  transition: width 0.4s ease;
+  transition: width 0.18s ease-out;
 }
 
 .bar-hp {
   background: linear-gradient(to bottom, #f05040 0%, #c0190f 30%, #7a0a0a 80%, #4a0000 100%);
-  box-shadow: inset 0 1px 1px rgba(255, 150, 150, 0.4), 0 0 6px rgba(200, 30, 20, 0.5);
+  box-shadow: inset 0 1px 1px rgba(255, 160, 150, 0.45), 0 0 6px rgba(200, 30, 20, 0.5);
 }
 
 .bar-mp {
   background: linear-gradient(to bottom, #5080f0 0%, #1530b0 30%, #0a1a6a 80%, #00084a 100%);
-  box-shadow: inset 0 1px 1px rgba(150, 200, 255, 0.4), 0 0 6px rgba(30, 60, 200, 0.5);
+  box-shadow: inset 0 1px 1px rgba(150, 200, 255, 0.45), 0 0 6px rgba(30, 60, 200, 0.5);
 }
 
 .bar-sp {
   background: linear-gradient(to bottom, #f0e050 0%, #c0a019 30%, #7a6a0a 80%, #4a3a00 100%);
-  box-shadow: inset 0 1px 1px rgba(255, 250, 150, 0.4), 0 0 6px rgba(200, 160, 20, 0.5);
+  box-shadow: inset 0 1px 1px rgba(255, 250, 150, 0.45), 0 0 6px rgba(200, 160, 20, 0.5);
 }
 
 .bar-value {
@@ -3465,10 +3592,11 @@ label.mm-setting-label {
   right: 6px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 4;
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.88);
   pointer-events: none;
-  text-shadow: 0 0 3px #000;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
   white-space: nowrap;
 }
 
@@ -3485,9 +3613,37 @@ label.mm-setting-label {
   gap: 4px;
 }
 
+/* Primary attack hand slots — raised beveled brass/iron weapon buttons */
 .slot-group--hands .equip-slot {
   width: 61px;
   height: 61px;
+  background: linear-gradient(155deg, rgba(48, 34, 19, 0.94) 0%, rgba(18, 12, 7, 0.98) 100%);
+  border: 1px solid #6a5028;
+  border-top-color: #9a7840;
+  border-bottom-color: #2c1e0e;
+  border-radius: 4px;
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 224, 150, 0.22),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.75);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease, filter 0.14s ease;
+}
+
+.slot-group--hands .equip-slot:hover {
+  border-color: #c8a252;
+  border-top-color: #e4c070;
+  box-shadow:
+    0 4px 9px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(212, 168, 72, 0.25),
+    inset 0 1px 0 rgba(255, 232, 170, 0.35),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.75);
+}
+
+.slot-group--hands .equip-slot:active:not(.slot-cooling-down):not(.slot-inactive) {
+  transform: translateY(1px) scale(0.97);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    inset 0 3px 8px rgba(0, 0, 0, 0.95);
 }
 
 .slot-group--actions {
@@ -3529,12 +3685,19 @@ label.mm-setting-label {
   box-sizing: border-box;
   background: radial-gradient(ellipse at center, rgba(38, 26, 15, 0.92) 0%, rgba(14, 9, 5, 0.96) 100%);
   border: 1px solid rgba(164, 122, 58, 0.42);
+  border-top-color: rgba(204, 160, 88, 0.5);
   border-radius: 3px;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85), 0 1px 3px rgba(0, 0, 0, 0.7);
+  transition: filter 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
 }
 
 .slot-group--actions .equip-slot:hover {
-  filter: brightness(1.2);
+  filter: brightness(1.22);
+  border-color: rgba(220, 180, 96, 0.75);
+}
+
+.slot-group--actions .equip-slot:active:not(.slot-cooling-down):not(.slot-inactive) {
+  transform: translateY(1px) scale(0.96);
 }
 
 .slot-label {
@@ -7897,10 +8060,51 @@ label.mm-setting-label {
   opacity: 0.78;
 }
 
+/* ── Live medallion status rings (stance / low HP / dead) ───────────────── */
+.member-card--stance .portrait {
+  --bezel-hi: #f2cf72;
+  --bezel-mid: #a67828;
+  box-shadow:
+    0 7px 16px rgba(0, 0, 0, 0.94),
+    0 0 0 2px rgba(20, 12, 4, 0.95),
+    0 0 12px rgba(232, 184, 72, 0.45),
+    inset 0 1px 2px rgba(255, 238, 175, 0.55),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.88);
+}
+
+@keyframes low-hp-rim {
+  0%, 100% {
+    box-shadow:
+      0 7px 16px rgba(0, 0, 0, 0.94),
+      0 0 0 2px rgba(120, 14, 10, 0.92),
+      0 0 8px rgba(210, 28, 18, 0.45),
+      inset 0 1px 2px rgba(255, 130, 110, 0.35),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.88);
+  }
+  50% {
+    box-shadow:
+      0 7px 16px rgba(0, 0, 0, 0.94),
+      0 0 0 2.5px rgba(220, 34, 22, 0.98),
+      0 0 18px rgba(235, 36, 24, 0.8),
+      inset 0 1px 2px rgba(255, 160, 140, 0.55),
+      inset 0 -2px 3px rgba(0, 0, 0, 0.88);
+  }
+}
+
+.member-card--low-hp .portrait {
+  animation: low-hp-rim 1.45s ease-in-out infinite;
+}
+
 /* ── Dead party member card ─────────────────────────────────────────────── */
 .member-card--dead {
   opacity: 0.65;
   filter: grayscale(58%) drop-shadow(0 8px 18px rgba(45, 6, 6, 0.9)) !important;
+}
+
+.member-card--dead .portrait {
+  --bezel-hi: #554c46;
+  --bezel-mid: #282220;
+  animation: none;
 }
 
 .member-card--dead .equip-slot {
@@ -7909,6 +8113,7 @@ label.mm-setting-label {
 }
 
 .member-card--dead .bar-hp,
+.member-card--dead .bar-trail,
 .member-card--dead .bar-mp,
 .member-card--dead .bar-sp {
   background: #1e0a0a;
@@ -7918,15 +8123,15 @@ label.mm-setting-label {
 /* ── Portrait hit flash ─────────────────────────────────────────────────── */
 @keyframes portrait-hit-flash {
   0% {
-    box-shadow: 0 0 0 3px rgba(220, 30, 20, 0.0);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 3px rgba(220, 30, 20, 0.0);
   }
 
   20% {
-    box-shadow: 0 0 0 3px rgba(220, 30, 20, 0.9);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 12px 4px rgba(225, 32, 22, 0.95);
   }
 
   100% {
-    box-shadow: 0 0 0 3px rgba(220, 30, 20, 0.0);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 3px rgba(220, 30, 20, 0.0);
   }
 }
 
@@ -7937,23 +8142,23 @@ label.mm-setting-label {
 /* ── Portrait crit flash — gold double-pulse ────────────────────────────── */
 @keyframes portrait-crit-flash {
   0% {
-    box-shadow: 0 0 0 4px rgba(255, 180, 0, 0.00);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 4px rgba(255, 180, 0, 0.00);
   }
 
   15% {
-    box-shadow: 0 0 10px 6px rgba(255, 180, 0, 1.00);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 14px 6px rgba(255, 180, 0, 1.00);
   }
 
   40% {
-    box-shadow: 0 0 4px 4px rgba(255, 180, 0, 0.35);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 6px 4px rgba(255, 180, 0, 0.35);
   }
 
   60% {
-    box-shadow: 0 0 10px 6px rgba(255, 180, 0, 0.85);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 14px 6px rgba(255, 180, 0, 0.85);
   }
 
   100% {
-    box-shadow: 0 0 0 4px rgba(255, 180, 0, 0.00);
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 4px rgba(255, 180, 0, 0.00);
   }
 }
 
@@ -7968,17 +8173,22 @@ label.mm-setting-label {
 
   0%,
   100% {
-    box-shadow: 0 0 0 2px rgba(232, 200, 122, 0.35), inset 0 0 10px rgba(0, 0, 0, 0.8);
+    box-shadow:
+      0 7px 16px rgba(0, 0, 0, 0.94),
+      0 0 0 2.5px rgba(232, 200, 122, 0.45),
+      0 0 10px rgba(232, 200, 122, 0.25);
   }
 
   50% {
-    box-shadow: 0 0 0 2px rgba(232, 200, 122, 0.85), 0 0 14px rgba(232, 200, 122, 0.4), inset 0 0 10px rgba(0, 0, 0, 0.8);
+    box-shadow:
+      0 7px 16px rgba(0, 0, 0, 0.94),
+      0 0 0 3px rgba(246, 214, 130, 0.95),
+      0 0 20px rgba(232, 200, 122, 0.65);
   }
 }
 
 /* All live portraits pulse gold */
 body.party-targeting-mode .portrait {
-  border-color: #e8c87a;
   animation: ptm-pulse 1.1s ease-in-out infinite;
   cursor: inherit;
   /* use the spell-icon cursor set on body */
@@ -7986,15 +8196,16 @@ body.party-targeting-mode .portrait {
 
 /* Stronger glow on hover */
 body.party-targeting-mode .portrait:hover {
-  border-color: #ffe082;
-  box-shadow: 0 0 0 2px rgba(232, 200, 122, 1), 0 0 20px rgba(232, 200, 122, 0.55), inset 0 0 10px rgba(0, 0, 0, 0.8);
+  box-shadow:
+    0 7px 18px rgba(0, 0, 0, 0.94),
+    0 0 0 3px rgba(255, 228, 136, 1),
+    0 0 24px rgba(255, 212, 110, 0.75);
   animation: none;
 }
 
 /* Dead member portraits – dim, no pulse, not-allowed cursor */
 body.party-targeting-mode .member-card--dead .portrait {
-  border-color: #5a1010;
-  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 2px #5a1010;
   animation: none;
   opacity: 0.45;
   cursor: not-allowed;
