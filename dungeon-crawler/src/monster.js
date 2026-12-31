@@ -2925,10 +2925,56 @@ function _getCritterSounds(m) {
   return CRITTER_SOUNDS[key] || CRITTER_SOUNDS.rat;
 }
 
-const _TREASURE_JEWELRY_POOL = [
-  ...RINGS_DATA.map(r => r.name),
-  ...NECK_DATA.map(n => n.name),
+const _TREASURE_JEWELRY_ITEMS = [
+  ...RINGS_DATA,
+  ...NECK_DATA,
 ];
+
+/**
+ * Returns the eligible jewelry names for a Treasure Goblin on `level`,
+ * tiered by item gold value:
+ *  - Level 1: value <= 400 (Iron starter jewelry + basic 360g rings)
+ *  - Level 2: value <= 850 (adds mid-tier 650-825g pendants)
+ *  - Level 3+: value >= 360 (adds 900-1150g high-tier jewelry; drops 100-150g Iron pieces)
+ */
+export function getTreasureJewelryPool(level = 1) {
+  const lvl = level ?? 1;
+  let minVal = 0;
+  let maxVal = Infinity;
+  if (lvl <= 1) {
+    maxVal = 400;
+  } else if (lvl === 2) {
+    maxVal = 850;
+  } else {
+    minVal = 360;
+  }
+  const filtered = _TREASURE_JEWELRY_ITEMS
+    .filter(item => {
+      const v = item.value ?? 0;
+      return v >= minVal && v <= maxVal;
+    })
+    .map(item => item.name);
+  return filtered.length > 0 ? filtered : _TREASURE_JEWELRY_ITEMS.map(item => item.name);
+}
+
+const _TREASURE_GOLD_SCALE_BY_LEVEL = {
+  1: 0.25,
+  2: 0.5,
+  3: 0.75,
+  4: 1.0,
+};
+
+/**
+ * Scales a Treasure Goblin [min, max] gold range by dungeon level,
+ * anchored at Level 4 = 1.0x (levels 1–3 lower, levels 5+ higher).
+ */
+export function getTreasureGoblinGoldRange(baseRange, level = 1) {
+  const lvl = Math.max(1, level ?? 1);
+  const scale = _TREASURE_GOLD_SCALE_BY_LEVEL[lvl] ?? (1.0 + (lvl - 4) * 0.35);
+  const min = Math.max(1, Math.round(baseRange[0] * scale));
+  const max = Math.max(min, Math.round(baseRange[1] * scale));
+  return [min, max];
+}
 
 function _randInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -2936,21 +2982,22 @@ function _randInt(min, max) {
 
 /**
  * Rolls the kill jackpot for a Treasure Goblin:
- *  - Gold Coins pile (killGoldRange)
- *  - 1–2 existing rings / pendants
+ *  - Gold Coins pile (killGoldRange, scaled by dungeon level)
+ *  - 1–2 level-tiered rings / pendants
  *  - 2–4 precious gems (Ruby 40%, Emerald 40%, Diamond 20%)
  */
 function _rollTreasureGoblinLoot(m) {
   const loot = [];
-  const [minGold, maxGold] = m.killGoldRange ?? [120, 220];
+  const [minGold, maxGold] = getTreasureGoblinGoldRange(m.killGoldRange ?? [120, 220], m.level ?? 1);
   const gold = _randInt(minGold, maxGold);
   loot.push({ name: 'Gold Coins', quantity: gold });
 
+  const jewPool = getTreasureJewelryPool(m.level ?? 1);
   const jewMin = m.jewelryDrops?.min ?? 1;
   const jewMax = m.jewelryDrops?.max ?? 2;
   const jewCount = _randInt(jewMin, jewMax);
-  for (let i = 0; i < jewCount && _TREASURE_JEWELRY_POOL.length > 0; i++) {
-    const pick = _TREASURE_JEWELRY_POOL[Math.floor(Math.random() * _TREASURE_JEWELRY_POOL.length)];
+  for (let i = 0; i < jewCount && jewPool.length > 0; i++) {
+    const pick = jewPool[Math.floor(Math.random() * jewPool.length)];
     loot.push(pick);
   }
 
@@ -4392,7 +4439,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
       m._fleeing = true;
       if (m._escapeTimer == null) m._escapeTimer = m.escapeDurationSec ?? 60;
       if (damage > 0) {
-        const [minHitGold, maxHitGold] = m.hitGoldRange ?? [15, 35];
+        const [minHitGold, maxHitGold] = getTreasureGoblinGoldRange(m.hitGoldRange ?? [15, 35], m.level ?? 1);
         const hitGold = _randInt(minHitGold, maxHitGold);
         addGold(hitGold);
         if (m.mesh) createElementalBurst(m.mesh.position, 0xffd700);

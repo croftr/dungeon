@@ -97,3 +97,57 @@ describe('audio.js jewelry play logic', () => {
     expect(mockCreateBufferSource).toHaveBeenCalled();
   });
 });
+
+describe('Treasure Goblin jewelry pool tiering by level', () => {
+  it('restricts jewelry drops by item value tier per dungeon level', async () => {
+    const { getTreasureJewelryPool } = await import('../src/monster.js');
+
+    const lvl1 = getTreasureJewelryPool(1);
+    const lvl2 = getTreasureJewelryPool(2);
+    const lvl3 = getTreasureJewelryPool(3);
+    const lvl5 = getTreasureJewelryPool(5);
+
+    // Level 1: only value <= 400
+    expect(lvl1).toContain('Iron Ring');
+    expect(lvl1).toContain('Ring of Vigour');
+    expect(lvl1).not.toContain('Rune Pendant');
+    expect(lvl1).not.toContain('Tidecaller Band');
+    expect(lvl1).not.toContain('Infernal Pendant');
+
+    // Level 2: value <= 850 (adds mid-tier pendants, still excludes 900+ boss jewelry)
+    expect(lvl2).toContain('Ring of Vigour');
+    expect(lvl2).toContain('Rune Pendant');
+    expect(lvl2).toContain('Balance Pendant');
+    expect(lvl2).not.toContain('Tidecaller Band');
+    expect(lvl2).not.toContain('Labyrinth Horn Pendant');
+
+    // Level 3+: value >= 360 (includes high-tier jewelry, drops starter Iron pieces)
+    expect(lvl3).toContain('Ring of Vigour');
+    expect(lvl3).toContain('Rune Pendant');
+    expect(lvl3).toContain('Tidecaller Band');
+    expect(lvl3).toContain('Infernal Pendant');
+    expect(lvl3).not.toContain('Iron Ring');
+    expect(lvl3).not.toContain('Iron Pendant');
+    expect(lvl5).toEqual(lvl3);
+  });
+
+  it('scales Treasure Goblin hit and kill gold ranges around Level 4 = 1.0x', async () => {
+    const { getTreasureGoblinGoldRange } = await import('../src/monster.js');
+
+    // Hit gold baseline [15, 35] at Level 4
+    expect(getTreasureGoblinGoldRange([15, 35], 1)).toEqual([4, 9]);
+    expect(getTreasureGoblinGoldRange([15, 35], 2)).toEqual([8, 18]);
+    expect(getTreasureGoblinGoldRange([15, 35], 3)).toEqual([11, 26]);
+    expect(getTreasureGoblinGoldRange([15, 35], 4)).toEqual([15, 35]);
+    expect(getTreasureGoblinGoldRange([15, 35], 5)).toEqual([20, 47]);
+    expect(getTreasureGoblinGoldRange([15, 35], 6)).toEqual([26, 60]);
+
+    // Kill gold baseline [120, 220] at Level 4
+    expect(getTreasureGoblinGoldRange([120, 220], 1)).toEqual([30, 55]);
+    expect(getTreasureGoblinGoldRange([120, 220], 2)).toEqual([60, 110]);
+    expect(getTreasureGoblinGoldRange([120, 220], 3)).toEqual([90, 165]);
+    expect(getTreasureGoblinGoldRange([120, 220], 4)).toEqual([120, 220]);
+    expect(getTreasureGoblinGoldRange([120, 220], 5)).toEqual([162, 297]);
+    expect(getTreasureGoblinGoldRange([120, 220], 6)).toEqual([204, 374]);
+  });
+});
