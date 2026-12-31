@@ -42,6 +42,29 @@
         }
     },
     {
+        "name": "Goblin Club",
+        "slot": "hand",
+        "attackType": "bash",
+        "weaponType": "mace",
+        "staminaDrain": 1,
+        "baseDamage": 10,
+        "delay": 2,
+        "statWeights": {
+            "str": 1,
+            "dex": 0
+        },
+        "familyBonus": [
+            {
+                "family": "goblinoid",
+                "bonus": 2
+            }
+        ],
+        "icon": "/icons/weapons/goblin_club.webp",
+        "description": "A heavy, gnarled wooden war club studded with jagged iron spikes. Crude but punishing, especially against goblins and orcs.",
+        "value": 95,
+        "weight": 1.8
+    },
+    {
         "name": "Silver Mace",
         "slot": "hand",
         "attackType": "bash",

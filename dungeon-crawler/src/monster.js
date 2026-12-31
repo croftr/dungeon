@@ -28,7 +28,7 @@ import { resetBattleStats, recordDamageDealt, recordDamageTaken, recordAttack, s
 import { getItemDef } from './items.js';
 import RINGS_DATA from './data/items/rings.json';
 import NECK_DATA from './data/items/neck.json';
-import { spawnDroppedItem, isStatueAt, isCobwebAt, spawnCorpse, spawnCritterCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
+import { spawnDroppedItem, isShopAt, isStatueAt, isCobwebAt, spawnCorpse, spawnCritterCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
 import { resolveCorpseType } from './corpse-types.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
@@ -1119,6 +1119,65 @@ _applyMultiAttacks('Night Goblin', [
   },
 ]);
 
+_applyMultiAttacks('Goblin Warrior', [
+  {
+    name: 'goblinSlash',
+    glb: asset('/monsters/goblin-warrior/slash-attack.glb'),
+    sound: asset('/monsters/goblin-warrior/slash-attack.mp3'),
+    soundTimings: [0.30],
+    damageTimings: [0.42],
+    weight: 5,
+  },
+  {
+    name: 'goblinDoubleCombo',
+    glb: asset('/monsters/goblin-warrior/double-combo.glb'),
+    sound: asset('/monsters/goblin-warrior/double-slash.mp3'),
+    soundTimings: [0.20, 0.41],
+    damageTimings: [0.26, 0.47],
+    weight: 3,
+  },
+  {
+    name: 'goblinWhirlwind',
+    glb: asset('/monsters/goblin-warrior/special-attack.glb'),
+    sound: asset('/monsters/goblin-warrior/whirlwind-special.mp3'),
+    soundTimings: [0.16],
+    damageTimings: [0.40],
+    weight: 2,
+    damageMultiplier: 0.85,
+    specialAttack: true,
+  },
+]);
+
+_applyMultiAttacks('Goblin Cutthroat', [
+  {
+    name: 'cutthroatThrust',
+    glb: asset('/monsters/goblin-cutthroat/slash-attack.glb'),
+    sound: asset('/monsters/goblin-cutthroat/slash-attack.mp3'),
+    soundTimings: [0.43],
+    damageTimings: [0.50],
+    weight: 5,
+  },
+  {
+    name: 'cutthroatDoubleCombo',
+    glb: asset('/monsters/goblin-cutthroat/double-combo.glb'),
+    sound: asset('/monsters/goblin-cutthroat/double-slash.mp3'),
+    soundTimings: [0.20, 0.41],
+    damageTimings: [0.26, 0.47],
+    weight: 3,
+  },
+  {
+    name: 'goblinVenomSlash',
+    glb: asset('/monsters/goblin-cutthroat/special-attack.glb'),
+    sound: asset('/monsters/goblin-cutthroat/venom-slash.mp3'),
+    soundTimings: [0.35],
+    damageTimings: [0.56],
+    weight: 2,
+    damageMultiplier: 0.8,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'poison', chance: 0.25 }],
+  },
+]);
+
 _applyMultiAttacks('Mushroom', [
   {
     name: 'sporeAttack',
@@ -2114,6 +2173,35 @@ function _loadMonster(m, scene) {
         child.castShadow = true;
         child.receiveShadow = true;
 
+        // Sanitize degenerate/zero tangents (e.g. from Draco-quantized Meshy PBR meshes):
+        // a single zero-length tangent produces NaN in normalize(vTangent), which
+        // UnrealBloomPass smears into full-screen flashing on HalfFloatType targets.
+        const tanAttr = child.geometry?.attributes?.tangent;
+        if (tanAttr) {
+          const normAttr = child.geometry.attributes.normal;
+          let fixed = false;
+          for (let i = 0; i < tanAttr.count; i++) {
+            const tx = tanAttr.getX(i), ty = tanAttr.getY(i), tz = tanAttr.getZ(i);
+            const lenSq = tx * tx + ty * ty + tz * tz;
+            if (!Number.isFinite(lenSq) || lenSq < 1e-6) {
+              // Build a safe unit tangent orthogonal to the vertex normal
+              let nx = 0, ny = 1, nz = 0;
+              if (normAttr && i < normAttr.count) {
+                nx = normAttr.getX(i); ny = normAttr.getY(i); nz = normAttr.getZ(i);
+              }
+              const ax = Math.abs(nx) < 0.9 ? 1 : 0;
+              const ay = Math.abs(nx) < 0.9 ? 0 : 1;
+              let cx = ny * 0 - nz * ay;
+              let cy = nz * ax - nx * 0;
+              let cz = nx * ay - ny * ax;
+              const cLen = Math.hypot(cx, cy, cz) || 1;
+              tanAttr.setXYZW(i, cx / cLen, cy / cLen, cz / cLen, 1);
+              fixed = true;
+            }
+          }
+          if (fixed) tanAttr.needsUpdate = true;
+        }
+
         // Fix pixelation on monster textures
         if (child.material && child.material.map) {
           child.material.map.magFilter = THREE.LinearFilter;
@@ -2126,10 +2214,6 @@ function _loadMonster(m, scene) {
           child.material.depthWrite = true;
           if (child.material.roughness !== undefined) {
             child.material.roughness = Math.max(0.28, child.material.roughness);
-          }
-
-          if (m.name === 'Goblin' && child.material.color) {
-            child.material.color.setHex(0x55aa55);
           }
 
           // GPU vertex-shader leg gait & front-leg strike for procedural spider
@@ -2283,6 +2367,64 @@ function _loadMonster(m, scene) {
     }
 
     scene.add(model);
+
+    // Optional bone-attached 3D weapon prop (e.g. Goblin Warrior's spiked club)
+    if (m.handWeapon?.glb) {
+      const hw = m.handWeapon;
+      const boneName = hw.bone || 'RightHand';
+      let targetBone = null;
+      model.traverse((obj) => {
+        if (!targetBone && obj.name === boneName) targetBone = obj;
+      });
+      if (targetBone) {
+        _gltfLoader.load(asset(hw.glb), (weaponGltf) => {
+          if (!m.alive || m.mesh !== model) return;
+          const weaponModel = weaponGltf.scene;
+          weaponModel.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              const tanAttr = child.geometry?.attributes?.tangent;
+              if (tanAttr) {
+                const normAttr = child.geometry.attributes.normal;
+                let fixed = false;
+                for (let i = 0; i < tanAttr.count; i++) {
+                  const tx = tanAttr.getX(i), ty = tanAttr.getY(i), tz = tanAttr.getZ(i);
+                  const lenSq = tx * tx + ty * ty + tz * tz;
+                  if (!Number.isFinite(lenSq) || lenSq < 1e-6) {
+                    let nx = 0, ny = 1, nz = 0;
+                    if (normAttr && i < normAttr.count) {
+                      nx = normAttr.getX(i); ny = normAttr.getY(i); nz = normAttr.getZ(i);
+                    }
+                    const ax = Math.abs(nx) < 0.9 ? 1 : 0;
+                    const ay = Math.abs(nx) < 0.9 ? 0 : 1;
+                    const cx = -nz * ay, cy = nz * ax, cz = nx * ay - ny * ax;
+                    const cLen = Math.hypot(cx, cy, cz) || 1;
+                    tanAttr.setXYZW(i, cx / cLen, cy / cLen, cz / cLen, 1);
+                    fixed = true;
+                  }
+                }
+                if (fixed) tanAttr.needsUpdate = true;
+              }
+              if (child.material) {
+                child.material.transparent = false;
+                child.material.depthWrite = true;
+                if (child.material.roughness !== undefined) {
+                  child.material.roughness = Math.max(0.28, child.material.roughness);
+                }
+              }
+            }
+          });
+          const pivot = new THREE.Group();
+          if (hw.gripOffsetY) weaponModel.position.y = hw.gripOffsetY;
+          pivot.add(weaponModel);
+          if (hw.scale) pivot.scale.setScalar(hw.scale);
+          if (hw.position) pivot.position.fromArray(hw.position);
+          if (hw.rotation) pivot.rotation.fromArray(hw.rotation);
+          targetBone.add(pivot);
+        });
+      }
+    }
 
     // ── HP bar label (CSS2DObject) ──────────────────────────────────────
     const barWrap = document.createElement('div');
@@ -2761,6 +2903,7 @@ function _updatePatrol(m, dt) {
         nc >= b.minCol && nc <= b.maxCol &&
         !inExcluded &&
         isPassable(nr, nc) &&
+        !isShopAt(nr, nc) &&
         !isStatueAt(nr, nc) &&
         (m.passThroughCobwebs || !isCobwebAt(nr, nc)) &&
         !_isCellReserved(nr, nc, m.id)
@@ -2838,7 +2981,7 @@ function _updateChase(m, dt) {
       if (d.dr === 0 && d.dc === 0) continue;
       const nr = m.gridRow + d.dr;
       const nc = m.gridCol + d.dc;
-      if (isPassable(nr, nc) && !isStatueAt(nr, nc) && (m.passThroughCobwebs || !isCobwebAt(nr, nc)) && !_isCellReserved(nr, nc, m.id)) {
+      if (isPassable(nr, nc) && !isShopAt(nr, nc) && !isStatueAt(nr, nc) && (m.passThroughCobwebs || !isCobwebAt(nr, nc)) && !_isCellReserved(nr, nc, m.id)) {
         cs.targetRow = nr;
         cs.targetCol = nc;
         cs.moving = true;
@@ -3050,6 +3193,7 @@ function _rollTreasureGoblinLoot(m) {
 
 function _isFleeCellOpen(nr, nc, m) {
   if (!isPassable(nr, nc)) return false;
+  if (isShopAt(nr, nc)) return false;
   if (isStatueAt(nr, nc)) return false;
   if (!m.passThroughCobwebs && isCobwebAt(nr, nc)) return false;
   if (_isCellReserved(nr, nc, m.id)) return false;
@@ -3619,6 +3763,10 @@ export function updateMonsters(dt, playerCamera, scene) {
         }
         if (seesPlayer) {
           m.engaged = true;
+          if (m.aggroSound && !m._playedAggroSound) {
+            m._playedAggroSound = true;
+            playSoundByUrl(asset(m.aggroSound), 0.8);
+          }
           if (m.name !== 'Training Dummy' || m.drainStamina) setInCombat();
         }
       }
@@ -3627,6 +3775,7 @@ export function updateMonsters(dt, playerCamera, scene) {
     // Unseen — disengage any monster that was already chasing; they lose track of the party
     if (isPartyUnseen() && m.engaged) {
       m.engaged = false;
+      m._playedAggroSound = false;
     }
 
     // Leash — monsters with a leashRange disengage once the party escapes far enough away
@@ -3860,6 +4009,10 @@ export function updateMonsters(dt, playerCamera, scene) {
     // Unseen cloaks the party — monsters cannot detect or engage even at proximity.
     // Treasure Goblins and Critters never fight back or lock the party in combat.
     if (!isTreasureGoblin && !isCritter && inRange && !isPartyUnseen() && (m.name !== 'Training Dummy' || m.combatMode)) {
+      if (!m.engaged && m.aggroSound && !m._playedAggroSound) {
+        m._playedAggroSound = true;
+        playSoundByUrl(asset(m.aggroSound), 0.8);
+      }
       m.engaged = true;
       if (m.name !== 'Training Dummy' || m.drainStamina) setInCombat();
       // New fight starting — clear Hunter's Eye panel if previous target is dead
@@ -4513,6 +4666,8 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
         showMessage('Treasure Goblin slain! Loot its hoard!');
       } else if (_isBossMonster(m)) {
         playSoundByUrl(asset('/sounds/boss/boss-victory.mp3'), 0.9, 1.0);
+      } else if (m.deathSound) {
+        playSoundByUrl(asset(m.deathSound), 0.9);
       } else {
         playActionSound('death');
       }
@@ -5172,6 +5327,18 @@ export function triggerMonsterAttack(monsterId) {
         const pts = (damageTimings && damageTimings.length > 0) ? damageTimings[0] : 0.5;
         setTimeout(() => { if (m.alive) createElementalBurst(m.mesh.position, ELEMENTS['lightning'].color); }, duration * pts * 1000);
         showMessage(`<b>${m.name}</b> unleashes an Iron Shockwave!`, 2000);
+      }
+      if (variant.name === 'goblinWhirlwind' && m.mesh) {
+        const duration = attackAction.getClip().duration;
+        const pts = (damageTimings && damageTimings.length > 0) ? damageTimings[0] : 0.4;
+        setTimeout(() => { if (m.alive) createOgreSlam(m.mesh.position); }, duration * pts * 1000);
+        showMessage(`<b>${m.name}</b> unleashes a savage Whirlwind Bash!`, 2000);
+      }
+      if (variant.name === 'goblinVenomSlash' && m.mesh) {
+        const duration = attackAction.getClip().duration;
+        const pts = (damageTimings && damageTimings.length > 0) ? damageTimings[0] : 0.56;
+        setTimeout(() => { if (m.alive) createPoisonCloud(m.mesh.position); }, duration * pts * 1000);
+        showMessage(`<b>${m.name}</b> strikes with a Venomous Cleave!`, 2000);
       }
     }
   }

@@ -1,12 +1,33 @@
 {
-  "goblin": {
-    "name": "Goblin",
+  "goblin_warrior": {
+    "name": "Goblin Warrior",
     "family": "goblinoid",
-    "description": "Feral vermin of the underground, these snickering menaces swarm in packs and are infamous for cowardly ambushes and poisoned blades. Their numbers make them dangerous despite their weakness.",
+    "description": "Clad in scavenged iron and swinging a heavy spiked war club, this battle-hardened goblin fights with reckless ferocity. Its spinning whirlwind bash can catch an entire party off guard.",
+    "specialAttacks": [
+      {
+        "name": "goblinWhirlwind",
+        "displayName": "Whirlwind Bash",
+        "description": "Spins furiously with its spiked war club, smashing all party members for solid damage.",
+        "aoe": true,
+        "damageMultiplier": 0.85,
+        "hits": 1
+      }
+    ],
+    "handWeapon": {
+      "glb": "/monsters/goblin-warrior/club.glb",
+      "bone": "RightHand",
+      "scale": 32.5,
+      "gripOffsetY": 0.65,
+      "position": [-3.0, 8.5, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
     "hp": 100,
-    "defence": 5,
-    "xp": 110,
+    "defence": 6,
+    "xp": 115,
     "attackSpeed": 1,
+    "physicalHitSound": "/monsters/goblin-warrior/getting-hit.mp3",
+    "deathSound": "/monsters/goblin-warrior/death.mp3",
+    "aggroSound": "/monsters/goblin-warrior/aggro.mp3",
     "stats": {
       "strength": 12,
       "dexterity": 15,
@@ -36,8 +57,77 @@
         "chance": 0.15
       },
       {
-        "item": "Goblin Shiv",
+        "item": "Goblin Club",
+        "chance": 0.08
+      }
+    ]
+  },
+  "goblin_cutthroat": {
+    "name": "Goblin Cutthroat",
+    "family": "goblinoid",
+    "description": "Shrouded in a tattered crimson hood and armed with a serrated curved scimitar, this cunning goblin strikes swiftly from the shadows with venom-coated steel.",
+    "specialAttacks": [
+      {
+        "name": "goblinVenomSlash",
+        "displayName": "Venomous Cleave",
+        "description": "Delivers a charged, venom-coated sweeping slash across the party with a chance to poison each member.",
+        "aoe": true,
+        "damageMultiplier": 0.8,
+        "hits": 1,
+        "onHitEffects": [
+          {
+            "effectId": "poison",
+            "chance": 0.25
+          }
+        ]
+      }
+    ],
+    "handWeapon": {
+      "glb": "/monsters/goblin-cutthroat/blade.glb",
+      "bone": "RightHand",
+      "scale": 35.0,
+      "gripOffsetY": 0.72,
+      "position": [-3.0, 8.5, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
+    "hp": 100,
+    "defence": 5,
+    "xp": 115,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/goblin-cutthroat/getting-hit.mp3",
+    "deathSound": "/monsters/goblin-cutthroat/death.mp3",
+    "aggroSound": "/monsters/goblin-cutthroat/aggro.mp3",
+    "stats": {
+      "strength": 12,
+      "dexterity": 16,
+      "vitality": 8,
+      "intelligence": 5,
+      "resilience": 5
+    },
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 1
+      },
+      {
+        "item": "Poison Vial",
+        "chance": 0.45
+      },
+      {
+        "item": "Cloth Trousers",
         "chance": 0.05
+      },
+      {
+        "item": "Shawl",
+        "chance": 0.05
+      },
+      {
+        "item": "Fermented Sugar",
+        "chance": 0.15
+      },
+      {
+        "item": "Goblin Shiv",
+        "chance": 0.08
       }
     ]
   },
@@ -222,10 +312,6 @@
       {
         "item": "Iron Ore",
         "chance": 0.1
-      },
-      {
-        "item": "Goblin Shiv",
-        "chance": 0.02
       },
       {
         "item": "Iron Pendant",

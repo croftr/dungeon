@@ -7,12 +7,14 @@ import { asset } from '../../assets.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const level6Monsters = [
-  // Single goblin in the small room — easy intro fight
-  inst(D.goblin, 600, 7, 5,
-    asset('/monsters/goblin-animation/goblin-alert.glb'),
-    asset('/monsters/goblin-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
-    asset('/monsters/goblin-animation/goblin-attack.wav'), 0.45, 0, 0, 6, null,
-    asset('/monsters/goblin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/goblin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
-    asset('/monsters/goblin-animation/Meshy_AI_Animation_Walking_withSkin.glb')),
+  // Single goblin cutthroat in the small room — easy intro fight
+  inst(D.goblin_cutthroat, 600, 7, 5,
+    asset('/monsters/goblin-cutthroat/idle.glb'),
+    asset('/monsters/goblin-cutthroat/slash-attack.glb'),
+    asset('/monsters/goblin-cutthroat/slash-attack.mp3'), 0.55, 0, 0, 6, null,
+    asset('/monsters/goblin-cutthroat/dead.glb'),
+    asset('/monsters/goblin-cutthroat/getting-hit.glb'),
+    asset('/monsters/goblin-cutthroat/walking.glb'),
+    null,
+    asset('/monsters/goblin-cutthroat/combat-idle.glb')),
 ];

@@ -23,7 +23,8 @@ describe('corpse-types', () => {
         expect(resolveCorpseType(MONSTERS.mummy)).toBe('bone');
         expect(resolveCorpseType(MONSTERS.zombie)).toBe('bone');
 
-        expect(resolveCorpseType(MONSTERS.goblin)).toBe('greenskin');
+        expect(resolveCorpseType(MONSTERS.goblin_warrior)).toBe('greenskin');
+        expect(resolveCorpseType(MONSTERS.goblin_cutthroat)).toBe('greenskin');
         expect(resolveCorpseType(MONSTERS.orc_warrior)).toBe('greenskin');
         expect(resolveCorpseType(MONSTERS.night_goblin)).toBe('greenskin');
 
