@@ -24,6 +24,7 @@ import { initQuarks, updateQuarks, triggerCaveInDustEffect } from './quarks-intr
 import { showHelpDialog } from './help.js';
 import { consumePendingLoad, applySavePreInit, applySavePostInit, renderSavesList } from './save.js';
 import { asset } from './assets.js';
+import { getPendingGltfLoads, onGltfLoadsIdle } from './gltf-loader.js';
 import { initQuests } from './quest.js';
 import { initSlashTrail } from './slash-trail.js';
 import { initEssentiary, getMonsterTier, recordArenaVictory, applyTierScaling } from './essentiary.js';
@@ -3113,71 +3114,133 @@ window.rebuildLevel4Geometry = function () {
   applyLevel4Textures(scene);
 };
 
+let _levelLoadSeq = 0;
+
 window.loadLevel = function (levelNum, options = {}) {
   // Lazily load videos needed for this level
   loadVideosForLevel(levelNum);
 
-  // First-ever entry into level 1: track GLB/texture asset streaming until ready
-  // (with a short min-hold and safety timeout). When called from the in-engine
-  // dungeon entry sequence (`options.silentOverlay`), the loading happens
-  // invisibly behind the darkness beat and invokes `options.onReady()` instead
-  // of flashing the sterile progress-bar overlay.
-  let _finishL1LoadOverlay = null;
-  if (levelNum === 1 && !videoFlags.hasSeenL1Intro) {
-    videoFlags.hasSeenL1Intro = true;
+  const oldLevel = window.currentLevel;
+
+  // Universal level-load overlay + shader pre-warm.
+  // Freezes input while GLBs and textures for the target level finish mounting,
+  // then runs renderer.compile(scene, camera) behind the overlay so the first
+  // interactive frame doesn't hitch. Skipped during save-restore (save.js manages
+  // its own overlay) or when options.skipOverlay is set.
+  let _finishLevelLoadOverlay = null;
+  const shouldGateLoad = !window._isRestoring && !options.skipOverlay;
+  const isFirstL1Entry = levelNum === 1 && !videoFlags.hasSeenL1Intro;
+  if (isFirstL1Entry) videoFlags.hasSeenL1Intro = true;
+
+  if (shouldGateLoad) {
+    const seq = ++_levelLoadSeq;
     const silent = !!options.silentOverlay;
     const overlay = silent ? null : document.getElementById('level-load-overlay');
     const fill = silent ? null : document.getElementById('level-load-bar-fill');
+    const text = silent ? null : document.getElementById('level-load-text');
+
     setPlayerFrozen(true);
     window._cutscenePlaying = true;
-    if (overlay) overlay.classList.add('visible');
-    if (fill) {
-      fill.style.transition = 'width 0.25s ease';
-      fill.style.width = '15%';
+
+    if (text) {
+      const levelName = LEVEL_NAMES[levelNum];
+      if (levelNum === 0 && oldLevel !== 0) {
+        text.textContent = levelName ? `Returning to ${levelName}\u2026` : 'Returning to Sanctuary\u2026';
+      } else {
+        text.textContent = levelName ? `Entering ${levelName}\u2026` : 'Entering the Dungeon\u2026';
+      }
     }
+    if (fill) {
+      fill.style.transition = 'none';
+      fill.style.width = '12%';
+      fill.getBoundingClientRect();
+      fill.style.transition = 'width 0.25s ease';
+    }
+    if (overlay) overlay.classList.add('visible');
 
     const startedAt = performance.now();
-    const MIN_HOLD_MS = silent ? 250 : 600;
     const MAX_WAIT_MS = 10000;
     let done = false;
-    let sawAsset = false;
+    let sawNetworkAsset = false;
+    let managerIdle = true;
+    let gltfIdle = false;
+    let unsubGltf = null;
 
+    const prevOnStart = THREE.DefaultLoadingManager.onStart;
     const prevOnProgress = THREE.DefaultLoadingManager.onProgress;
     const prevOnLoad = THREE.DefaultLoadingManager.onLoad;
+
+    const restoreManager = () => {
+      THREE.DefaultLoadingManager.onStart = prevOnStart;
+      THREE.DefaultLoadingManager.onProgress = prevOnProgress;
+      THREE.DefaultLoadingManager.onLoad = prevOnLoad;
+      if (unsubGltf) { unsubGltf(); unsubGltf = null; }
+    };
 
     const complete = () => {
       if (done) return;
       done = true;
       clearTimeout(fallbackTimer);
-      THREE.DefaultLoadingManager.onProgress = prevOnProgress;
-      THREE.DefaultLoadingManager.onLoad = prevOnLoad;
+      restoreManager();
+      if (seq !== _levelLoadSeq) return;
+
+      // Pre-compile all shaders for the newly populated scene & finalized light count
+      // while the loading overlay still covers the canvas.
+      try {
+        updateLighting(lights, camera, 0.016);
+        renderer.compile(scene, camera);
+      } catch (e) {
+        console.warn('[loadLevel] shader pre-compile skipped:', e);
+      }
+
       if (fill) {
-        fill.style.transition = 'width 0.2s ease';
+        fill.style.transition = 'width 0.18s ease';
         fill.style.width = '100%';
       }
-      const remaining = Math.max(0, MIN_HOLD_MS - (performance.now() - startedAt));
+
+      const minHoldMs = silent ? 250 : (sawNetworkAsset ? 450 : 220);
+      const remaining = Math.max(0, minHoldMs - (performance.now() - startedAt));
+
       setTimeout(() => {
-        if (silent) {
-          if (typeof options.onReady === 'function') options.onReady();
-          return;
-        }
-        if (overlay) overlay.classList.remove('visible');
-        setPlayerFrozen(false);
-        window._cutscenePlaying = false;
-        _showLevelTitle(1);
-        setTimeout(() => {
-          if (fill) {
-            fill.style.transition = 'none';
-            fill.style.width = '0%';
+        if (seq !== _levelLoadSeq) return;
+        // Let one frame render with the compiled pipelines before revealing
+        requestAnimationFrame(() => {
+          if (seq !== _levelLoadSeq) return;
+          if (silent) {
+            if (typeof options.onReady === 'function') options.onReady();
+            return;
           }
-        }, 400);
-      }, remaining + (silent ? 0 : 150));
+          if (overlay) overlay.classList.remove('visible');
+          setPlayerFrozen(false);
+          window._cutscenePlaying = false;
+          if (isFirstL1Entry) _showLevelTitle(1);
+          setTimeout(() => {
+            if (seq === _levelLoadSeq && fill) {
+              fill.style.transition = 'none';
+              fill.style.width = '0%';
+            }
+          }, 400);
+        });
+      }, remaining + (silent ? 0 : 100));
+    };
+
+    const tryComplete = () => {
+      if (!done && managerIdle && gltfIdle && getPendingGltfLoads() === 0) {
+        complete();
+      }
     };
 
     const fallbackTimer = setTimeout(complete, MAX_WAIT_MS);
 
+    THREE.DefaultLoadingManager.onStart = (url, loaded, total) => {
+      sawNetworkAsset = true;
+      managerIdle = false;
+      if (prevOnStart) prevOnStart(url, loaded, total);
+    };
+
     THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
-      sawAsset = true;
+      sawNetworkAsset = true;
+      managerIdle = loaded >= total;
       if (fill && total > 0) {
         const pct = Math.min(95, Math.max(15, Math.round((loaded / total) * 100)));
         fill.style.width = `${pct}%`;
@@ -3186,20 +3249,20 @@ window.loadLevel = function (levelNum, options = {}) {
     };
 
     THREE.DefaultLoadingManager.onLoad = () => {
+      managerIdle = true;
       if (prevOnLoad) prevOnLoad();
-      complete();
+      tryComplete();
     };
 
-    _finishL1LoadOverlay = () => {
-      // If all assets were already cached and nothing triggered onProgress/onLoad,
-      // finish cleanly after the short minimum hold.
-      setTimeout(() => {
-        if (!done && !sawAsset) complete();
-      }, 250);
+    _finishLevelLoadOverlay = () => {
+      // Wait for all gltfLoader calls (including cached microtask deliveries) to
+      // finish invoking their onLoad callbacks and mounting meshes into the scene.
+      unsubGltf = onGltfLoadsIdle(() => {
+        gltfIdle = true;
+        tryComplete();
+      });
     };
   }
-
-  const oldLevel = window.currentLevel;
 
   // Snapshot the starter-stash contents before L0 is torn down so its state
   // survives across level visits. Skipped during a save-load: the stash mesh
@@ -3315,12 +3378,6 @@ window.loadLevel = function (levelNum, options = {}) {
 
   // 5. Load monster models for this level (skips dead monsters)
   loadMonstersForLevel(scene, levelNum);
-
-  if (_finishL1LoadOverlay) {
-    _finishL1LoadOverlay();
-  } else if (options.silentOverlay && typeof options.onReady === 'function') {
-    options.onReady();
-  }
 
   // 4. Move player to start of new map
   const start = findCell(CELL_START);
@@ -3448,6 +3505,14 @@ window.loadLevel = function (levelNum, options = {}) {
   // Crow Realm — eerie demon-room track
   if (levelNum === CROW_REALM_LEVEL) {
     setZoneMusic(asset('/sounds/backing/demon-room.mp3'));
+  }
+
+  // Kick off overlay completion watcher now that camera, lights, objects, and
+  // monsters for this level have all been scheduled.
+  if (_finishLevelLoadOverlay) {
+    _finishLevelLoadOverlay();
+  } else if (options.silentOverlay && typeof options.onReady === 'function') {
+    options.onReady();
   }
 };
 

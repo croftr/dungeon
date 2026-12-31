@@ -4106,15 +4106,21 @@ function addCollapsedEntrance(container, loader, col, row, {
 }
 
 function addDroppedTorch(container, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
+    const torchGroup = new THREE.Group();
+    torchGroup.position.set(col * CELL + offsetX, 0.25, row * CELL + offsetZ);
+    torchGroup.rotation.y = rotY;
+
+    // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
+    const light = new THREE.PointLight(0xffaa00, 2.5, 4);
+    light.position.set(0, 0.14, 0);
+    torchGroup.add(light);
+    container.add(torchGroup);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/torch.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.35);
-        model.position.set(col * CELL + offsetX, 0.25, row * CELL + offsetZ);
-        model.rotation.y = rotY;
-
-        const light = new THREE.PointLight(0xffaa00, 2.5, 4);
-        light.position.set(0, 0.4, 0);
-        model.add(light);
 
         model.traverse((child) => {
             if (child.isMesh) {
@@ -4124,7 +4130,7 @@ function addDroppedTorch(container, loader, col, row, rotY = 0, offsetX = 0, off
                 child.userData.itemName = 'Torch';
                 child.userData.gridRow = row;
                 child.userData.gridCol = col;
-                child.userData.modelContainer = model;
+                child.userData.modelContainer = torchGroup;
                 interactables.push(child);
 
                 if (child.material) {
@@ -4142,7 +4148,7 @@ function addDroppedTorch(container, loader, col, row, rotY = 0, offsetX = 0, off
             }
         });
 
-        container.add(model);
+        torchGroup.add(model);
     });
 }
 
@@ -4870,20 +4876,18 @@ function addPlaque(scene, col, row, rotY, offsetX, offsetZ, title) {
 
 export function addPortal(scene, loader, col, row, targetLevel, rotY = 0, offsetX = 0, offsetZ = 0, targetRow = null, targetCol = null, targetFacing = null, isArenaExit = false) {
     registerMinimapMarker({ type: 'portal', row, col });
+    // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
+    const light = new THREE.PointLight(0x0088ff, 4, 4);
+    light.position.set(col * CELL + offsetX, 0.6, row * CELL + offsetZ);
+    scene.add(light);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/Meshy_AI_Blue_Portal_0222102604_texture.glb'), (gltf) => {
-        // Clone the scene so each portal instance has its own independent mesh
-        // children and userData objects. Without this, the GLTF loader's internal
-        // cache returns the same parsed scene for every call with the same URL,
-        // meaning all portals share the same child meshes and the last
-        // userData.targetLevel assignment overwrites all previous ones.
-        const model = gltf.scene.clone();
+        if (_spawnGen !== _spawnGeneration) return;
+        const model = gltf.scene;
         model.scale.setScalar(0.7);
         model.position.set(col * CELL + offsetX, 0.6, row * CELL + offsetZ);
         model.rotation.y = rotY;
-
-        const light = new THREE.PointLight(0x0088ff, 4, 4);
-        light.position.set(col * CELL + offsetX, 0.6, row * CELL + offsetZ);
-        scene.add(light);
 
         model.traverse((child) => {
             if (child.isMesh) {
@@ -5310,17 +5314,20 @@ export function addSpellCabinet(scene, loader, col, row, rotY, offsetX = 0, offs
 function addCrystals(scene, loader, col, row, rotY, offsetX = 0) {
     _statueGridCells.add(`${row},${col}`);
     registerMinimapMarker({ type: 'crystal', row, col });
+
+    // Add mystical light synchronously so NUM_POINT_LIGHTS is settled before first render
+    const light = new THREE.PointLight(0x00ffff, 5, 3);
+    light.position.set(col * CELL + offsetX, 0.3, row * CELL);
+    scene.add(light);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/Meshy_AI_Crystals_0221193313_texture.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.7);
         // Positioned at 0.0 to touch the floor
         model.position.set(col * CELL + offsetX, 0.0, row * CELL);
         model.rotation.y = rotY;
-
-        // Add a mystical light source at the crystals
-        const light = new THREE.PointLight(0x00ffff, 5, 3);
-        light.position.set(col * CELL + offsetX, 0.3, row * CELL);
-        scene.add(light);
 
         model.traverse((child) => {
             if (child.isMesh) {
@@ -5357,30 +5364,34 @@ function addCrystals(scene, loader, col, row, rotY, offsetX = 0) {
 
 function addEtherealEgg(scene, loader, col, row, rotY = 0, isActive = false, targetLevel = 4, targetRow = null, targetCol = null, decorative = false, targetFacing = null) {
     _statueGridCells.add(`${row},${col}`);
+
+    // Active eggs glow gold (portal to next level); inactive glow purple (restore)
+    const lightColor = isActive ? 0xffaa00 : 0xff00ff;
+    const pulseMax = isActive ? 12 : 8;
+    const emissiveColor = isActive ? 0xaa6600 : 0xaa00aa;
+
+    // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
+    const light = new THREE.PointLight(lightColor, 4, 3);
+    light.position.set(col * CELL, 0.3, row * CELL);
+    scene.add(light);
+
+    // Pulsing light effect
+    new Tween({ i: 4 })
+        .to({ i: pulseMax }, 1500)
+        .easing(Easing.Quadratic.InOut)
+        .yoyo(true)
+        .repeat(Infinity)
+        .onUpdate((o) => { light.intensity = o.i; })
+        .start();
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/containers/ethereal_egg.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.5);
         // Put it on the floor
         model.position.set(col * CELL, 0.0, row * CELL);
         model.rotation.y = rotY;
-
-        // Active eggs glow gold (portal to next level); inactive glow purple (restore)
-        const lightColor = isActive ? 0xffaa00 : 0xff00ff;
-        const pulseMax = isActive ? 12 : 8;
-        const emissiveColor = isActive ? 0xaa6600 : 0xaa00aa;
-
-        const light = new THREE.PointLight(lightColor, 4, 3);
-        light.position.set(col * CELL, 0.3, row * CELL);
-        scene.add(light);
-
-        // Pulsing light effect
-        new Tween({ i: 4 })
-            .to({ i: pulseMax }, 1500)
-            .easing(Easing.Quadratic.InOut)
-            .yoyo(true)
-            .repeat(Infinity)
-            .onUpdate((o) => { light.intensity = o.i; })
-            .start();
 
         model.traverse((child) => {
             if (child.isMesh) {
@@ -5411,7 +5422,14 @@ function addEtherealEgg(scene, loader, col, row, rotY = 0, isActive = false, tar
 
 function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, interactive = true) {
     if (interactive) registerMinimapMarker({ type: 'alchemy', row, col });
+    // Add alchemical glow synchronously so NUM_POINT_LIGHTS is settled before first render
+    const light = new THREE.PointLight(0x44ff44, 3, 4);
+    light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
+    scene.add(light);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/Alchemy_Workshop.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.7);
         model.position.set(col * CELL + offsetX, 0.0, row * CELL + offsetZ);
@@ -5453,11 +5471,6 @@ function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         _alchBlob.position.set(model.position.x, 0.015, model.position.z);
         scene.add(_alchBlob);
         scene.add(model);
-
-        // Add a subtle alchemical glow
-        const light = new THREE.PointLight(0x44ff44, 3, 4);
-        light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
-        scene.add(light);
     });
 }
 
@@ -5587,7 +5600,13 @@ function _tcAdjustAtkType(type, delta) {
 }
 
 function addTrainingConsole(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
+    const light = new THREE.PointLight(0xe94560, 2, 3);
+    light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
+    scene.add(light);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/dummy-controller.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.5);
         model.position.set(col * CELL + offsetX, 0.0, row * CELL + offsetZ);
@@ -5605,10 +5624,6 @@ function addTrainingConsole(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         });
 
         scene.add(model);
-
-        const light = new THREE.PointLight(0xe94560, 2, 3);
-        light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
-        scene.add(light);
     });
 }
 
@@ -5724,6 +5739,12 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
     }
     _containerContentsPersistence[persistenceKey] = contents;
     registerMinimapMarker({ type: 'anvil', row, col });
+
+    // Subtle warm forge ember glow — added synchronously to avoid mid-level shader recompiles
+    const forgeLight = new THREE.PointLight(0xff7722, 2.2, 4.5, 1.6);
+    forgeLight.position.set(col * CELL + offsetX, 1.15, row * CELL + offsetZ);
+    scene.add(forgeLight);
+
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/forge.glb'), (gltf) => {
         if (_spawnGen !== _spawnGeneration) return;
@@ -5762,11 +5783,6 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
         _anvilBlob.position.set(model.position.x, 0.015, model.position.z);
         scene.add(_anvilBlob);
         scene.add(model);
-
-        // Subtle warm forge ember glow
-        const forgeLight = new THREE.PointLight(0xff7722, 2.2, 4.5, 1.6);
-        forgeLight.position.set(model.position.x, 1.15, model.position.z);
-        scene.add(forgeLight);
     });
 }
 
@@ -5812,7 +5828,7 @@ function addJester(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) 
             _mixers.push(mixer);
 
             // Preload talking animation on the same mixer
-            loader.load(asset('/npcs/otter/talking.glb'), (talkGltf) => {
+            (loader.loadAnimations ? loader.loadAnimations.bind(loader) : loader.load.bind(loader))(asset('/npcs/otter/talking.glb'), (talkGltf) => {
                 if (talkGltf.animations && talkGltf.animations.length > 0) {
                     const talkAction = mixer.clipAction(talkGltf.animations[0]);
                     talkAction.setLoop(THREE.LoopRepeat);
@@ -5832,8 +5848,17 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
     const blockedKey = `${row},${col}`;
     _statueGridCells.add(blockedKey);
     registerMinimapMarker({ type: 'npc', row, col });
+
+    // Warm focal lantern light slightly in front of the Otter — added synchronously
+    // so NUM_POINT_LIGHTS is settled before first render.
+    const _pcLight = new THREE.PointLight(0xffb866, 3.2, 7, 1.5);
+    _pcLight.position.set(col * CELL + offsetX + 0.45, 1.45, row * CELL + offsetZ);
+    scene.add(_pcLight);
+
+    const _spawnGen = _spawnGeneration;
     const path = asset('/npcs/otter/Meshy_AI_Animation_Idle_withSkin.glb');
     loader.load(path, (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(0.55);
         model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
@@ -5873,7 +5898,7 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
             _mixers.push(mixer);
 
             // Preload talking animation from separate GLB, registered on the same mixer
-            loader.load(asset('/npcs/otter/talking.glb'), (talkGltf) => {
+            (loader.loadAnimations ? loader.loadAnimations.bind(loader) : loader.load.bind(loader))(asset('/npcs/otter/talking.glb'), (talkGltf) => {
                 if (talkGltf.animations && talkGltf.animations.length > 0) {
                     const talkAction = mixer.clipAction(talkGltf.animations[0]);
                     talkAction.setLoop(THREE.LoopRepeat);
@@ -5889,11 +5914,7 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         model.userData._pcBlob = _pcBlob;
         scene.add(_pcBlob);
 
-        // Warm focal lantern light slightly in front of the Otter so he stands out in the corner
-        const _pcLight = new THREE.PointLight(0xffb866, 3.2, 7, 1.5);
-        _pcLight.position.set(model.position.x + 0.45, 1.45, model.position.z);
         model.userData._pcLight = _pcLight;
-        scene.add(_pcLight);
 
         scene.add(model);
     });

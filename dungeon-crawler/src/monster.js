@@ -1841,7 +1841,7 @@ function _spawnQuartetSubMeshes(m, scene, glbUrl, offsets) {
       // between the two idle animations on its own loop, independently of the
       // other members (mirrors the main mesh's idle variety).
       if (m.glbIdleAlt && member) {
-        _gltfLoader.load(m.glbIdleAlt, (altGltf) => {
+        _gltfLoader.loadAnimations(m.glbIdleAlt, (altGltf) => {
           if (altGltf.animations && altGltf.animations.length > 0) {
             memberActions.idleAlt = mixer.clipAction(altGltf.animations[0]);
           }
@@ -1863,7 +1863,7 @@ function _spawnQuartetSubMeshes(m, scene, glbUrl, offsets) {
       // Walk animation — loaded onto this sub's mixer so the mushroom plays
       // its walk cycle (not just glide) while the formation moves.
       if (m.glbWalk && member) {
-        _gltfLoader.load(m.glbWalk, (walkGltf) => {
+        _gltfLoader.loadAnimations(m.glbWalk, (walkGltf) => {
           if (walkGltf.animations && walkGltf.animations.length > 0) {
             memberActions.walk = mixer.clipAction(walkGltf.animations[0]);
           }
@@ -1873,7 +1873,7 @@ function _spawnQuartetSubMeshes(m, scene, glbUrl, offsets) {
       // Death animation — clamps on the final frame so the sub stays as a
       // corpse in the formation tile.
       if (m.glbDeath && member) {
-        _gltfLoader.load(m.glbDeath, (deathGltf) => {
+        _gltfLoader.loadAnimations(m.glbDeath, (deathGltf) => {
           if (deathGltf.animations && deathGltf.animations.length > 0) {
             const deathAction = mixer.clipAction(deathGltf.animations[0]);
             deathAction.setLoop(THREE.LoopOnce, 1);
@@ -1907,7 +1907,7 @@ function _spawnQuartetSubMeshes(m, scene, glbUrl, offsets) {
           }
         });
         _subAttacks.forEach((atkDef, idx) => {
-          _gltfLoader.load(atkDef.glb, (attackGltf) => {
+          _gltfLoader.loadAnimations(atkDef.glb, (attackGltf) => {
             if (attackGltf.animations && attackGltf.animations.length > 0) {
               const attackAction = mixer.clipAction(attackGltf.animations[0]);
               attackAction.setLoop(THREE.LoopOnce, 1);
@@ -2216,7 +2216,7 @@ function _loadMonster(m, scene) {
     }
 
     if (m.glbIdleAlt) {
-      _gltfLoader.load(m.glbIdleAlt, (altGltf) => {
+      _gltfLoader.loadAnimations(m.glbIdleAlt, (altGltf) => {
         if (altGltf.animations && altGltf.animations.length > 0) {
           m.actions.idleAlt = m.mixer.clipAction(altGltf.animations[0]);
         }
@@ -2224,7 +2224,7 @@ function _loadMonster(m, scene) {
     }
 
     if (m.glbCombatIdle) {
-      _gltfLoader.load(m.glbCombatIdle, (combatGltf) => {
+      _gltfLoader.loadAnimations(m.glbCombatIdle, (combatGltf) => {
         if (combatGltf.animations && combatGltf.animations.length > 0) {
           m.actions.combatIdle = m.mixer.clipAction(combatGltf.animations[0]);
           // Override getIdleAction: use combatIdle when in combat, normal idle otherwise
@@ -2238,7 +2238,7 @@ function _loadMonster(m, scene) {
     }
 
     if (m.glbStandUp) {
-      _gltfLoader.load(m.glbStandUp, (standGltf) => {
+      _gltfLoader.loadAnimations(m.glbStandUp, (standGltf) => {
         if (standGltf.animations && standGltf.animations.length > 0) {
           m.actions.standUp = m.mixer.clipAction(standGltf.animations[0]);
         }
@@ -2397,7 +2397,7 @@ function _loadMonster(m, scene) {
       m.attackVariants = [];
       m.attacks.forEach((atkDef, idx) => {
         if (!atkDef.glb) return;
-        _gltfLoader.load(atkDef.glb, (animGltf) => {
+        _gltfLoader.loadAnimations(atkDef.glb, (animGltf) => {
           if (animGltf.animations && animGltf.animations.length > 0) {
             const clip = animGltf.animations[0];
             const action = m.mixer.clipAction(clip);
@@ -2448,7 +2448,7 @@ function _loadMonster(m, scene) {
       });
     } else if (m.glbAttack) {
       // ── Legacy single-attack path ──
-      _gltfLoader.load(m.glbAttack, (animGltf) => {
+      _gltfLoader.loadAnimations(m.glbAttack, (animGltf) => {
         if (animGltf.animations && animGltf.animations.length > 0) {
           const attackClip = animGltf.animations[0];
           const attackAction = m.mixer.clipAction(attackClip);
@@ -2480,7 +2480,7 @@ function _loadMonster(m, scene) {
 
     // Load the death animation GLB if provided
     if (m.glbDeath) {
-      _gltfLoader.load(m.glbDeath, (deathGltf) => {
+      _gltfLoader.loadAnimations(m.glbDeath, (deathGltf) => {
         if (deathGltf.animations && deathGltf.animations.length > 0) {
           const deathClip = deathGltf.animations[0];
           const deathAction = m.mixer.clipAction(deathClip);
@@ -2493,7 +2493,7 @@ function _loadMonster(m, scene) {
 
     // Load the hit animation GLB if provided
     if (m.glbHit) {
-      _gltfLoader.load(m.glbHit, (hitGltf) => {
+      _gltfLoader.loadAnimations(m.glbHit, (hitGltf) => {
         if (hitGltf.animations && hitGltf.animations.length > 0) {
           const hitClip = hitGltf.animations[0];
           const hitAction = m.mixer.clipAction(hitClip);
@@ -2524,7 +2524,7 @@ function _loadMonster(m, scene) {
 
     // Load the block animation GLB if provided
     if (m.glbBlock) {
-      _gltfLoader.load(m.glbBlock, (blockGltf) => {
+      _gltfLoader.loadAnimations(m.glbBlock, (blockGltf) => {
         if (blockGltf.animations && blockGltf.animations.length > 0) {
           const blockClip = blockGltf.animations[0];
           const blockAction = m.mixer.clipAction(blockClip);
@@ -2552,7 +2552,7 @@ function _loadMonster(m, scene) {
 
     // Load the walking animation GLB if provided
     if (m.glbWalk) {
-      _gltfLoader.load(m.glbWalk, (walkGltf) => {
+      _gltfLoader.loadAnimations(m.glbWalk, (walkGltf) => {
         if (walkGltf.animations && walkGltf.animations.length > 0) {
           const walkClip = walkGltf.animations[0];
           const walkAction = m.mixer.clipAction(walkClip);
