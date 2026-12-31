@@ -4120,16 +4120,16 @@ function _categorizeDamageOut(damage, attackType, elementalBreakdown, isWeaponSk
   return cats;
 }
 
-// Projectile travel speeds (world-units/sec) matching quarks-intro.js so
-// hit flashes, knockback, damage popups, and sounds land right when the orb arrives.
+// Projectile travel speeds (world-units/sec) matching BOLT_STYLES in quarks-intro.js
+// so hit flashes, knockback, damage popups, and sounds land right when the bolt arrives.
 const _SPELL_PROJECTILE_SPEED = {
-  fireball: 12,
-  frostbolt: 12,
-  waterbolt: 12,
-  banishment: 12,
-  lightningbolt: 16,
-  holybolt: 13,
-  darkbolt: 11,
+  fireball: 15,
+  frostbolt: 16,
+  waterbolt: 15,
+  banishment: 18,
+  lightningbolt: 20,
+  holybolt: 16,
+  darkbolt: 14.5,
 };
 
 function _getImpactDelayMs(attackType, m) {

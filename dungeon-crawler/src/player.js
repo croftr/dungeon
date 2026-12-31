@@ -462,6 +462,23 @@ export function isInFrontOfPlayer(targetRow, targetCol, maxSteps = 1) {
   return false;
 }
 
+/**
+ * Distance in grid cells from the player's cell center to the near face of the
+ * first impassable cell (wall / closed portcullis) straight ahead, capped at
+ * `maxSteps`. E.g. wall immediately ahead (step 1) → 0.5; 1 open cell → 1.5.
+ */
+export function getForwardCorridorDistance(maxSteps = 20) {
+  const dir = DIR[player.facing];
+  for (let step = 1; step <= maxSteps; step++) {
+    const checkRow = player.gridRow + dir.dz * step;
+    const checkCol = player.gridCol + dir.dx * step;
+    if (!isPassable(checkRow, checkCol)) {
+      return step - 0.5;
+    }
+  }
+  return maxSteps;
+}
+
 // ─────────────────────────────────────────────
 //  INPUT (held-key continuous movement + 1-step input buffer)
 // ─────────────────────────────────────────────

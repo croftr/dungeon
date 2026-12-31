@@ -26,13 +26,15 @@ function createGlowTexture() {
     const canvas = document.createElement('canvas');
     canvas.width = 64; canvas.height = 64;
     const ctx = canvas.getContext('2d');
-    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.2, 'rgba(255,255,255,0.8)');
-    g.addColorStop(0.6, 'rgba(255,255,255,0.3)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
+    if (ctx) {
+        const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.2, 'rgba(255,255,255,0.8)');
+        g.addColorStop(0.6, 'rgba(255,255,255,0.3)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+    }
     return new THREE.CanvasTexture(canvas);
 }
 
@@ -607,399 +609,679 @@ export function triggerManaTapEffect() {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  FIREBALL — Ashar (Wizard)
-//  Dense white-hot → orange → dark-red fire cone firing forward
+//  3D MAGICAL BOLT PROJECTILE ENGINE
+//  Shared elongated 3D energy bolt (faceted/tapered core + cruciform streak
+//  fins + optional halo/lightning arc + corridor-illuminating PointLight +
+//  distance-spaced particle wake + directional shockwave impact).
 // ══════════════════════════════════════════════════════════════════════════
-export function triggerFireballEffect(travelCells = 2) {
+let _sharedGlowTex = null;
+let _sharedBoltStreakTex = null;
+let _sharedRingTex = null;
+const _activeBolts = [];
+const _activeImpactFx = [];
+
+function _getGlowTex() {
+    if (!_sharedGlowTex) _sharedGlowTex = createGlowTexture();
+    return _sharedGlowTex;
+}
+
+/**
+ * Procedural directional bolt-streak texture (canvas top = leading spearhead,
+ * canvas bottom = tapering energy wake). Painted in white/alpha so Three.js
+ * material color tints cleanly for every element.
+ */
+function _getBoltStreakTex() {
+    if (_sharedBoltStreakTex) return _sharedBoltStreakTex;
+    const w = 64, h = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const img = ctx.createImageData(w, h);
+        const data = img.data;
+
+        for (let y = 0; y < h; y++) {
+            // vNorm: 1 at top (front tip), 0 at bottom (tail end)
+            const vNorm = 1 - y / (h - 1);
+            // Longitudinal profile: sharp nose at ~0.88, long plasma wake to 0
+            let along;
+            if (vNorm > 0.88) {
+                along = Math.pow((1 - vNorm) / 0.12, 0.7);
+            } else {
+                along = Math.pow(vNorm / 0.88, 1.55);
+            }
+            // Width tapers toward both the very tip and the far tail
+            const halfWidth = 0.12 + 0.34 * Math.sin(Math.pow(vNorm, 0.65) * Math.PI);
+
+            for (let x = 0; x < w; x++) {
+                const uCentered = Math.abs((x / (w - 1)) * 2 - 1); // 0 at center, 1 at edge
+                const radial = Math.max(0, 1 - uCentered / Math.max(0.08, halfWidth));
+                // Hot tight core + softer outer aura
+                const core = Math.pow(radial, 3.2);
+                const aura = Math.pow(radial, 1.35) * 0.65;
+                // Subtle longitudinal energy ripple in the wake
+                const ripple = 0.88 + 0.12 * Math.sin(vNorm * 22.0 + uCentered * 4.0);
+                const intensity = Math.min(1, (core + aura) * along * ripple);
+
+                const idx = (y * w + x) * 4;
+                data[idx]     = 255;
+                data[idx + 1] = 255;
+                data[idx + 2] = 255;
+                data[idx + 3] = Math.round(intensity * 255);
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+    }
+    _sharedBoltStreakTex = new THREE.CanvasTexture(canvas);
+    return _sharedBoltStreakTex;
+}
+
+/** Crisp glowing halo ring texture for holy/banishment collars & impact shockwaves. */
+function _getRingTex() {
+    if (_sharedRingTex) return _sharedRingTex;
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+        const g = ctx.createRadialGradient(32, 32, 12, 32, 32, 32);
+        g.addColorStop(0.0, 'rgba(255,255,255,0)');
+        g.addColorStop(0.45, 'rgba(255,255,255,0)');
+        g.addColorStop(0.68, 'rgba(255,255,255,0.95)');
+        g.addColorStop(0.82, 'rgba(255,255,255,0.5)');
+        g.addColorStop(1.0, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, size, size);
+    }
+    _sharedRingTex = new THREE.CanvasTexture(canvas);
+    return _sharedRingTex;
+}
+
+const BOLT_STYLES = {
+    fireball: {
+        speed: 15,
+        boltLength: 1.25,
+        coreRadius: 0.055,
+        sheathWidth: 0.42,
+        radialSegments: 10,
+        spinSpeed: 5.5,
+        coreColor: 0xfff6cc,
+        primaryColor: 0xff6a14,
+        tipGlowColor: 0xffaa33,
+        tipGlowScale: 0.40,
+        lightColor: 0xff6a1a,
+        lightIntensity: 3.4,
+        trailSpacing: 0.36,
+        trailStartColor: [1.0, 0.72, 0.15, 0.95],
+        trailEndColor: [0.85, 0.08, 0.0, 0],
+        trailSpeed: [0.25, 1.0],
+        trailSize: [0.05, 0.15],
+        impactStartColor: [1.0, 0.85, 0.3, 1],
+        impactEndColor: [0.75, 0.05, 0.0, 0],
+        impactRingColor: 0xff7722,
+        impactRingMaxScale: 1.15,
+    },
+    frostbolt: {
+        speed: 16,
+        boltLength: 1.35,
+        coreRadius: 0.05,
+        sheathWidth: 0.36,
+        radialSegments: 6, // faceted crystalline ice lance
+        spinSpeed: 7.5,
+        coreColor: 0xf2fdff,
+        primaryColor: 0x38ccff,
+        tipGlowColor: 0x88e8ff,
+        tipGlowScale: 0.34,
+        lightColor: 0x44ccff,
+        lightIntensity: 3.2,
+        trailSpacing: 0.36,
+        trailStartColor: [0.85, 1.0, 1.0, 0.95],
+        trailEndColor: [0.08, 0.45, 0.95, 0],
+        trailSpeed: [0.15, 0.75],
+        trailSize: [0.04, 0.13],
+        impactStartColor: [1.0, 1.0, 1.0, 1],
+        impactEndColor: [0.05, 0.35, 0.88, 0],
+        impactRingColor: 0x66ddff,
+        impactRingMaxScale: 1.05,
+    },
+    waterbolt: {
+        speed: 15,
+        boltLength: 1.25,
+        coreRadius: 0.052,
+        sheathWidth: 0.38,
+        radialSegments: 10,
+        spinSpeed: 6.0,
+        coreColor: 0xdff8ff,
+        primaryColor: 0x1ca8f5,
+        tipGlowColor: 0x55ccff,
+        tipGlowScale: 0.35,
+        lightColor: 0x2299ee,
+        lightIntensity: 3.0,
+        trailSpacing: 0.36,
+        trailStartColor: [0.5, 0.88, 1.0, 0.9],
+        trailEndColor: [0.0, 0.28, 0.78, 0],
+        trailSpeed: [0.2, 0.85],
+        trailSize: [0.04, 0.14],
+        impactStartColor: [0.82, 1.0, 1.0, 1],
+        impactEndColor: [0.0, 0.22, 0.65, 0],
+        impactRingColor: 0x33bbff,
+        impactRingMaxScale: 1.1,
+    },
+    lightningbolt: {
+        speed: 20,
+        boltLength: 1.45,
+        coreRadius: 0.04,
+        sheathWidth: 0.34,
+        radialSegments: 8,
+        spinSpeed: 10.0,
+        cracklingArc: true,
+        coreColor: 0xffffff,
+        primaryColor: 0xffe040,
+        tipGlowColor: 0xfff088,
+        tipGlowScale: 0.34,
+        lightColor: 0xffe655,
+        lightIntensity: 3.8,
+        trailSpacing: 0.40,
+        trailStartColor: [1.0, 1.0, 0.78, 1.0],
+        trailEndColor: [0.85, 0.55, 0.0, 0],
+        trailSpeed: [0.5, 1.5],
+        trailSize: [0.03, 0.11],
+        impactStartColor: [1.0, 1.0, 1.0, 1],
+        impactEndColor: [0.75, 0.6, 0.0, 0],
+        impactRingColor: 0xffee66,
+        impactRingMaxScale: 1.1,
+        secondarySparks: true,
+    },
+    holybolt: {
+        speed: 16,
+        boltLength: 1.35,
+        coreRadius: 0.048,
+        sheathWidth: 0.38,
+        radialSegments: 10,
+        spinSpeed: 4.5,
+        haloRingColor: 0xffe27a,
+        haloRingSize: 0.30,
+        coreColor: 0xfffef0,
+        primaryColor: 0xf5cf55,
+        tipGlowColor: 0xffe888,
+        tipGlowScale: 0.38,
+        lightColor: 0xffd966,
+        lightIntensity: 3.4,
+        trailSpacing: 0.38,
+        trailStartColor: [1.0, 1.0, 0.88, 0.95],
+        trailEndColor: [0.92, 0.68, 0.1, 0],
+        trailSpeed: [0.1, 0.55],
+        trailSize: [0.04, 0.13],
+        impactStartColor: [1.0, 1.0, 1.0, 1],
+        impactEndColor: [0.92, 0.65, 0.0, 0],
+        impactRingColor: 0xffe066,
+        impactRingMaxScale: 1.15,
+    },
+    darkbolt: {
+        speed: 14.5,
+        boltLength: 1.3,
+        coreRadius: 0.05,
+        sheathWidth: 0.40,
+        radialSegments: 8,
+        spinSpeed: -5.0,
+        darkCore: true,
+        coreColor: 0x260842,
+        primaryColor: 0xa655e8,
+        tipGlowColor: 0xc080ff,
+        tipGlowScale: 0.34,
+        lightColor: 0x9944dd,
+        lightIntensity: 3.0,
+        trailSpacing: 0.38,
+        trailStartColor: [0.72, 0.38, 1.0, 0.95],
+        trailEndColor: [0.12, 0.0, 0.22, 0],
+        trailSpeed: [0.1, 0.5],
+        trailSize: [0.05, 0.16],
+        impactStartColor: [0.85, 0.58, 1.0, 1],
+        impactEndColor: [0.1, 0.0, 0.18, 0],
+        impactRingColor: 0xaa55ff,
+        impactRingMaxScale: 1.1,
+    },
+    banishment: {
+        speed: 18,
+        boltLength: 1.5,
+        coreRadius: 0.045,
+        sheathWidth: 0.40,
+        radialSegments: 10,
+        spinSpeed: 5.0,
+        haloRingColor: 0xd8f0ff,
+        haloRingSize: 0.34,
+        coreColor: 0xffffff,
+        primaryColor: 0xb8dcff,
+        tipGlowColor: 0xfff8dd,
+        tipGlowScale: 0.38,
+        lightColor: 0xddeeff,
+        lightIntensity: 3.8,
+        trailSpacing: 0.38,
+        trailStartColor: [1.0, 1.0, 1.0, 1.0],
+        trailEndColor: [0.65, 0.85, 1.0, 0],
+        trailSpeed: [0.25, 1.0],
+        trailSize: [0.04, 0.13],
+        impactStartColor: [1.0, 1.0, 1.0, 1],
+        impactEndColor: [0.72, 0.88, 1.0, 0],
+        impactRingColor: 0xe6f4ff,
+        impactRingMaxScale: 1.25,
+    },
+};
+
+function _disposeObjectTree(root) {
+    if (!root) return;
+    root.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+            if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+            else obj.material.dispose();
+        }
+    });
+}
+
+function _buildBoltGroup(style, effectiveLength) {
+    const group = new THREE.Group();
+    const spinGroup = new THREE.Group();
+    group.add(spinGroup);
+
+    const streakTex = _getBoltStreakTex();
+    const glowTex = _getGlowTex();
+    const tipLen = effectiveLength * 0.28;
+    const tailLen = effectiveLength * 0.72;
+
+    // 1. Tapered 3D core lance (pointed spearhead + long tapering tail)
+    const coreMat = new THREE.MeshBasicMaterial({
+        color: style.coreColor,
+        blending: style.darkCore ? THREE.NormalBlending : THREE.AdditiveBlending,
+        transparent: true,
+        opacity: style.darkCore ? 0.92 : 0.95,
+        depthWrite: false,
+    });
+
+    const tipGeo = new THREE.ConeGeometry(style.coreRadius, tipLen, style.radialSegments);
+    tipGeo.rotateX(Math.PI / 2);
+    tipGeo.translate(0, 0, tipLen * 0.5);
+    const tipMesh = new THREE.Mesh(tipGeo, coreMat);
+    tipMesh.userData.noAO = true;
+    tipMesh.renderOrder = 3;
+    spinGroup.add(tipMesh);
+
+    const tailGeo = new THREE.ConeGeometry(style.coreRadius, tailLen, style.radialSegments);
+    tailGeo.rotateX(-Math.PI / 2);
+    tailGeo.translate(0, 0, -tailLen * 0.5);
+    const tailMesh = new THREE.Mesh(tailGeo, coreMat);
+    tailMesh.userData.noAO = true;
+    tailMesh.renderOrder = 3;
+    spinGroup.add(tailMesh);
+
+    // 2. Cruciform longitudinal energy streak fins (glowing colored bolt wake)
+    const finMat = new THREE.MeshBasicMaterial({
+        map: streakTex,
+        color: style.primaryColor,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+    });
+
+    const finOffsetZ = tipLen - effectiveLength * 0.46;
+    const finGeoA = new THREE.PlaneGeometry(style.sheathWidth, effectiveLength);
+    finGeoA.rotateX(Math.PI / 2);
+    finGeoA.translate(0, 0, finOffsetZ);
+    const finA = new THREE.Mesh(finGeoA, finMat);
+    finA.userData.noAO = true;
+    finA.renderOrder = 2;
+    spinGroup.add(finA);
+
+    const finGeoB = new THREE.PlaneGeometry(style.sheathWidth, effectiveLength);
+    finGeoB.rotateX(Math.PI / 2);
+    finGeoB.rotateZ(Math.PI / 2);
+    finGeoB.translate(0, 0, finOffsetZ);
+    const finB = new THREE.Mesh(finGeoB, finMat);
+    finB.userData.noAO = true;
+    finB.renderOrder = 2;
+    spinGroup.add(finB);
+
+    // 3. Tight leading-tip flare sprite (not a big ball — just a crisp lance-tip glint)
+    const tipGlowMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        color: style.tipGlowColor,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+    });
+    const tipGlow = new THREE.Sprite(tipGlowMat);
+    tipGlow.scale.setScalar(style.tipGlowScale);
+    tipGlow.position.set(0, 0, tipLen * 0.35);
+    tipGlow.userData.noAO = true;
+    tipGlow.renderOrder = 4;
+    group.add(tipGlow);
+
+    // 4. Optional holy halo ring around the lance collar (Banishment, Holybolt)
+    if (style.haloRingColor) {
+        const ringGeo = new THREE.PlaneGeometry(style.haloRingSize, style.haloRingSize);
+        const ringMat = new THREE.MeshBasicMaterial({
+            map: _getRingTex(),
+            color: style.haloRingColor,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.9,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.position.set(0, 0, 0.04);
+        ringMesh.userData.noAO = true;
+        ringMesh.renderOrder = 3;
+        spinGroup.add(ringMesh);
+    }
+
+    // 5. Optional crackling 3D lightning zig-zag line along the bolt shaft
+    let arcLine = null;
+    if (style.cracklingArc) {
+        const segs = 9;
+        const pts = new Float32Array(segs * 3);
+        const arcGeo = new THREE.BufferGeometry();
+        arcGeo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+        const arcMat = new THREE.LineBasicMaterial({
+            color: 0xffffcc,
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.95,
+            depthWrite: false,
+        });
+        arcLine = new THREE.Line(arcGeo, arcMat);
+        arcLine.userData.noAO = true;
+        arcLine.renderOrder = 4;
+        group.add(arcLine);
+    }
+
+    return { group, spinGroup, arcLine, tipLen, tailLen };
+}
+
+function _jitterBoltArc(arcLine, tipLen, tailLen) {
+    if (!arcLine) return;
+    const pos = arcLine.geometry.getAttribute('position');
+    const count = pos.count;
+    for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const z = -tailLen + t * (tipLen + tailLen);
+        const amp = (i === 0 || i === count - 1) ? 0.01 : 0.095;
+        pos.setXYZ(i, (Math.random() - 0.5) * 2 * amp, (Math.random() - 0.5) * 2 * amp, z);
+    }
+    pos.needsUpdate = true;
+}
+
+function _spawnBoltTrailPuff(pos, style) {
+    if (!batchRenderer || !sceneRef) return;
+    const tex = _getGlowTex();
+    const [sr, sg, sb, sa] = style.trailStartColor;
+    const [er, eg, eb, ea] = style.trailEndColor;
+    const burst = new ParticleSystem({
+        duration: 0.2, looping: false,
+        startLife: new IntervalValue(0.12, 0.28),
+        startSpeed: new IntervalValue(style.trailSpeed[0], style.trailSpeed[1]),
+        startSize: new IntervalValue(style.trailSize[0], style.trailSize[1]),
+        startColor: new ConstantColor(new Vector4(sr, sg, sb, sa)),
+        worldSpace: true, maxParticle: 10,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(6), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.055, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    burst.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(sr, sg, sb, sa),
+        new Vector4(er, eg, eb, ea),
+    )));
+    burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.55, 0.15, 0), 0]])));
+    _spawn(burst, pos, 0.5);
+}
+
+function _spawnBoltImpact(pos, flightDir, style, light) {
+    if (!batchRenderer || !sceneRef) {
+        if (light && light.parent) sceneRef?.remove(light);
+        return;
+    }
+    const tex = _getGlowTex();
+    const [sr, sg, sb, sa] = style.impactStartColor;
+    const [er, eg, eb, ea] = style.impactEndColor;
+
+    // 1. Radial elemental shatter / burst
+    const burst = new ParticleSystem({
+        duration: 0.45, looping: false,
+        startLife: new IntervalValue(0.18, 0.62),
+        startSpeed: new IntervalValue(2.2, 7.5),
+        startSize: new IntervalValue(0.05, 0.24),
+        startColor: new ConstantColor(new Vector4(sr, sg, sb, sa)),
+        worldSpace: true, maxParticle: 110,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(85), cycle: 1, interval: 0.008, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.18, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    burst.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(sr, sg, sb, sa),
+        new Vector4(er, eg, eb, ea),
+    )));
+    burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.25, 1.0, 0.7, 0), 0]])));
+    _spawn(burst, pos, 1.3);
+
+    // Optional secondary sparks (Lightningbolt)
+    if (style.secondarySparks) {
+        const sparks = new ParticleSystem({
+            duration: 0.55, looping: false,
+            startLife: new IntervalValue(0.18, 0.55),
+            startSpeed: new IntervalValue(1.2, 4.2),
+            startSize: new IntervalValue(0.02, 0.08),
+            startColor: new ConstantColor(new Vector4(1.0, 0.92, 0.35, 1)),
+            worldSpace: true, maxParticle: 50,
+            emissionOverTime: new ConstantValue(0),
+            emissionBursts: [{ time: 0.04, count: new ConstantValue(40), cycle: 1, interval: 0.01, probability: 1 }],
+            shape: new SphereEmitter({ radius: 0.28, thickness: 1, arc: Math.PI * 2 }),
+            material: _mat(tex),
+            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+            renderMode: RenderMode.BillBoard, renderOrder: 2,
+        });
+        sparks.addBehavior(new ColorOverLife(new ColorRange(new Vector4(1, 0.95, 0.55, 1), new Vector4(0.4, 0.2, 0.0, 0))));
+        sparks.addBehavior(new SizeOverLife(FADE_OUT));
+        _spawn(sparks, pos, 1.2);
+    }
+
+    // 2. Expanding shockwave ring flush with the hit surface (wall or monster)
+    const ringGeo = new THREE.PlaneGeometry(1, 1);
+    const ringMat = new THREE.MeshBasicMaterial({
+        map: _getRingTex(),
+        color: style.impactRingColor,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.95,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.copy(pos);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flightDir);
+    ring.scale.setScalar(0.18);
+    ring.userData.noAO = true;
+    ring.renderOrder = 3;
+    sceneRef.add(ring);
+
+    // 3. Impact light flash + fade out
+    if (light) {
+        light.position.copy(pos);
+        light.intensity = style.lightIntensity * 1.8;
+        light.distance = 7.5;
+    }
+    _activeImpactFx.push({
+        ring,
+        ringMat,
+        light,
+        maxScale: style.impactRingMaxScale ?? 1.1,
+        startIntensity: light ? light.intensity : 0,
+        elapsed: 0,
+        duration: 0.26,
+    });
+}
+
+function _launchMagicalBolt(styleKey, travelCells = 2, options = {}) {
     if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
+    const style = BOLT_STYLES[styleKey] ?? BOLT_STYLES.frostbolt;
+    const hitType = options.hitType ?? 'monster';
+
     const dir = new THREE.Vector3();
     cameraRef.getWorldDirection(dir);
+    const up = new THREE.Vector3(0, 1, 0);
 
     const WORLD_PER_CELL = 2; // must match map.js CELL constant
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 12; // world-units per second
-    const travelMs = (travelDist / SPEED) * 1000;
+    const rawDist = Math.max(0.5, travelCells) * WORLD_PER_CELL;
+    const impactDist = hitType === 'wall'
+        ? Math.max(0.72, rawDist - 0.14)
+        : Math.max(1.0, rawDist - 0.35);
 
-    // ── Glowing orb sprite that flies forward through the 3D corridor ────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0xff6600,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    // Slight downward launch offset converging onto the crosshair so the player
+    // sees the bolt's 3D length and streak in perspective down the corridor.
+    const startOffset = Math.min(0.55, impactDist * 0.4);
+    const startPos = new THREE.Vector3()
+        .copy(cameraRef.position)
+        .addScaledVector(dir, startOffset)
+        .addScaledVector(up, -0.14);
+    const endPos = new THREE.Vector3()
+        .copy(cameraRef.position)
+        .addScaledVector(dir, impactDist)
+        .addScaledVector(up, -0.04);
+
+    const flightVec = endPos.clone().sub(startPos);
+    const flightDist = Math.max(0.25, flightVec.length());
+    const flightDir = flightVec.clone().divideScalar(flightDist);
+
+    const effectiveLength = Math.min(style.boltLength, Math.max(0.42, flightDist * 0.85));
+    const { group, spinGroup, arcLine, tipLen, tailLen } = _buildBoltGroup(style, effectiveLength);
+    group.position.copy(startPos);
+    group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), flightDir);
+    if (arcLine) _jitterBoltArc(arcLine, tipLen, tailLen);
+    sceneRef.add(group);
+
+    // Corridor-illuminating dynamic light riding with the bolt
+    const light = new THREE.PointLight(style.lightColor, style.lightIntensity, 6.0, 1.5);
+    light.position.copy(startPos);
+    sceneRef.add(light);
+
+    _activeBolts.push({
+        group,
+        spinGroup,
+        arcLine,
+        tipLen,
+        tailLen,
+        light,
+        style,
+        startPos,
+        endPos,
+        flightDir,
+        flightDist,
+        traveled: 0,
+        distSinceTrail: 0,
     });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.55);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
+}
 
-    // ── Fire trail: small bursts spawned every 50 ms at the orb's position ───
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const burst = new ParticleSystem({
-            duration: 0.2, looping: false,
-            startLife: new IntervalValue(0.12, 0.28),
-            startSpeed: new IntervalValue(0.2, 0.9),
-            startSize: new IntervalValue(0.05, 0.16),
-            startColor: new ConstantColor(new Vector4(1, 0.55, 0.08, 0.9)),
-            worldSpace: true, maxParticle: 12,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(8), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.07, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        burst.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(1.0, 0.65, 0.1, 1),
-            new Vector4(0.9, 0.05, 0.0, 0),
-        )));
-        burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.6, 0.2, 0), 0]])));
-        _spawn(burst, orb.position.clone(), 0.55);
-    }, 50);
+function _updateMagicalBolts(dt) {
+    if (!sceneRef) return;
+    const clampedDt = Math.min(Math.max(dt, 0), 0.05);
 
-    // ── Animate orb along the forward ray, then explode at destination ───────
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnFireballImpact(endPos.clone(), tex);
+    for (let i = _activeBolts.length - 1; i >= 0; i--) {
+        const b = _activeBolts[i];
+        const step = b.style.speed * clampedDt;
+        b.traveled += step;
+        b.distSinceTrail += step;
+
+        const t = Math.min(b.traveled / b.flightDist, 1);
+        b.group.position.lerpVectors(b.startPos, b.endPos, t);
+        b.light.position.copy(b.group.position);
+        b.spinGroup.rotation.z += b.style.spinSpeed * clampedDt;
+        if (b.arcLine) _jitterBoltArc(b.arcLine, b.tipLen, b.tailLen);
+
+        if (b.distSinceTrail >= b.style.trailSpacing && t < 0.96) {
+            b.distSinceTrail = 0;
+            const tailPos = b.group.position.clone().addScaledVector(b.flightDir, -b.tailLen * 0.45);
+            _spawnBoltTrailPuff(tailPos, b.style);
+        }
+
+        if (t >= 1) {
+            if (b.group.parent) sceneRef.remove(b.group);
+            _disposeObjectTree(b.group);
+            _spawnBoltImpact(b.endPos.clone(), b.flightDir, b.style, b.light);
+            _activeBolts.splice(i, 1);
         }
     }
-    requestAnimationFrame(animateOrb);
-}
 
-function _spawnFireballImpact(pos, tex) {
-    const bloom = new ParticleSystem({
-        duration: 0.5, looping: false,
-        startLife: new IntervalValue(0.2, 0.6),
-        startSpeed: new IntervalValue(2.5, 8.0),
-        startSize: new IntervalValue(0.08, 0.30),
-        startColor: new ConstantColor(new Vector4(1, 0.5, 0.1, 1)),
-        worldSpace: true, maxParticle: 120,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(90), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.25, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    bloom.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(1, 0.7, 0.2, 1),
-        new Vector4(0.7, 0.0, 0.0, 0),
-    )));
-    bloom.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.8, 0), 0]])));
-    _spawn(bloom, pos, 1.5);
-}
+    for (let i = _activeImpactFx.length - 1; i >= 0; i--) {
+        const fx = _activeImpactFx[i];
+        fx.elapsed += clampedDt;
+        const p = Math.min(fx.elapsed / fx.duration, 1);
+        const easeOut = 1 - Math.pow(1 - p, 2);
+        fx.ring.scale.setScalar(0.18 + (fx.maxScale - 0.18) * easeOut);
+        fx.ringMat.opacity = 0.95 * (1 - p);
+        if (fx.light) fx.light.intensity = fx.startIntensity * (1 - p);
 
-// ══════════════════════════════════════════════════════════════════════════
-//  FROSTBOLT — ice-element projectile (mirror of Fireball with ice colours)
-//  Icy white-core → cyan → deep-blue orb flying forward, shattering on impact
-// ══════════════════════════════════════════════════════════════════════════
-export function triggerFrostboltEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 12;
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Icy orb sprite that flies forward ────────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0x44ccff,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.55);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Ice crystal trail: tiny frost bursts spawned every 50 ms ─────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const burst = new ParticleSystem({
-            duration: 0.2, looping: false,
-            startLife: new IntervalValue(0.12, 0.28),
-            startSpeed: new IntervalValue(0.15, 0.7),
-            startSize: new IntervalValue(0.04, 0.14),
-            startColor: new ConstantColor(new Vector4(0.5, 0.9, 1.0, 0.9)),
-            worldSpace: true, maxParticle: 12,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(8), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.07, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        burst.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(0.8, 1.0, 1.0, 1),
-            new Vector4(0.1, 0.5, 0.9, 0),
-        )));
-        burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.6, 0.2, 0), 0]])));
-        _spawn(burst, orb.position.clone(), 0.55);
-    }, 50);
-
-    // ── Animate orb, then shatter on impact ──────────────────────────────────
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnFrostboltImpact(endPos.clone(), tex);
+        if (p >= 1) {
+            if (fx.ring.parent) sceneRef.remove(fx.ring);
+            fx.ring.geometry.dispose();
+            fx.ringMat.dispose();
+            if (fx.light && fx.light.parent) sceneRef.remove(fx.light);
+            _activeImpactFx.splice(i, 1);
         }
     }
-    requestAnimationFrame(animateOrb);
 }
 
-function _spawnFrostboltImpact(pos, tex) {
-    const shatter = new ParticleSystem({
-        duration: 0.5, looping: false,
-        startLife: new IntervalValue(0.2, 0.7),
-        startSpeed: new IntervalValue(2.5, 8.0),
-        startSize: new IntervalValue(0.06, 0.28),
-        startColor: new ConstantColor(new Vector4(0.6, 0.95, 1.0, 1)),
-        worldSpace: true, maxParticle: 130,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(100), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.25, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    shatter.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(1.0, 1.0, 1.0, 1),   // white-hot core on impact
-        new Vector4(0.05, 0.3, 0.8, 0),   // fades to deep ice-blue
-    )));
-    shatter.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.8, 0), 0]])));
-    _spawn(shatter, pos, 1.5);
-}
-
-// ══════════════════════════════════════════════════════════════════════════
-//  WATERBOLT — water-element projectile
-//  Watery core → cyan → deep-blue orb flying forward, splashing on impact
-// ══════════════════════════════════════════════════════════════════════════
-export function triggerWaterboltEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 12;
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Watery orb sprite that flies forward ─────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0x29b6f6,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.55);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Water drop trail: tiny liquid bursts spawned every 50 ms ─────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const burst = new ParticleSystem({
-            duration: 0.2, looping: false,
-            startLife: new IntervalValue(0.12, 0.28),
-            startSpeed: new IntervalValue(0.15, 0.7),
-            startSize: new IntervalValue(0.04, 0.14),
-            startColor: new ConstantColor(new Vector4(0.1, 0.6, 1.0, 0.9)),
-            worldSpace: true, maxParticle: 12,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(8), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.07, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        burst.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(0.4, 0.8, 1.0, 1),
-            new Vector4(0.0, 0.3, 0.8, 0),
-        )));
-        burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.6, 0.2, 0), 0]])));
-        _spawn(burst, orb.position.clone(), 0.55);
-    }, 50);
-
-    // ── Animate orb, then splash on impact ───────────────────────────────────
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnWaterboltImpact(endPos.clone(), tex);
-        }
+function _clearActiveBolts() {
+    for (const b of _activeBolts) {
+        if (b.group.parent) b.group.parent.remove(b.group);
+        _disposeObjectTree(b.group);
+        if (b.light && b.light.parent) b.light.parent.remove(b.light);
     }
-    requestAnimationFrame(animateOrb);
-}
-
-function _spawnWaterboltImpact(pos, tex) {
-    const shatter = new ParticleSystem({
-        duration: 0.5, looping: false,
-        startLife: new IntervalValue(0.2, 0.7),
-        startSpeed: new IntervalValue(2.5, 8.0),
-        startSize: new IntervalValue(0.06, 0.28),
-        startColor: new ConstantColor(new Vector4(0.2, 0.7, 1.0, 1)),
-        worldSpace: true, maxParticle: 130,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(100), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.25, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    shatter.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(0.8, 1.0, 1.0, 1),   // light blue core on impact
-        new Vector4(0.0, 0.2, 0.6, 0),    // fades to deep water-blue
-    )));
-    shatter.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.8, 0), 0]])));
-    _spawn(shatter, pos, 1.5);
-}
-
-// ══════════════════════════════════════════════════════════════════════════
-//  LIGHTNINGBOLT — electric projectile (mirror of Fireball with lightning colours)
-//  White-hot → yellow → amber orb flying forward, discharging on impact
-// ══════════════════════════════════════════════════════════════════════════
-export function triggerLightningboltEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 16; // faster than fire/ice — lightning is quick
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Electric orb sprite that flies forward ────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0xffe040,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.5);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Electric spark trail: crackling yellow bursts every 40 ms ─────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const burst = new ParticleSystem({
-            duration: 0.15, looping: false,
-            startLife: new IntervalValue(0.08, 0.2),
-            startSpeed: new IntervalValue(0.5, 1.5),
-            startSize: new IntervalValue(0.03, 0.12),
-            startColor: new ConstantColor(new Vector4(1.0, 0.95, 0.4, 1.0)),
-            worldSpace: true, maxParticle: 14,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(10), cycle: 1, interval: 0.005, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.06, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        burst.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(1.0, 1.0, 0.8, 1),
-            new Vector4(0.8, 0.5, 0.0, 0),
-        )));
-        burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.5, 0.1, 0), 0]])));
-        _spawn(burst, orb.position.clone(), 0.4);
-    }, 40);
-
-    // ── Animate orb, then discharge on impact ────────────────────────────────
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnLightningboltImpact(endPos.clone(), tex);
-        }
+    _activeBolts.length = 0;
+    for (const fx of _activeImpactFx) {
+        if (fx.ring.parent) fx.ring.parent.remove(fx.ring);
+        fx.ring.geometry.dispose();
+        fx.ringMat.dispose();
+        if (fx.light && fx.light.parent) fx.light.parent.remove(fx.light);
     }
-    requestAnimationFrame(animateOrb);
+    _activeImpactFx.length = 0;
 }
 
-function _spawnLightningboltImpact(pos, tex) {
-    // Sharp outward discharge — fast, bright, yellow-white
-    const discharge = new ParticleSystem({
-        duration: 0.4, looping: false,
-        startLife: new IntervalValue(0.1, 0.5),
-        startSpeed: new IntervalValue(3.0, 10.0),
-        startSize: new IntervalValue(0.05, 0.22),
-        startColor: new ConstantColor(new Vector4(1.0, 1.0, 0.7, 1)),
-        worldSpace: true, maxParticle: 140,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(110), cycle: 1, interval: 0.005, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.2, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    discharge.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(1.0, 1.0, 1.0, 1),    // blinding white flash
-        new Vector4(0.7, 0.6, 0.0, 0),     // fades to dim amber
-    )));
-    discharge.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.2, 1.0, 0.6, 0), 0]])));
-    _spawn(discharge, pos, 1.2);
+// ══════════════════════════════════════════════════════════════════════════
+//  FIREBALL — Ashar (Wizard)
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerFireballEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('fireball', travelCells, options);
+}
 
-    // Secondary lingering sparks
-    const sparks = new ParticleSystem({
-        duration: 0.6, looping: false,
-        startLife: new IntervalValue(0.2, 0.6),
-        startSpeed: new IntervalValue(1.0, 4.0),
-        startSize: new IntervalValue(0.02, 0.08),
-        startColor: new ConstantColor(new Vector4(1.0, 0.9, 0.3, 1)),
-        worldSpace: true, maxParticle: 60,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0.05, count: new ConstantValue(45), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.35, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    sparks.addBehavior(new ColorOverLife(new ColorRange(new Vector4(1, 0.9, 0.5, 1), new Vector4(0.4, 0.2, 0.0, 0))));
-    sparks.addBehavior(new SizeOverLife(FADE_OUT));
-    _spawn(sparks, pos, 1.5);
+// ══════════════════════════════════════════════════════════════════════════
+//  FROSTBOLT — ice-element crystalline lance projectile
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerFrostboltEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('frostbolt', travelCells, options);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  WATERBOLT — water-element surging hydro bolt
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerWaterboltEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('waterbolt', travelCells, options);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  LIGHTNINGBOLT — fast crackling electric bolt
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerLightningboltEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('lightningbolt', travelCells, options);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1171,191 +1453,17 @@ export function triggerWaterStrikeEffect(travelCells = 1) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  HOLYBOLT — radiant divine orb (holy element, warm gold/white palette)
-//  Blazing golden sphere flying forward, bursting in a sunburst on impact
+//  HOLYBOLT — radiant divine lance (holy element, warm gold/white palette)
 // ══════════════════════════════════════════════════════════════════════════
-export function triggerHolyboltEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 13;
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Radiant golden orb ────────────────────────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0xf5d96a,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.6);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Holy light mote trail ─────────────────────────────────────────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const motes = new ParticleSystem({
-            duration: 0.25, looping: false,
-            startLife: new IntervalValue(0.15, 0.35),
-            startSpeed: new IntervalValue(0.1, 0.5),
-            startSize: new IntervalValue(0.04, 0.15),
-            startColor: new ConstantColor(new Vector4(1.0, 0.97, 0.7, 1.0)),
-            worldSpace: true, maxParticle: 10,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(7), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.08, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        motes.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(1.0, 1.0, 0.9, 1),
-            new Vector4(0.9, 0.7, 0.1, 0),
-        )));
-        motes.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.6, 0.2, 0), 0]])));
-        _spawn(motes, orb.position.clone(), 0.5);
-    }, 55);
-
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnHolyboltImpact(endPos.clone(), tex);
-        }
-    }
-    requestAnimationFrame(animateOrb);
-}
-
-function _spawnHolyboltImpact(pos, tex) {
-    // Blazing sunburst — warm white expanding then golden fade
-    const burst = new ParticleSystem({
-        duration: 0.5, looping: false,
-        startLife: new IntervalValue(0.2, 0.7),
-        startSpeed: new IntervalValue(2.0, 8.0),
-        startSize: new IntervalValue(0.07, 0.28),
-        startColor: new ConstantColor(new Vector4(1.0, 1.0, 0.85, 1)),
-        worldSpace: true, maxParticle: 130,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(100), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.22, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    burst.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(1.0, 1.0, 1.0, 1),    // pure white flash
-        new Vector4(0.9, 0.65, 0.0, 0),    // fades to warm amber-gold
-    )));
-    burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.7, 0), 0]])));
-    _spawn(burst, pos, 1.5);
+export function triggerHolyboltEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('holybolt', travelCells, options);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
-//  DARKBOLT — void shadow orb (dark element, deep purple/black palette)
-//  Sinister dark sphere flying forward, imploding in shadowy wisps on impact
+//  DARKBOLT — sinister void lance (dark element, deep violet/indigo palette)
 // ══════════════════════════════════════════════════════════════════════════
-export function triggerDarkboltEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 11;
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Void orb ──────────────────────────────────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0xa86bd6,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.58);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Shadowy wisp trail ────────────────────────────────────────────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const wisps = new ParticleSystem({
-            duration: 0.3, looping: false,
-            startLife: new IntervalValue(0.15, 0.4),
-            startSpeed: new IntervalValue(0.05, 0.4),
-            startSize: new IntervalValue(0.05, 0.18),
-            startColor: new ConstantColor(new Vector4(0.55, 0.2, 0.75, 0.9)),
-            worldSpace: true, maxParticle: 10,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(7), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.09, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        wisps.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(0.7, 0.4, 1.0, 1),
-            new Vector4(0.1, 0.0, 0.2, 0),
-        )));
-        wisps.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.7, 0.3, 0), 0]])));
-        _spawn(wisps, orb.position.clone(), 0.5);
-    }, 60);
-
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnDarkboltImpact(endPos.clone(), tex);
-        }
-    }
-    requestAnimationFrame(animateOrb);
-}
-
-function _spawnDarkboltImpact(pos, tex) {
-    // Void implosion — outward shadowy burst then deep purple fade
-    const burst = new ParticleSystem({
-        duration: 0.55, looping: false,
-        startLife: new IntervalValue(0.2, 0.75),
-        startSpeed: new IntervalValue(1.5, 7.0),
-        startSize: new IntervalValue(0.06, 0.26),
-        startColor: new ConstantColor(new Vector4(0.7, 0.3, 1.0, 1)),
-        worldSpace: true, maxParticle: 130,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(100), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.22, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    burst.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(0.85, 0.6, 1.0, 1),   // bright lavender flash
-        new Vector4(0.1, 0.0, 0.15, 0),    // fades to near-black void
-    )));
-    burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.3, 1.0, 0.8, 0), 0]])));
-    _spawn(burst, pos, 1.5);
+export function triggerDarkboltEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('darkbolt', travelCells, options);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1429,97 +1537,10 @@ export function triggerIncinerateEffect() {
 
 // ══════════════════════════════════════════════════════════════════════════
 //  BANISHMENT — Seraphina (White Mage)
-//  A dangerous beam of pure yellow/white magical light firing forward
+//  Piercing celestial white-cyan holy lance with collar halo ring
 // ══════════════════════════════════════════════════════════════════════════
-export function triggerBanishmentEffect(travelCells = 2) {
-    if (!batchRenderer || !sceneRef || !cameraRef) return;
-    const tex = createGlowTexture();
-    const dir = new THREE.Vector3();
-    cameraRef.getWorldDirection(dir);
-
-    const WORLD_PER_CELL = 2;
-    const travelDist = travelCells * WORLD_PER_CELL;
-    const SPEED = 12;
-    const travelMs = (travelDist / SPEED) * 1000;
-
-    // ── Bright white orb that flies forward ──────────────────────────────────
-    const orbMat = new THREE.SpriteMaterial({
-        map: tex, color: 0xddeeff,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-    });
-    const orb = new THREE.Sprite(orbMat);
-    orb.scale.setScalar(0.5);
-    const startPos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, 0.8);
-    const endPos = startPos.clone().addScaledVector(dir, travelDist);
-    orb.position.copy(startPos);
-    sceneRef.add(orb);
-
-    // ── Trail: scattered sparks of holy light left behind ────────────────────
-    let trailActive = true;
-    const trailId = setInterval(() => {
-        if (!trailActive || !batchRenderer || !sceneRef) return;
-        const burst = new ParticleSystem({
-            duration: 0.25, looping: false,
-            startLife: new IntervalValue(0.15, 0.35),
-            startSpeed: new IntervalValue(0.3, 1.2),
-            startSize: new IntervalValue(0.04, 0.14),
-            startColor: new ConstantColor(new Vector4(1.0, 1.0, 1.0, 1.0)),
-            worldSpace: true, maxParticle: 14,
-            emissionOverTime: new ConstantValue(0),
-            emissionBursts: [{ time: 0, count: new ConstantValue(9), cycle: 1, interval: 0.01, probability: 1 }],
-            shape: new SphereEmitter({ radius: 0.06, thickness: 1, arc: Math.PI * 2 }),
-            material: _mat(tex),
-            startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-            renderMode: RenderMode.BillBoard, renderOrder: 2,
-        });
-        burst.addBehavior(new ColorOverLife(new ColorRange(
-            new Vector4(1.0, 1.0, 1.0, 1.0),
-            new Vector4(0.7, 0.85, 1.0, 0),  // fades to pale blue
-        )));
-        burst.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.5, 0.2, 0), 0]])));
-        _spawn(burst, orb.position.clone(), 0.6);
-    }, 50);
-
-    // ── Animate orb, then flash on impact ────────────────────────────────────
-    const startTime = performance.now();
-    function animateOrb() {
-        const t = Math.min((performance.now() - startTime) / travelMs, 1);
-        orb.position.lerpVectors(startPos, endPos, t);
-        if (t < 1) {
-            requestAnimationFrame(animateOrb);
-        } else {
-            clearInterval(trailId);
-            trailActive = false;
-            if (orb.parent) sceneRef.remove(orb);
-            orbMat.dispose();
-            _spawnBanishmentImpact(endPos.clone(), tex);
-        }
-    }
-    requestAnimationFrame(animateOrb);
-}
-
-function _spawnBanishmentImpact(pos, tex) {
-    // Brilliant white-gold flash expanding outward
-    const flash = new ParticleSystem({
-        duration: 0.5, looping: false,
-        startLife: new IntervalValue(0.2, 0.7),
-        startSpeed: new IntervalValue(3.0, 9.0),
-        startSize: new IntervalValue(0.08, 0.28),
-        startColor: new ConstantColor(new Vector4(1.0, 1.0, 1.0, 1.0)),
-        worldSpace: true, maxParticle: 130,
-        emissionOverTime: new ConstantValue(0),
-        emissionBursts: [{ time: 0, count: new ConstantValue(100), cycle: 1, interval: 0.01, probability: 1 }],
-        shape: new SphereEmitter({ radius: 0.2, thickness: 1, arc: Math.PI * 2 }),
-        material: _mat(tex),
-        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
-        renderMode: RenderMode.BillBoard, renderOrder: 2,
-    });
-    flash.addBehavior(new ColorOverLife(new ColorRange(
-        new Vector4(1.0, 1.0, 1.0, 1.0),  // pure white
-        new Vector4(0.8, 0.9, 1.0, 0),     // fades to pale blue-white
-    )));
-    flash.addBehavior(new SizeOverLife(new PiecewiseBezier([[new Bezier(0.2, 1.0, 0.7, 0), 0]])));
-    _spawn(flash, pos, 1.5);
+export function triggerBanishmentEffect(travelCells = 2, options = {}) {
+    _launchMagicalBolt('banishment', travelCells, options);
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -1729,6 +1750,7 @@ export function triggerDefaultSkillEffect() {
 //  PUBLIC INIT / UPDATE
 // ─────────────────────────────────────────────
 export function initQuarks(scene, camera) {
+    _clearActiveBolts();
     sceneRef = scene;
     cameraRef = camera;
     batchRenderer = new BatchedParticleRenderer();
@@ -1737,6 +1759,7 @@ export function initQuarks(scene, camera) {
 
 export function updateQuarks(dt) {
     if (batchRenderer) batchRenderer.update(dt);
+    _updateMagicalBolts(dt);
 }
 
 // ══════════════════════════════════════════════════════════════════════════

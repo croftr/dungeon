@@ -19,7 +19,7 @@ import { showMessage } from './minimap.js';
 import RECRUITS_DATA from './data/recruits.json';
 import SETS_DATA from './data/sets.json';
 import SPELL_TYPE_ICONS from './data/spell-type-icons.json';
-import { isInFrontOfPlayer, player, facingDir } from './player.js';
+import { isInFrontOfPlayer, getForwardCorridorDistance, player, facingDir } from './player.js';
 import { isAlchemyModalOpen, addItemToAlchemy, placeTrap, trySmashPropInFront } from './objects.js';
 import { canMelee, resolveSkillMagnitude, resolveSpellMagnitude, calcOnHitChance, calcControlSpellLandChance, CRIT_CHANCE, CRIT_MULTIPLIER, getDexCritChanceBonus, getSpellCritChanceBonus, getPlayerDodgeChance } from './combat-rules.js';
 import { showStanceMenu, getAvailableStances, getEligibleStances, getSpellCooldownMultiplier, getStanceCureHealBonus, hasStanceDoubleAttack, getStanceDef, setStance, getCritChanceBonus } from './stance.js';
@@ -64,58 +64,65 @@ import {
   triggerIncinerateEffect,
 } from './quarks-intro.js';
 
+// Maximum corridor distance (in grid cells) for magical bolt projectiles.
+// Bolts travel down corridors until they strike a monster or a wall.
+const BOLT_MAX_RANGE = 20;
+const MAGICAL_BOLT_ATTACK_TYPES = new Set([
+  ACTIONS.FIREBALL,
+  ACTIONS.FROSTBOLT,
+  ACTIONS.WATERBOLT,
+  ACTIONS.LIGHTNINGBOLT,
+  ACTIONS.HOLYBOLT,
+  ACTIONS.DARKBOLT,
+  ACTIONS.BANISHMENT,
+]);
+
+function _boltTravelParams(target) {
+  if (target) {
+    const dist = Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol);
+    return { dist, hitType: 'monster' };
+  }
+  return { dist: getForwardCorridorDistance(BOLT_MAX_RANGE), hitType: 'wall' };
+}
+
 // Maps spell attackType → VFX + sound. Add new entries here as spells grow.
 function _dispatchSpellVFX(attackType, target = null) {
   switch (attackType) {
     case 'fireball': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerFireballEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerFireballEffect(dist, { hitType });
       // fireball audio already handled by playActionSound inside playAction
       break;
     }
     case 'frostbolt': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerFrostboltEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerFrostboltEffect(dist, { hitType });
       // frostbolt audio handled by playActionSound inside playAction
       break;
     }
     case 'waterbolt': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerWaterboltEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerWaterboltEffect(dist, { hitType });
       break;
     }
     case 'lightningbolt': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerLightningboltEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerLightningboltEffect(dist, { hitType });
       break;
     }
     case 'holybolt': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerHolyboltEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerHolyboltEffect(dist, { hitType });
       break;
     }
     case 'darkbolt': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerDarkboltEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerDarkboltEffect(dist, { hitType });
       break;
     }
     case 'banishment': {
-      const dist = target
-        ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
-        : 2;
-      triggerBanishmentEffect(dist);
+      const { dist, hitType } = _boltTravelParams(target);
+      triggerBanishmentEffect(dist, { hitType });
       // audio already handled
       break;
     }
@@ -5341,7 +5348,9 @@ export function useHand(memberIndex, hand, silent = false) {
     }
   }
 
-  const maxRange = isRanged ? 4 : 1;
+  const maxRange = MAGICAL_BOLT_ATTACK_TYPES.has(attackType)
+    ? BOLT_MAX_RANGE
+    : (isRanged ? 4 : 1);
 
   // Find the alive monster closest to the player that is directly in front
   const target = isBuff ? null : _closestMonsterInFront(maxRange);
@@ -5654,7 +5663,10 @@ export function useWeaponSkill(memberIndex, hand) {
     return;
   }
 
-  const target = _closestMonsterInFront(isRanged ? 4 : 1);
+  const wsRange = MAGICAL_BOLT_ATTACK_TYPES.has(attackType)
+    ? BOLT_MAX_RANGE
+    : (isRanged ? 4 : 1);
+  const target = _closestMonsterInFront(wsRange);
 
   // Start the cooldown immediately and refresh the HUD so the indicator flips.
   lastAttackTimes[cdKey] = now;
@@ -5721,7 +5733,7 @@ export function useWeaponSkill(memberIndex, hand) {
     for (let i = 1; i < casts; i++) {
       setTimeout(() => {
         let t = target;
-        if (!t || !t.alive) t = _closestMonsterInFront(isRanged ? 4 : 1);
+        if (!t || !t.alive) t = _closestMonsterInFront(wsRange);
         performCast(t);
       }, interCastDelay * i);
     }
