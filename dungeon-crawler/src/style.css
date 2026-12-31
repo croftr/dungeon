@@ -7181,8 +7181,8 @@ label.mm-setting-label {
    Triggered by hovering over any inventory cell or equipped paperdoll slot.
 ───────────────────────────────────────────────────────────────────────────── */
 /* Subtle torn, charred dark-parchment floating tooltip */
-#item-detail-panel {
-  position: fixed;
+#item-detail-panel,
+.item-compare-card {
   width: 220px;
   background: transparent;
   border: none;
@@ -7195,13 +7195,40 @@ label.mm-setting-label {
   isolation: isolate;
   filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92));
   pointer-events: none;
+}
+
+#item-detail-panel {
+  position: fixed;
   z-index: 10002;
   /* fade in smoothly */
   opacity: 1;
   transition: opacity 0.1s ease;
 }
 
-#item-detail-panel::before {
+.item-compare-card {
+  position: relative;
+}
+
+#item-compare-panel {
+  position: fixed;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10002;
+  opacity: 1;
+  transition: opacity 0.1s ease;
+}
+
+#item-compare-panel.detail-hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+#item-detail-panel::before,
+.item-compare-card::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -7218,7 +7245,8 @@ label.mm-setting-label {
   mask-repeat: no-repeat;
 }
 
-#item-detail-panel::after {
+#item-detail-panel::after,
+.item-compare-card::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -7240,7 +7268,8 @@ label.mm-setting-label {
   visibility: hidden;
 }
 
-#item-detail-name {
+#item-detail-name,
+.item-compare-name {
   font-size: 13px;
   font-weight: bold;
   color: #e8c87a;
@@ -7250,28 +7279,32 @@ label.mm-setting-label {
   text-transform: uppercase;
 }
 
-#item-detail-slot {
+#item-detail-slot,
+.item-compare-slot {
   font-size: 11px;
   color: #8a7040;
   text-transform: uppercase;
   letter-spacing: 0.8px;
 }
 
-#item-detail-action {
+#item-detail-action,
+.item-compare-action {
   font-size: 11px;
   color: #c87040;
   text-transform: uppercase;
   letter-spacing: 0.8px;
 }
 
-#item-detail-desc {
+#item-detail-desc,
+.item-compare-desc {
   font-size: 11px;
   color: #a09070;
   line-height: 1.5;
   font-style: italic;
 }
 
-#item-detail-stats {
+#item-detail-stats,
+.item-compare-stats {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -7415,6 +7448,80 @@ label.mm-setting-label {
   height: 4px;
   border-radius: 2px;
   background: #3a2a10;
+}
+
+/* Shift-to-compare hint & side-by-side comparison styling */
+#item-detail-compare-hint {
+  display: none;
+  font-size: 10px;
+  color: #a89470;
+  letter-spacing: 0.4px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(138, 112, 64, 0.35);
+}
+
+#item-detail-compare-hint kbd {
+  display: inline-block;
+  padding: 0 4px;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  color: #e8c87a;
+  background: rgba(138, 112, 64, 0.2);
+  border: 1px solid rgba(180, 145, 80, 0.45);
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.item-compare-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #c8a84a;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgba(138, 112, 64, 0.35);
+}
+
+.detail-compare-empty {
+  color: #70c870;
+  font-style: italic;
+}
+
+.detail-compare-same {
+  color: #8a7a60;
+  font-style: italic;
+}
+
+.detail-stat-better {
+  color: #6ad46a !important;
+  font-weight: 600;
+}
+
+.detail-stat-worse {
+  color: #e06464 !important;
+  font-weight: 600;
+}
+
+.detail-compare-set-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid #3a2a10;
+  padding-top: 5px;
+  margin-top: 2px;
+}
+
+.detail-compare-set-gain {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f5c84a;
+}
+
+.detail-compare-set-loss {
+  font-size: 11px;
+  font-weight: 600;
+  color: #e06464;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────

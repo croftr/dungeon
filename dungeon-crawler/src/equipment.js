@@ -2,7 +2,8 @@ import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPor
 import { ELEMENTS, ELEMENT_IDS, getPrimaryAttackElement } from './elements.js';
 import { showInlineHelp } from './help.js';
 import { getItemDef, canUseItemByJob, normalizeJob, isJewelry } from './items.js';
-import { getHqDefenceBonus, scaleHqPotionEffect, getHqEffectBonus, hqDisplayName } from './crafting.js';
+import { getHqDefenceBonus, getHqWeaponDamageBonus, scaleHqPotionEffect, getHqEffectBonus, hqDisplayName } from './crafting.js';
+import { computeItemComparison } from './item-compare.js';
 import { SPELLS } from './spells.js';
 import { STATUS_EFFECT_DEFS } from './status-effects.js';
 import { ACTIONS } from './items.js';
@@ -1283,13 +1284,28 @@ export function _formatSkillPotency(skillName, member) {
 const TOOLTIP_OFFSET_X = 14;
 const TOOLTIP_OFFSET_Y = 14;
 
+let _shiftHeld = false;
+let _activeTooltipState = null;
+
+function _ratingClass(rating) {
+  if (rating === 'better') return 'detail-stat-better';
+  if (rating === 'worse') return 'detail-stat-worse';
+  return '';
+}
+
+function _ratingAttr(rating) {
+  const cls = _ratingClass(rating);
+  return cls ? ` class="${cls}"` : '';
+}
+
 /**
  * Shared helper — renders elemental resistances as a list of `detail-onhit-item`
  * rows, matching the style used in regular item tooltips.
- * @param {Object} resistances  e.g. { fire: 0.05, ice: 0.05, ... }
+ * @param {Object} resistances  e.g. { fire: 5, ice: 5, ... }
+ * @param {Object|null} [ratings]  optional map of elem -> 'better'|'worse'
  * @returns {string}  HTML string
  */
-function _renderElementalResistancesHtml(resistances) {
+function _renderElementalResistancesHtml(resistances, ratings = null) {
   return Object.entries(resistances).map(([elem, val]) => {
     const elemDef = ELEMENTS[elem];
     const color = elemDef?.color ?? '#c8b080';
@@ -1297,19 +1313,49 @@ function _renderElementalResistancesHtml(resistances) {
     const name = elemDef?.name ?? elem;
     const sign = val >= 0 ? '+' : '';
     const pct = Math.round(val);
+    const rCls = _ratingClass(ratings?.[elem]);
     return `<div class="detail-onhit-item" style="--onhit-color:${color}">
         <span><span style="color:${color};">${symbol}</span> ${name} Res</span>
-        <span>${sign}${pct}%</span>
+        <span${rCls ? ` class="${rCls}"` : ''}>${sign}${pct}%</span>
       </div>`;
   }).join('');
 }
 
+function _refreshActiveTooltip() {
+  if (!_activeTooltipState) return;
+  const { item, mouseX, mouseY, preferAbove, showBuyPrice, compareMember } = _activeTooltipState;
+  showTooltip(item, mouseX, mouseY, preferAbove, showBuyPrice, compareMember);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Shift' && !_shiftHeld) {
+      _shiftHeld = true;
+      _refreshActiveTooltip();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift' && _shiftHeld) {
+      _shiftHeld = false;
+      _refreshActiveTooltip();
+    }
+  });
+  window.addEventListener('blur', () => {
+    if (_shiftHeld) {
+      _shiftHeld = false;
+      _refreshActiveTooltip();
+    }
+  });
+}
+
 function positionTooltip(mouseX, mouseY, preferAbove = false) {
   const panel = document.getElementById('item-detail-panel');
-  const pw = panel.offsetWidth || 190;
+  const comparePanel = document.getElementById('item-compare-panel');
+  const pw = panel.offsetWidth || 220;
   const ph = panel.offsetHeight || 120;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const gap = 8;
 
   // Default: place to the right of cursor
   let x = mouseX + TOOLTIP_OFFSET_X;
@@ -1318,19 +1364,41 @@ function positionTooltip(mouseX, mouseY, preferAbove = false) {
   let y;
   if (preferAbove) {
     y = mouseY - ph - TOOLTIP_OFFSET_Y;
-    // If it would overflow the top, flip down
     if (y < 8) y = mouseY + TOOLTIP_OFFSET_Y;
   } else {
     y = mouseY + TOOLTIP_OFFSET_Y;
-    // If it would overflow the bottom, flip up
     if (y + ph > vh - 8) y = mouseY - ph - TOOLTIP_OFFSET_Y;
   }
 
   // Flip left if it would overflow the right edge
   if (x + pw > vw - 8) x = mouseX - pw - TOOLTIP_OFFSET_X;
+  x = Math.max(8, Math.min(x, vw - pw - 8));
+  y = Math.max(8, Math.min(y, vh - ph - 8));
 
   panel.style.left = x + 'px';
   panel.style.top = y + 'px';
+
+  // Position side-by-side equipped comparison panel if visible
+  if (comparePanel && !comparePanel.classList.contains('detail-hidden')) {
+    const cw = comparePanel.offsetWidth || 220;
+    const ch = comparePanel.offsetHeight || 120;
+    // Prefer placing to the right of the hovered tooltip; flip left if needed
+    let cx = x + pw + gap;
+    if (cx + cw > vw - 8) {
+      const leftCx = x - cw - gap;
+      if (leftCx >= 8) {
+        cx = leftCx;
+      } else {
+        // Fit both panels within viewport horizontally
+        x = Math.max(8, vw - 8 - pw - gap - cw);
+        panel.style.left = x + 'px';
+        cx = x + pw + gap;
+      }
+    }
+    const cy = Math.max(8, Math.min(y, vh - ch - 8));
+    comparePanel.style.left = cx + 'px';
+    comparePanel.style.top = cy + 'px';
+  }
 }
 
 function _prettyJob(key) {
@@ -1344,7 +1412,7 @@ function _formatJobList(job) {
   return list.map(_prettyJob).filter(Boolean).join(' / ');
 }
 
-function populateTooltip(obj, showBuyPrice = false) {
+function populateTooltip(obj, showBuyPrice = false, compareMember = null) {
   if (!obj) return;
   const isSkill = !!obj.isSkill;
   const isCustom = !!obj.isCustom;
@@ -1354,14 +1422,24 @@ function populateTooltip(obj, showBuyPrice = false) {
   const actionEl = document.getElementById('item-detail-action');
   const descEl = document.getElementById('item-detail-desc');
   const statsEl = document.getElementById('item-detail-stats');
+  const hintEl = document.getElementById('item-detail-compare-hint');
+  const comparePanel = document.getElementById('item-compare-panel');
 
-  // Reset any inline style overrides that may have been applied by a previous set-bonus tooltip call
+  // Reset any inline style overrides that may have been applied by a previous call
   slotEl.style.color = '';
   slotEl.style.display = '';
   actionEl.style.display = '';
   descEl.style.display = '';
   statsEl.style.borderTop = '';
   statsEl.style.paddingTop = '';
+  if (hintEl) {
+    hintEl.style.display = 'none';
+    hintEl.innerHTML = '';
+  }
+  if (comparePanel) {
+    comparePanel.classList.add('detail-hidden');
+    comparePanel.innerHTML = '';
+  }
 
   if (obj.name === 'Gold Coins' && obj.quantity) {
     nameEl.textContent = `${obj.quantity} ${obj.name}`;
@@ -1473,62 +1551,7 @@ function populateTooltip(obj, showBuyPrice = false) {
   }
 
   // Reset statsEl for items (since skills might have changed its innerHTML)
-  statsEl.innerHTML = `
-        <div class="detail-stat-row" id="detail-row-damage">
-            <span>Attack Power</span>
-            <span id="item-detail-damage">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-stamina">
-            <span>SP / Attack</span>
-            <span id="item-detail-stamina">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-delay">
-            <span>Attack Delay</span>
-            <span id="item-detail-delay">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-defence">
-            <span>Defence</span>
-            <span id="item-detail-defence">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-block">
-            <span>Block</span>
-            <span id="item-detail-block">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-statchange">
-            <span>Stat Change</span>
-            <span id="item-detail-statchange">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-scaling">
-            <span>Stat Scaling</span>
-            <span id="item-detail-scaling">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-ammo-mod">
-            <span>Dmg Multiplier</span>
-            <span id="item-detail-ammo-mod">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-ammo-type">
-            <span>Damage Type</span>
-            <span id="item-detail-ammo-type">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-weight">
-            <span>Weight</span>
-            <span id="item-detail-weight">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-value">
-            <span>${showBuyPrice ? 'Buy Price' : 'Sell Value'}</span>
-            <span id="item-detail-value">—</span>
-        </div>
-        <div class="detail-stat-row" id="detail-row-job">
-            <span>Class</span>
-            <span id="item-detail-job">—</span>
-        </div>
-        <div id="detail-row-skillbonus" class="detail-skillbonus-list"></div>
-        <div id="detail-row-onhit" class="detail-onhit-list"></div>
-        <div id="detail-row-familybonus" class="detail-familybonus-list"></div>
-        <div id="detail-row-elemdmg" class="detail-elemdmg-list"></div>
-        <div id="detail-row-elemres" class="detail-elemdmg-list"></div>
-        <div id="detail-row-weaponskill" class="detail-weaponskill-list"></div>
-    `;
+  statsEl.innerHTML = '';
 
   if (isCustom) {
     slotEl.textContent = '';
@@ -1601,6 +1624,92 @@ function populateTooltip(obj, showBuyPrice = false) {
     return;
   }
 
+  const cmp = compareMember
+    ? computeItemComparison(compareMember, obj, { staminaDrainScale: getPartyStaminaDrainScale() })
+    : null;
+  const isComparingNow = !!(cmp && !cmp.isEmptySlot && !cmp.isIdenticalItem && _shiftHeld);
+
+  // Top comparison hint on hovered inventory item
+  if (cmp && hintEl) {
+    hintEl.style.display = 'block';
+    if (cmp.isEmptySlot) {
+      hintEl.innerHTML = `<span class="detail-compare-empty">Empty slot (${cmp.targetLabel})</span>`;
+    } else if (cmp.isIdenticalItem) {
+      hintEl.innerHTML = `<span class="detail-compare-same">Same as equipped (${cmp.targetLabel})</span>`;
+    } else if (_shiftHeld) {
+      hintEl.innerHTML = `Comparing with equipped`;
+    } else {
+      hintEl.innerHTML = `Hold <kbd>Shift</kbd> to compare`;
+    }
+  }
+
+  const headerInfo = _getGearHeaderInfo(obj, def);
+  slotEl.textContent = headerInfo.slotText;
+  if (headerInfo.slotColor) slotEl.style.color = headerInfo.slotColor;
+  actionEl.textContent = headerInfo.actionText;
+  descEl.textContent = '';
+
+  statsEl.innerHTML = _buildGearStatsHtml(obj, def, {
+    showBuyPrice,
+    ratings: isComparingNow ? cmp.hoveredRatings : null,
+    canEquipByJob: cmp ? cmp.canEquipByJob : true,
+    setChanges: isComparingNow ? cmp.setChanges : null,
+  });
+
+  // Render side-by-side equipped item tooltip(s) when Shift is held
+  if (isComparingNow && comparePanel) {
+    comparePanel.innerHTML = cmp.equippedItems.map((eqItem) => {
+      const eqDef = getItemDef(eqItem.name);
+      const eqHeader = _getGearHeaderInfo(eqItem, eqDef);
+      const eqName = eqItem.hq ? hqDisplayName(eqItem.name) : eqItem.name;
+      const eqStatsHtml = _buildGearStatsHtml(eqItem, eqDef, {
+        showBuyPrice: false,
+        ratings: cmp.equippedRatings,
+        canEquipByJob: true,
+        setChanges: null,
+      });
+      return `
+        <div class="item-compare-card">
+          <div class="item-compare-badge">Equipped</div>
+          <div class="item-compare-name">${eqName}</div>
+          <div class="item-compare-slot"${eqHeader.slotColor ? ` style="color:${eqHeader.slotColor}"` : ''}>${eqHeader.slotText}</div>
+          ${eqHeader.actionText ? `<div class="item-compare-action">${eqHeader.actionText}</div>` : ''}
+          <div class="item-compare-stats">${eqStatsHtml}</div>
+        </div>
+      `;
+    }).join('');
+    comparePanel.classList.remove('detail-hidden');
+  }
+}
+
+function _getGearHeaderInfo(obj, def) {
+  const isMainSpellbook = def?.isSpellBook === true;
+  const isSpellbook = (def?.type === 'spellbook');
+
+  let slotText;
+  let slotColor = '';
+  if (def?.partyPotion) {
+    slotText = 'Party Potion';
+    slotColor = '#ffd700';
+  } else {
+    const slotKey = def?.slot ?? obj.slot;
+    const slotLabel = SLOT_LABELS[slotKey] ?? (slotKey ? slotKey.charAt(0).toUpperCase() + slotKey.slice(1) : 'Item');
+    slotText = (isSpellbook || isMainSpellbook) ? 'Type: Spellbook' : ('Slot: ' + slotLabel);
+  }
+
+  let actionText;
+  if (isSpellbook) {
+    actionText = 'Learns: ' + (def.spellName || 'None');
+  } else if (isMainSpellbook) {
+    actionText = 'Right-click to select a spell for your hands';
+  } else {
+    actionText = def?.attackType ? 'Attack: ' + def.attackType.charAt(0).toUpperCase() + def.attackType.slice(1) : '';
+  }
+
+  return { slotText, slotColor, actionText };
+}
+
+function _buildGearStatsHtml(obj, def, { showBuyPrice = false, ratings = null, canEquipByJob = true, setChanges = null } = {}) {
   const isMainSpellbook = def?.isSpellBook === true;
   const isAmmo = (def?.slot === 'ammo') && !isMainSpellbook;
   const isSpellbook = (def?.type === 'spellbook');
@@ -1622,169 +1731,144 @@ function populateTooltip(obj, showBuyPrice = false) {
   const hasStaminaDrain = def?.staminaDrain != null;
   const hasDelay = def?.delay != null;
   const hasBonusList = hasStatBonus || hasSkillBonus || hasSkillDurationBonus || hasTrapDisarmBonus || hasHpRegen || hasSpecialBonuses;
-
-  // Hide/show rows based on item type and available stats
-  document.getElementById('detail-row-damage').style.display = (isAmmo || isSpellbook || isMainSpellbook) ? 'none' : 'flex';
-  document.getElementById('detail-row-defence').style.display = hasDefence ? 'flex' : 'none';
-  document.getElementById('detail-row-block').style.display = hasBlock ? 'flex' : 'none';
-  document.getElementById('detail-row-value').style.display = isMainSpellbook ? 'none' : 'flex';
-  document.getElementById('detail-row-weight').style.display = isMainSpellbook ? 'none' : 'flex';
-  document.getElementById('detail-row-statchange').style.display = hasStatChange ? 'flex' : 'none';
-  document.getElementById('detail-row-skillbonus').style.display = hasBonusList ? 'flex' : 'none';
-  document.getElementById('detail-row-onhit').style.display = hasOnHitEffects ? 'flex' : 'none';
-  document.getElementById('detail-row-familybonus').style.display = hasFamilyBonus ? 'flex' : 'none';
-  document.getElementById('detail-row-elemdmg').style.display = hasElementalDamage ? 'flex' : 'none';
-  document.getElementById('detail-row-elemres').style.display = hasElementalResistances ? 'flex' : 'none';
-  document.getElementById('detail-row-weaponskill').style.display = hasWeaponSkill ? 'flex' : 'none';
-  document.getElementById('detail-row-scaling').style.display = hasScaling ? 'flex' : 'none';
-  document.getElementById('detail-row-ammo-mod').style.display = isAmmo ? 'flex' : 'none';
-  document.getElementById('detail-row-ammo-type').style.display = isAmmo ? 'flex' : 'none';
-  document.getElementById('detail-row-stamina').style.display = hasStaminaDrain && !isAmmo ? 'flex' : 'none';
-  document.getElementById('detail-row-delay').style.display = hasDelay && !isAmmo ? 'flex' : 'none';
   const hasJob = !!def?.job;
-  document.getElementById('detail-row-job').style.display = hasJob ? 'flex' : 'none';
-  if (hasJob) {
-    document.getElementById('item-detail-job').textContent = _formatJobList(def.job);
+
+  const parts = [];
+
+  if (!isAmmo && !isSpellbook && !isMainSpellbook) {
+    const effBaseDmg = def?.baseDamage != null
+      ? def.baseDamage + (obj.hq ? getHqWeaponDamageBonus(def) : 0)
+      : null;
+    const dmgVal = effBaseDmg != null ? effBaseDmg : '—';
+    const dmgAttr = effBaseDmg != null ? _ratingAttr(ratings?.core?.baseDamage) : '';
+    parts.push(`<div class="detail-stat-row"><span>Attack Power</span><span${dmgAttr}>${dmgVal}</span></div>`);
   }
 
-  const slotLabelEl = document.getElementById('detail-row-statchange').querySelector('span:first-child');
-  slotLabelEl.textContent = isSpellbook ? 'Requires' : 'Stat Change';
-
-  if (def?.partyPotion) {
-    slotEl.textContent = 'Party Potion';
-    slotEl.style.color = '#ffd700';
-  } else {
-    const slotKey = def?.slot ?? obj.slot;
-    const slotLabel = SLOT_LABELS[slotKey] ?? (slotKey ? slotKey.charAt(0).toUpperCase() + slotKey.slice(1) : 'Item');
-    slotEl.textContent = (isSpellbook || isMainSpellbook) ? 'Type: Spellbook' : ('Slot: ' + slotLabel);
+  if (hasStaminaDrain && !isAmmo) {
+    const spVal = Math.round(def.staminaDrain * 5 * getPartyStaminaDrainScale() * 100) / 100;
+    parts.push(`<div class="detail-stat-row"><span>SP / Attack</span><span${_ratingAttr(ratings?.core?.staminaDrain)}>${spVal} SP</span></div>`);
   }
 
-  if (isSpellbook) {
-    actionEl.textContent = 'Learns: ' + (def.spellName || 'None');
-  } else if (isMainSpellbook) {
-    actionEl.textContent = 'Right-click to select a spell for your hands';
-  } else {
-    actionEl.textContent = def?.attackType ? 'Attack: ' + def.attackType.charAt(0).toUpperCase() + def.attackType.slice(1) : '';
+  if (hasDelay && !isAmmo) {
+    parts.push(`<div class="detail-stat-row"><span>Attack Delay</span><span${_ratingAttr(ratings?.core?.delay)}>${def.delay}s</span></div>`);
   }
 
-  descEl.textContent = '';
+  if (hasDefence) {
+    const effDef = def.defence + (obj.hq ? getHqDefenceBonus(def) : 0);
+    parts.push(`<div class="detail-stat-row"><span>Defence</span><span${_ratingAttr(ratings?.core?.defence)}>${effDef}</span></div>`);
+  }
 
-  document.getElementById('item-detail-value').textContent =
-    def != null ? (showBuyPrice ? def.value : Math.max(1, Math.ceil(def.value / 10))) + ' gp' : '—';
-  document.getElementById('item-detail-weight').textContent =
-    def != null ? def.weight + ' kg' : '—';
+  if (hasBlock) {
+    parts.push(`<div class="detail-stat-row"><span>Block</span><span${_ratingAttr(ratings?.core?.blockChance)}>${def.blockChance}%</span></div>`);
+  }
+
+  if (hasStatChange) {
+    parts.push(`<div class="detail-stat-row"><span>Requires</span><span style="color:#ff8080">${def.requiredInt} Intelligence</span></div>`);
+  }
+
+  if (hasScaling) {
+    const weights = def.statWeights;
+    const sp = [];
+    if (weights.str > 0) sp.push(`STR ${Math.round(weights.str * 100)}%`);
+    if (weights.dex > 0) sp.push(`DEX ${Math.round(weights.dex * 100)}%`);
+    if (weights.intelligence > 0) sp.push(`INT ${Math.round(weights.intelligence * 100)}%`);
+    if (weights.vitality > 0) sp.push(`VIT ${Math.round(weights.vitality * 100)}%`);
+    if (weights.resilience > 0) sp.push(`RES ${Math.round(weights.resilience * 100)}%`);
+    parts.push(`<div class="detail-stat-row"><span>Stat Scaling</span><span>${sp.join(' · ')}</span></div>`);
+  }
 
   if (isAmmo) {
-    document.getElementById('item-detail-ammo-mod').textContent = '×' + (def?.damageModifier ?? 1.0);
-    document.getElementById('item-detail-ammo-type').textContent = (def?.damageType ?? 'normal').toUpperCase();
-  } else {
-    document.getElementById('item-detail-damage').textContent =
-      def?.baseDamage != null ? def.baseDamage : '—';
-    if (hasStaminaDrain) {
-      // Match the actual per-swing cost in useHand (scaled by the stamina-drain knob).
-      document.getElementById('item-detail-stamina').textContent = (def.staminaDrain * 5 * getPartyStaminaDrainScale()) + ' SP';
-    }
-    if (hasDelay) {
-      document.getElementById('item-detail-delay').textContent = def.delay + 's';
-    }
-    if (hasDefence) {
-      document.getElementById('item-detail-defence').textContent = def.defence;
-    }
-    if (hasBlock) {
-      document.getElementById('item-detail-block').textContent = def.blockChance + '%';
-    }
-    if (isSpellbook) {
-      document.getElementById('item-detail-statchange').textContent = def.requiredInt + ' Intelligence';
-      document.getElementById('item-detail-statchange').style.color = '#ff8080';
-    }
-
-    if (hasBonusList) {
-      const BONUS_LABELS = { all: 'All Skills', healing: 'Healing', buff: 'Buff', debuff: 'Debuff', fire: 'Fire Magic', elementalSpellDamage: 'Elemental Spell Dmg' };
-      const listEl = document.getElementById('detail-row-skillbonus');
-      let html = '';
-
-      // Stat bonuses first (green/red)
-      if (hasStatBonus) {
-        html += Object.entries(def.statBonuses)
-          .filter(([, v]) => v !== 0)
-          .map(([stat, v]) => {
-            const labelMap = { hp: 'Max HP', mp: 'Max MP', sp: 'Max SP' };
-            const label = labelMap[stat] ?? (stat.charAt(0).toUpperCase() + stat.slice(1));
-            const color = v > 0 ? '#70c870' : '#c87070';
-            const sign = v > 0 ? '+' : '';
-            return `<div class="detail-skillbonus-item" style="--sb-color:${color}"><span>${label}</span><span>${sign}${v}</span></div>`;
-          }).join('');
-      }
-
-      // Skill bonuses after
-      if (hasSkillBonus) {
-        html += Object.entries(def.skillBonuses).map(([key, val]) => {
-          const label = BONUS_LABELS[key] ?? key;
-          const valStr = key === 'elementalSpellDamage' ? `+${Math.round(val * 100)}%` : `+${val}`;
-          return `<div class="detail-skillbonus-item"><span>${label}</span><span>${valStr}</span></div>`;
-        }).join('');
-      }
-
-      // Skill duration bonus
-      if (hasSkillDurationBonus) {
-        const secs = def.skillDurationBonusMs / 1000;
-        html += `<div class="detail-skillbonus-item"><span>Skill Duration</span><span>+${secs}s</span></div>`;
-      }
-
-      // Trap disarm bonus
-      if (hasTrapDisarmBonus) {
-        html += `<div class="detail-skillbonus-item"><span>Disarm Trap</span><span>+${Math.round(def.trapDisarmBonus * 100)}%</span></div>`;
-      }
-
-      // HP regeneration (relics, etc.)
-      if (hasHpRegen) {
-        const { amount, interval } = def.hpRegen;
-        html += `<div class="detail-skillbonus-item" style="--sb-color:#70c870"><span>HP Regen</span><span>+${amount} / ${interval}s</span></div>`;
-      }
-
-      // Free-form special bonuses (e.g. "Lights the way")
-      if (hasSpecialBonuses) {
-        for (const text of def.specialBonuses) {
-          html += `<div class="detail-skillbonus-item detail-skillbonus-item--single" style="--sb-color:#c8a84a"><span>${text}</span></div>`;
-        }
-      }
-
-      listEl.innerHTML = html;
-    }
-
-    if (hasScaling) {
-      const weights = def.statWeights;
-      const parts = [];
-      if (weights.str > 0) parts.push(`STR ${Math.round(weights.str * 100)}%`);
-      if (weights.dex > 0) parts.push(`DEX ${Math.round(weights.dex * 100)}%`);
-      if (weights.intelligence > 0) parts.push(`INT ${Math.round(weights.intelligence * 100)}%`);
-      if (weights.vitality > 0) parts.push(`VIT ${Math.round(weights.vitality * 100)}%`);
-      if (weights.resilience > 0) parts.push(`RES ${Math.round(weights.resilience * 100)}%`);
-      document.getElementById('item-detail-scaling').textContent = parts.join(' · ');
-    }
+    parts.push(`<div class="detail-stat-row"><span>Dmg Multiplier</span><span>×${def?.damageModifier ?? 1.0}</span></div>`);
+    parts.push(`<div class="detail-stat-row"><span>Damage Type</span><span>${(def?.damageType ?? 'normal').toUpperCase()}</span></div>`);
   }
 
-  // Family bonus — extra damage vs a specific monster family
+  if (!isMainSpellbook) {
+    const weightVal = def != null ? `${def.weight} kg` : '—';
+    parts.push(`<div class="detail-stat-row"><span>Weight</span><span${_ratingAttr(ratings?.core?.weight)}>${weightVal}</span></div>`);
+    const valueText = def != null ? `${showBuyPrice ? def.value : Math.max(1, Math.ceil(def.value / 10))} gp` : '—';
+    parts.push(`<div class="detail-stat-row"><span>${showBuyPrice ? 'Buy Price' : 'Sell Value'}</span><span>${valueText}</span></div>`);
+  }
+
+  if (hasJob) {
+    const jobStyle = !canEquipByJob ? ' style="color:#e06060"' : '';
+    parts.push(`<div class="detail-stat-row"><span>Class</span><span${jobStyle}>${_formatJobList(def.job)}</span></div>`);
+  }
+
+  if (hasBonusList) {
+    const BONUS_LABELS = { all: 'All Skills', healing: 'Healing', buff: 'Buff', debuff: 'Debuff', fire: 'Fire Magic', elementalSpellDamage: 'Elemental Spell Dmg' };
+    let bonusHtml = '';
+
+    if (hasStatBonus) {
+      bonusHtml += Object.entries(def.statBonuses)
+        .filter(([, v]) => v !== 0)
+        .map(([stat, v]) => {
+          const labelMap = { hp: 'Max HP', mp: 'Max MP', sp: 'Max SP' };
+          const label = labelMap[stat] ?? (stat.charAt(0).toUpperCase() + stat.slice(1));
+          const color = v > 0 ? '#70c870' : '#c87070';
+          const sign = v > 0 ? '+' : '';
+          return `<div class="detail-skillbonus-item" style="--sb-color:${color}"><span>${label}</span><span${_ratingAttr(ratings?.statBonuses?.[stat])}>${sign}${v}</span></div>`;
+        }).join('');
+    }
+
+    if (hasSkillBonus) {
+      bonusHtml += Object.entries(def.skillBonuses).map(([key, val]) => {
+        const label = BONUS_LABELS[key] ?? key;
+        const valStr = key === 'elementalSpellDamage' ? `+${Math.round(val * 100)}%` : `+${val}`;
+        return `<div class="detail-skillbonus-item"><span>${label}</span><span${_ratingAttr(ratings?.skillBonuses?.[key])}>${valStr}</span></div>`;
+      }).join('');
+    }
+
+    if (hasSkillDurationBonus) {
+      const secs = def.skillDurationBonusMs / 1000;
+      bonusHtml += `<div class="detail-skillbonus-item"><span>Skill Duration</span><span${_ratingAttr(ratings?.skillDurationBonusMs)}>+${secs}s</span></div>`;
+    }
+
+    if (hasTrapDisarmBonus) {
+      bonusHtml += `<div class="detail-skillbonus-item"><span>Disarm Trap</span><span${_ratingAttr(ratings?.trapDisarmBonus)}>+${Math.round(def.trapDisarmBonus * 100)}%</span></div>`;
+    }
+
+    if (hasHpRegen) {
+      const { amount, interval } = def.hpRegen;
+      bonusHtml += `<div class="detail-skillbonus-item" style="--sb-color:#70c870"><span>HP Regen</span><span>+${amount} / ${interval}s</span></div>`;
+    }
+
+    if (hasSpecialBonuses) {
+      for (const text of def.specialBonuses) {
+        bonusHtml += `<div class="detail-skillbonus-item detail-skillbonus-item--single" style="--sb-color:#c8a84a"><span>${text}</span></div>`;
+      }
+    }
+
+    parts.push(`<div class="detail-skillbonus-list" style="display:flex">${bonusHtml}</div>`);
+  }
+
+  if (hasOnHitEffects) {
+    const ONHIT_OVERRIDES = { lifesteal: { name: 'Lifesteal', color: '#c03040' } };
+    const onHitHtml = def.onHitEffects.map(({ effectId, chance, amount }) => {
+      const override = ONHIT_OVERRIDES[effectId];
+      const effectDef = STATUS_EFFECT_DEFS[effectId];
+      const name = override?.name ?? effectDef?.name ?? effectId;
+      const color = override?.color ?? effectDef?.color ?? '#c8b080';
+      const pct = chance != null ? Math.round(chance * 100) + '%' : '100%';
+      const suffix = amount != null ? ` (${amount})` : '';
+      return `<div class="detail-onhit-item" style="--onhit-color:${color}"><span>${name}${suffix}</span><span>${pct} chance</span></div>`;
+    }).join('');
+    parts.push(`<div class="detail-onhit-list" style="display:flex">${onHitHtml}</div>`);
+  }
+
   if (hasFamilyBonus) {
-    const listEl = document.getElementById('detail-row-familybonus');
     const entries = Array.isArray(def.familyBonus)
       ? def.familyBonus
       : Object.entries(def.familyBonus).map(([family, bonus]) => ({ family, bonus }));
-
-    listEl.innerHTML = entries.map(({ family, bonus }) => {
+    const fbHtml = entries.map(({ family, bonus }) => {
       const label = family.charAt(0).toUpperCase() + family.slice(1) + 's';
       const sign = bonus >= 0 ? '+' : '';
-      return `<div class="detail-familybonus-item">
-        <span>vs. ${label}</span>
-        <span>${sign}${bonus} dmg</span>
-      </div>`;
+      return `<div class="detail-familybonus-item"><span>vs. ${label}</span><span${_ratingAttr(ratings?.familyBonus?.[family])}>${sign}${bonus} dmg</span></div>`;
     }).join('');
+    parts.push(`<div class="detail-familybonus-list" style="display:flex">${fbHtml}</div>`);
   }
 
-  // Elemental damage rider — extra damage on top of base, per element.
   if (hasElementalDamage) {
-    const listEl = document.getElementById('detail-row-elemdmg');
-    listEl.innerHTML = Object.entries(def.elementalDamage).map(([key, value]) => {
+    const elemDmgHtml = Object.entries(def.elementalDamage).map(([key, value]) => {
       const isPercent = key.endsWith('Percent');
       const elem = isPercent ? key.slice(0, -7) : key;
       const elemDef = ELEMENTS[elem];
@@ -1793,53 +1877,23 @@ function populateTooltip(obj, showBuyPrice = false) {
       const label = elemDef?.name ?? elem.charAt(0).toUpperCase() + elem.slice(1);
       const sign = value >= 0 ? '+' : '';
       const valueText = isPercent ? `${sign}${value}% dmg` : `${sign}${value} dmg`;
-      return `<div class="detail-onhit-item" style="--onhit-color:${color}">
-        <span><span style="color:${color};">${symbol}</span> ${label}</span>
-        <span>${valueText}</span>
-      </div>`;
+      return `<div class="detail-onhit-item" style="--onhit-color:${color}"><span><span style="color:${color};">${symbol}</span> ${label}</span><span${_ratingAttr(ratings?.elementalDamage?.[key])}>${valueText}</span></div>`;
     }).join('');
+    parts.push(`<div class="detail-elemdmg-list" style="display:flex">${elemDmgHtml}</div>`);
   }
 
-  // Elemental resistances rider — extra resistance, per element.
   if (hasElementalResistances) {
-    const listEl = document.getElementById('detail-row-elemres');
-    listEl.innerHTML = _renderElementalResistancesHtml(def.elementalResistances);
+    parts.push(`<div class="detail-elemdmg-list" style="display:flex">${_renderElementalResistancesHtml(def.elementalResistances, ratings?.elementalResistances ?? null)}</div>`);
   }
 
-  // On-hit effects apply to both weapons AND ammo
-  if (hasOnHitEffects) {
-    const ONHIT_OVERRIDES = {
-      lifesteal: { name: 'Lifesteal', color: '#c03040' }
-    };
-    const listEl = document.getElementById('detail-row-onhit');
-    listEl.innerHTML = def.onHitEffects.map(({ effectId, chance, amount }) => {
-      const override = ONHIT_OVERRIDES[effectId];
-      const effectDef = STATUS_EFFECT_DEFS[effectId];
-      const name = override?.name ?? effectDef?.name ?? effectId;
-      const color = override?.color ?? effectDef?.color ?? '#c8b080';
-      const pct = chance != null ? Math.round(chance * 100) + '%' : '100%';
-      const suffix = amount != null ? ` (${amount})` : '';
-      return `<div class="detail-onhit-item" style="--onhit-color:${color}">
-        <span>${name}${suffix}</span>
-        <span>${pct} chance</span>
-      </div>`;
-    }).join('');
-  }
-
-  // Weapon skill — right-click special attack (data-driven from def.weaponSkill)
   if (hasWeaponSkill) {
     const ws = def.weaponSkill;
-    const listEl = document.getElementById('detail-row-weaponskill');
     const cdSec = Math.round((ws.cooldownMs ?? 60000) / 1000);
     const lines = [];
-
-    // Spell-based skill: casts an existing spell with no mana cost
     if (ws.spell) {
       const spellName = getItemDef(ws.spell)?.name ?? ws.spell;
       lines.push(`<div class="detail-onhit-item"><span>Casts ${spellName}</span><span>no mana</span></div>`);
     }
-
-    // Extra elemental damage riders
     if (ws.elementalDamage) {
       for (const [key, value] of Object.entries(ws.elementalDamage)) {
         const elemDef = ELEMENTS[key];
@@ -1847,62 +1901,65 @@ function populateTooltip(obj, showBuyPrice = false) {
         const symbol = elemDef?.symbol ?? '';
         const label = elemDef?.name ?? (key.charAt(0).toUpperCase() + key.slice(1));
         const sign = value >= 0 ? '+' : '';
-        lines.push(`<div class="detail-onhit-item" style="--onhit-color:${color}">
-          <span><span style="color:${color};">${symbol}</span> ${label}</span>
-          <span>${sign}${value} dmg</span>
-        </div>`);
+        lines.push(`<div class="detail-onhit-item" style="--onhit-color:${color}"><span><span style="color:${color};">${symbol}</span> ${label}</span><span>${sign}${value} dmg</span></div>`);
       }
     }
-
-    // Guaranteed stun rider
     if (ws.guaranteedStun) {
       lines.push(`<div class="detail-onhit-item" style="--onhit-color:#e8d24a"><span>Stun</span><span>guaranteed</span></div>`);
     }
-
-    // Guaranteed affliction riders (e.g. Wyrmvenom Strike's amplified poison)
     for (const inf of (ws.inflict ?? [])) {
       const effDef = STATUS_EFFECT_DEFS[inf.effectId];
       const color = effDef?.color ?? '#80ff80';
       const baseTick = effDef?.tickDamage ?? 0;
       const totalTick = baseTick + (inf.tickDamageBonus ?? 0);
-      const detail = (effDef?.tickInterval && totalTick)
-        ? `${totalTick}/${effDef.tickInterval}s`
-        : 'guaranteed';
+      const detail = (effDef?.tickInterval && totalTick) ? `${totalTick}/${effDef.tickInterval}s` : 'guaranteed';
       lines.push(`<div class="detail-onhit-item" style="--onhit-color:${color}"><span>${effDef?.name ?? inf.effectId}</span><span>${detail}</span></div>`);
     }
-
-    // Life drain/steal rider
     if (ws.lifeStealMaxHpPct) {
       lines.push(`<div class="detail-onhit-item" style="--onhit-color:#c03040"><span>Life Drain</span><span>${Math.round(ws.lifeStealMaxHpPct * 100)}% max HP</span></div>`);
     }
     if (ws.lifeSteal) {
       lines.push(`<div class="detail-onhit-item" style="--onhit-color:#c03040"><span>Life Drain</span><span>${Math.round(ws.lifeSteal * 100)}%</span></div>`);
     }
-
-    listEl.innerHTML = `
-      <div class="detail-weaponskill-header">⚔ ${ws.name}</div>
-      ${lines.join('')}
-      <div class="detail-weaponskill-meta">Right-click to use · ${cdSec}s cooldown</div>
-    `;
+    parts.push(`<div class="detail-weaponskill-list" style="display:flex"><div class="detail-weaponskill-header">⚔ ${ws.name}</div>${lines.join('')}<div class="detail-weaponskill-meta">Right-click to use · ${cdSec}s cooldown</div></div>`);
   }
+
+  if (setChanges && (setChanges.gained.length > 0 || setChanges.lost.length > 0)) {
+    const setRows = [];
+    for (const setName of setChanges.gained) {
+      setRows.push(`<div class="detail-compare-set-gain">★ Completes ${setName}</div>`);
+    }
+    for (const setName of setChanges.lost) {
+      setRows.push(`<div class="detail-compare-set-loss">✕ Breaks ${setName}</div>`);
+    }
+    parts.push(`<div class="detail-compare-set-banner">${setRows.join('')}</div>`);
+  }
+
+  return parts.join('');
 }
 
-export function showTooltip(item, mouseX, mouseY, preferAbove = false, showBuyPrice = false) {
+export function showTooltip(item, mouseX, mouseY, preferAbove = false, showBuyPrice = false, compareMember = null) {
   if (!item) { hideTooltip(); return; }
-  populateTooltip(item, showBuyPrice);
+  _activeTooltipState = { item, mouseX, mouseY, preferAbove, showBuyPrice, compareMember };
+  populateTooltip(item, showBuyPrice, compareMember);
   const panel = document.getElementById('item-detail-panel');
   panel.classList.remove('detail-hidden');
   positionTooltip(mouseX, mouseY, preferAbove);
 }
 
 export function hideTooltip() {
-  document.getElementById('item-detail-panel').classList.add('detail-hidden');
+  _activeTooltipState = null;
+  const panel = document.getElementById('item-detail-panel');
+  if (panel) panel.classList.add('detail-hidden');
+  const comparePanel = document.getElementById('item-compare-panel');
+  if (comparePanel) comparePanel.classList.add('detail-hidden');
 }
 
 /** Attach hover tooltip listeners to any hoverable item element.
  *  getItem() is called each time to get the current item (may change).
- *  delayMs > 0 defers the tooltip so fast clicks never trigger it. */
-export function attachTooltipListeners(el, getItem, preferAbove = false, showBuyPrice = false, delayMs = 0) {
+ *  delayMs > 0 defers the tooltip so fast clicks never trigger it.
+ *  getCompareMember() optionally returns a party member to enable Shift-to-compare against. */
+export function attachTooltipListeners(el, getItem, preferAbove = false, showBuyPrice = false, delayMs = 0, getCompareMember = null) {
   // Remove any existing listeners first
   if (el._tooltipCleanup) {
     el._tooltipCleanup();
@@ -1912,28 +1969,31 @@ export function attachTooltipListeners(el, getItem, preferAbove = false, showBuy
   let _delayTimer = null;
 
   const onEnter = (e) => {
+    _shiftHeld = !!e.shiftKey;
     const item = getItem();
     if (!item) return;
+    const compareMember = getCompareMember ? getCompareMember() : null;
     if (delayMs > 0) {
       _delayTimer = setTimeout(() => {
         _delayTimer = null;
         const current = getItem();
-        if (current) showTooltip(current, e.clientX, e.clientY, preferAbove, showBuyPrice);
+        const currentMember = getCompareMember ? getCompareMember() : null;
+        if (current) showTooltip(current, e.clientX, e.clientY, preferAbove, showBuyPrice, currentMember);
       }, delayMs);
     } else {
-      showTooltip(item, e.clientX, e.clientY, preferAbove, showBuyPrice);
+      showTooltip(item, e.clientX, e.clientY, preferAbove, showBuyPrice, compareMember);
     }
   };
 
   const onMove = (e) => {
+    _shiftHeld = !!e.shiftKey;
     const panel = document.getElementById('item-detail-panel');
     // While waiting for the delay to fire, don't reposition (tooltip not visible yet)
     if (delayMs > 0 && panel.classList.contains('detail-hidden')) return;
     const item = getItem();
     if (item) {
-      populateTooltip(item, showBuyPrice);
-      panel.classList.remove('detail-hidden');
-      positionTooltip(e.clientX, e.clientY, preferAbove);
+      const compareMember = getCompareMember ? getCompareMember() : null;
+      showTooltip(item, e.clientX, e.clientY, preferAbove, showBuyPrice, compareMember);
     } else {
       hideTooltip();
     }
@@ -7135,11 +7195,18 @@ function buildInventoryGrid() {
     cell.dataset.index = i;
     cell.addEventListener('click', onInventoryCellClick);
     cell.addEventListener('contextmenu', onInventoryCellContextMenu);
-    // Hover tooltip — reads live item each time in case it changed
-    attachTooltipListeners(cell, () => {
-      if (activeCharIndex === null) return null;
-      return party[activeCharIndex].inventory[i] ?? null;
-    });
+    // Hover tooltip — reads live item each time in case it changed; compares against equipped gear
+    attachTooltipListeners(
+      cell,
+      () => {
+        if (activeCharIndex === null) return null;
+        return party[activeCharIndex].inventory[i] ?? null;
+      },
+      false,
+      false,
+      0,
+      () => (activeCharIndex !== null ? party[activeCharIndex] : null)
+    );
     grid.appendChild(cell);
   }
 }

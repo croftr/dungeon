@@ -1456,7 +1456,7 @@ export function drawMinimap() {
   mmCtx.translate(px, py);
   mmCtx.rotate(angle);   // 0 rad points "up" (-y) on canvas, which is forward
 
-  const size   = Math.max(5.5, MM_CELL * 0.46);
+  const size   = Math.max(7.5, MM_CELL * 0.62);
   const tipY   = -size * 1.10;
   const wingX  =  size * 0.78;
   const tailY  =  size * 0.85;

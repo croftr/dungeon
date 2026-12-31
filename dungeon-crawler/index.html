@@ -2990,6 +2990,7 @@
 
   <!-- Floating item tooltip — positioned by JS on hover, lives at body level -->
   <div id="item-detail-panel" class="detail-hidden">
+    <div id="item-detail-compare-hint"></div>
     <div id="item-detail-name"></div>
     <div id="item-detail-slot"></div>
     <div id="item-detail-action"></div>
@@ -3020,6 +3021,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Floating equipped-item comparison panel — shown alongside #item-detail-panel while Shift is held -->
+  <div id="item-compare-panel" class="detail-hidden"></div>
 
   <!-- ── TRAINING CONSOLE MODAL (dev tool) ── -->
   <div id="training-console-overlay" class="tc-hidden">
