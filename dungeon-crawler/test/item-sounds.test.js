@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ITEMS } from '../src/items.js';
-import { getItemSoundUrl } from '../src/audio.js';
+import { getItemSoundUrl, getItemSoundVolume } from '../src/audio.js';
 
 describe('Item inventory movement sounds', () => {
   const physicalItems = ITEMS.filter(
@@ -60,5 +60,16 @@ describe('Item inventory movement sounds', () => {
     expect(getItemSoundUrl('Savage Schematics')).toContain('/sounds/items/scroll.mp3');
     expect(getItemSoundUrl('Testament of Faith')).toContain('/sounds/items/relic.mp3');
     expect(getItemSoundUrl('Demon Essence')).toContain('/sounds/items/essence.mp3');
+  });
+
+  it('uses reduced volume for metal armour and shields while keeping default volume for other items', () => {
+    expect(getItemSoundVolume('Plate Cuirass')).toBe(0.45);
+    expect(getItemSoundVolume('Steel Vanguard Helm')).toBe(0.45);
+    expect(getItemSoundVolume('Bronze Shield')).toBe(0.45);
+    expect(getItemSoundVolume('Wooden Shield')).toBe(0.45);
+    expect(getItemSoundVolume('Bramblewood Buckler')).toBe(0.45);
+    expect(getItemSoundVolume('Sword')).toBe(0.8);
+    expect(getItemSoundVolume('Longbow')).toBe(0.8);
+    expect(getItemSoundVolume('Leather Boots')).toBe(0.8);
   });
 });

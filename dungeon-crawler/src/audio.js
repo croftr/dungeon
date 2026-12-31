@@ -1154,6 +1154,28 @@ export function getItemSoundUrl(itemName, slot = '') {
   return null;
 }
 
+const ITEM_SOUND_VOLUME = {
+  [ITEM_SOUNDS['metal-armour']]: 0.45,
+  [ITEM_SOUNDS['shield']]: 0.45,
+};
+
+/**
+ * Resolve the playback gain for a specific item sound.
+ * @param {string} itemName
+ * @param {string} slot
+ * @returns {number}
+ */
+export function getItemSoundVolume(itemName, slot = '') {
+  const url = getItemSoundUrl(itemName, slot);
+  if (url && ITEM_SOUND_VOLUME[url] !== undefined) return ITEM_SOUND_VOLUME[url];
+  const lowerName = (itemName || '').toLowerCase();
+  const def = getItemDef(itemName);
+  if (lowerName.includes('shield') || lowerName.includes('buckler') || def?.weaponType === 'shield') {
+    return 0.45;
+  }
+  return 0.8;
+}
+
 /**
  * Play a sound for a specific item interaction.
  * @param {string} itemName
@@ -1171,7 +1193,7 @@ export async function playItemSound(itemName, slot = '') {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const gainNode = ctx.createGain();
-    gainNode.gain.value = 0.8;
+    gainNode.gain.value = getItemSoundVolume(itemName, slot);
     source.connect(gainNode);
     gainNode.connect(_getSfxBus());
     source.start(0);

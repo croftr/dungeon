@@ -2047,6 +2047,32 @@ export function attachTooltipListeners(el, getItem, preferAbove = false, showBuy
 // ─────────────────────────────────────────────
 
 /**
+ * Start a newly equipped weapon's attack delay cooldown as if it had just been
+ * used, preventing equip-swapping from bypassing attack cooldowns.
+ */
+export function _triggerEquipWeaponCooldown(memberIndex, equippedSlot, def, now = performance.now()) {
+  if (!def || def.attackType == null) return;
+  const m = party[memberIndex];
+  const clearTimer = (hand) => {
+    if (m?.cooldownTimers?.[hand] != null) {
+      clearTimeout(m.cooldownTimers[hand]);
+      m.cooldownTimers[hand] = null;
+    }
+  };
+  if (equippedSlot === 'bothHands') {
+    lastAttackTimes[`${memberIndex}-left`] = now;
+    clearTimer('left');
+    clearTimer('right');
+  } else if (equippedSlot === 'leftHand') {
+    lastAttackTimes[`${memberIndex}-left`] = now;
+    clearTimer('left');
+  } else if (equippedSlot === 'rightHand') {
+    lastAttackTimes[`${memberIndex}-right`] = now;
+    clearTimer('right');
+  }
+}
+
+/**
  * Core equip logic — moves item at invIndex from inventory into the
  * appropriate equipment slot (handles bothHands and regular slots).
  * Shared by left-click and the context menu.
@@ -2068,6 +2094,7 @@ function _equipItem(memberIndex, invIndex) {
   }
 
   m.inventory[invIndex] = null;
+  let equippedHandSlot = null;
 
   if (item.slot === 'bothHands') {
     // Spells in hands are not real inventory items — exclude from displaced count
@@ -2093,6 +2120,7 @@ function _equipItem(memberIndex, invIndex) {
 
     m.equipment.leftHand = item;
     m.equipment.rightHand = item;
+    equippedHandSlot = 'bothHands';
 
     displaced.forEach((d) => {
       const fi = m.inventory.indexOf(null);
@@ -2143,6 +2171,7 @@ function _equipItem(memberIndex, invIndex) {
     }
 
     m.equipment[targetSlot] = item;
+    equippedHandSlot = targetSlot;
 
     displaced.forEach((d) => {
       const fi = m.inventory.indexOf(null);
@@ -2179,6 +2208,9 @@ function _equipItem(memberIndex, invIndex) {
     }
 
     m.equipment[item.slot] = item;
+    if (item.slot === 'leftHand' || item.slot === 'rightHand') {
+      equippedHandSlot = item.slot;
+    }
 
     displaced.forEach((d) => {
       const fi = m.inventory.indexOf(null);
@@ -2189,6 +2221,10 @@ function _equipItem(memberIndex, invIndex) {
     // Restore it to the inventory so it doesn't disappear.
     m.inventory[invIndex] = item;
     return;
+  }
+
+  if (equippedHandSlot) {
+    _triggerEquipWeaponCooldown(memberIndex, equippedHandSlot, def);
   }
 
   if (item.slot === 'relic') {
@@ -2634,8 +2670,7 @@ function _useTrappersManual(memberIndex, invIndex) {
 }
 
 /**
- * Left-click: equip immediately.
- * Shift+click: quick-give to the next party member.
+ * Left-click: equip immediately (also works while holding Shift to compare).
  * Right-click: handled separately by onInventoryCellContextMenu.
  */
 function onInventoryCellClick(e) {
@@ -2656,26 +2691,6 @@ function onInventoryCellClick(e) {
       }
       return;
     }
-  }
-
-  // Shift + Click:
-  //   - If item is a stack (count > 1), split 1 unit into a new inventory slot.
-  //   - Otherwise keep the old "quick-give to next member" shortcut.
-  if (e.shiftKey) {
-    if (itemCount(item) > 1) {
-      _splitStack(activeCharIndex, invIndex);
-      return;
-    }
-    let nextIdx = (activeCharIndex + 1) % 4;
-    let attempts = 0;
-    while (party[nextIdx].isEmpty && attempts < 4) {
-      nextIdx = (nextIdx + 1) % 4;
-      attempts++;
-    }
-    if (nextIdx !== activeCharIndex) {
-      transferItem(activeCharIndex, nextIdx, invIndex);
-    }
-    return;
   }
 
   const def = getItemDef(item.name);
@@ -5435,7 +5450,7 @@ export function useHand(memberIndex, hand, silent = false) {
   const swipeElement = isCombusting ? 'fire' : primaryElement;
 
   // Play the visual + audio animation regardless of whether a target exists
-  playAction(attackType, hand, memberIndex, swipeElement);
+  playAction(attackType, hand, memberIndex, swipeElement, def);
   if (isSpell || isBuff) _dispatchSpellVFX(attackType, target);
   else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(target, def, ammoDef, memberIndex, swipeElement);
 
@@ -5508,14 +5523,14 @@ export function useHand(memberIndex, hand, silent = false) {
         daTarget = _closestMonsterInFront(maxRange);
         if (daTarget) {
           daResult = attackMonster(daTarget.id, m, def, attackType, ammoDef, !!item?.hq);
-          playAction(attackType, hand, memberIndex, swipeElement);
+          playAction(attackType, hand, memberIndex, swipeElement, def);
           if (isSpell || isBuff) _dispatchSpellVFX(attackType, daTarget);
           else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(daTarget, def, ammoDef, memberIndex, swipeElement);
         }
       } else {
         daTarget = target;
         daResult = attackMonster(target.id, m, def, attackType, ammoDef, !!item?.hq);
-        playAction(attackType, hand, memberIndex, swipeElement);
+        playAction(attackType, hand, memberIndex, swipeElement, def);
         if (isSpell || isBuff) _dispatchSpellVFX(attackType, daTarget);
         else if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(daTarget, def, ammoDef, memberIndex, swipeElement);
       }
@@ -5766,7 +5781,7 @@ export function useWeaponSkill(memberIndex, hand) {
     // `hideAttackAnim` lets a skill replace the weapon's normal swing with its
     // own VFX (e.g. a fire line instead of an arrow).
     if (!ws.hideAttackAnim) {
-      playAction(attackType, hand, memberIndex, swipeElement);
+      playAction(attackType, hand, memberIndex, swipeElement, def);
       if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(strikeTarget, def, ammoDef, memberIndex, swipeElement);
     }
     if (wsSound) playSoundByUrl(wsSound);
