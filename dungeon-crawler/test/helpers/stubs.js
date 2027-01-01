@@ -42,6 +42,8 @@ export const playAnvilSound       = () => {};
 export const playCraftFailSound   = () => {};
 export const playCraftHqSound     = () => {};
 export const playSoundByUrl       = () => Promise.resolve(null);
+export const playWeaponSkillSound = () => {};
+export const resolveWeaponSkillSoundPlan = () => [];
 export const playQuestAudio       = () => Promise.resolve(null);
 export const fadeOutQuestAudio    = () => {};
 export const playSuccessSound     = () => {};

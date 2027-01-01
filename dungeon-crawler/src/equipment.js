@@ -25,7 +25,7 @@ import { isAlchemyModalOpen, addItemToAlchemy, placeTrap, trySmashPropInFront } 
 import { canMelee, resolveSkillMagnitude, resolveSpellMagnitude, calcOnHitChance, calcControlSpellLandChance, CRIT_CHANCE, CRIT_MULTIPLIER, getDexCritChanceBonus, getSpellCritChanceBonus, getPlayerDodgeChance } from './combat-rules.js';
 import { showStanceMenu, getAvailableStances, getEligibleStances, getSpellCooldownMultiplier, getStanceCureHealBonus, hasStanceDoubleAttack, getStanceDef, setStance, getCritChanceBonus } from './stance.js';
 import { playStanceVideo, RECRUITS } from './recruits.js';
-import { playCritSound, playSkillSound, playItemSound, playLevelUpConfirmSound, playInventorySortSound, playActionSound, playSoundByUrl, playRelicSound } from './audio.js';
+import { playCritSound, playSkillSound, playItemSound, playLevelUpConfirmSound, playInventorySortSound, playActionSound, playSoundByUrl, playRelicSound, playWeaponSkillSound } from './audio.js';
 import { addLogEntry } from './battle-log.js';
 import { skillsState } from './skills-state.js';
 import { getNextLevelXP, getCurrentLevelThreshold, hydrateSkill } from './leveling.js';
@@ -5615,8 +5615,6 @@ export function useHand(memberIndex, hand, silent = false) {
 // `${memberIndex}-${hand}-wskill` so the party HUD can read it for the slot
 // indicator. Like all attack cooldowns it is ephemeral (not saved).
 const DEFAULT_WEAPON_SKILL_COOLDOWN_MS = 60000;
-// Played when a (non-spell) weapon skill has no explicit `sound` in its JSON.
-const DEFAULT_WEAPON_SKILL_SOUND = '/sounds/attacks/weapon-skill.mp3';
 
 /** Returns the weaponSkill cooldown key for a member's hand slot. */
 export function weaponSkillCooldownKey(memberIndex, hand) {
@@ -5681,6 +5679,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executePartySpell(m, memberIndex, hand, skillDef);
       return;
     }
@@ -5689,6 +5688,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _enterPartyTargetMode(m, memberIndex, hand, skillDef);
       return;
     }
@@ -5697,6 +5697,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executeAoEDebuffSpell(m, memberIndex, hand, skillDef);
       return;
     }
@@ -5705,6 +5706,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executeLineSpell(m, memberIndex, hand, skillDef);
       return;
     }
@@ -5759,19 +5761,16 @@ export function useWeaponSkill(memberIndex, hand) {
   const relicItem = m.equipment?.relic;
   const relicDef = relicItem ? (relicItem.elementalDamage ? relicItem : getItemDef(relicItem.name)) : null;
   const swipeElement = getPrimaryAttackElement(skillDef, ammoDef, relicDef);
-  // Sound: an explicit `sound` always wins. Otherwise rider-style skills fall
-  // back to the generic weapon-skill sting, while spell-based skills keep the
-  // spell's own native sound (already played by playAction) — no default sting.
-  const wsSound = ws.sound ?? (spellSource ? null : DEFAULT_WEAPON_SKILL_SOUND);
 
   // Spell-based skills cast the spell `ws.hits` times (default 1). Extra casts
   // are staggered by `ws.interHitDelayMs` so each beam visibly fires one after
   // another (each replays the cast animation + sound + VFX), retargeting if the
   // current foe dies mid-volley.
   if (spellSource) {
-    const performCast = (castTarget) => {
+    const casts = Math.max(1, ws.hits ?? 1);
+    const performCast = (castTarget, castIndex) => {
       if (!ws.hideAttackAnim) playAction(attackType, hand, memberIndex, swipeElement);
-      if (wsSound) playSoundByUrl(wsSound);
+      playWeaponSkillSound(def, { hitIndex: castIndex, totalHits: casts, isSpell: true });
       _dispatchSpellVFX(attackType, castTarget);
       if (!castTarget) {
         trySmashPropInFront(wsRange);
@@ -5782,14 +5781,13 @@ export function useWeaponSkill(memberIndex, hand) {
       _logAppliedEffects(m.name, result.monsterName || castTarget.name, result.stunned, result.appliedEffects);
     };
 
-    const casts = Math.max(1, ws.hits ?? 1);
     const interCastDelay = ws.interHitDelayMs ?? 350;
-    performCast(target);
+    performCast(target, 0);
     for (let i = 1; i < casts; i++) {
       setTimeout(() => {
         let t = target;
         if (!t || !t.alive) t = _closestMonsterInFront(wsRange);
-        performCast(t);
+        performCast(t, i);
       }, interCastDelay * i);
     }
     return;
@@ -5798,14 +5796,15 @@ export function useWeaponSkill(memberIndex, hand) {
   // Rider-style skills fire one augmented swing per hit. `ws.hits` > 1 staggers
   // additional swings (greataxe triple-attack, dagger flurry); each plays its
   // own swing animation + sound + VFX and retargets if the current foe dies.
-  const performStrike = (strikeTarget) => {
+  const hits = Math.max(1, ws.hits ?? 1);
+  const performStrike = (strikeTarget, hitIndex) => {
     // `hideAttackAnim` lets a skill replace the weapon's normal swing with its
     // own VFX (e.g. a fire line instead of an arrow).
     if (!ws.hideAttackAnim) {
       playAction(attackType, hand, memberIndex, swipeElement, def);
       if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(strikeTarget, def, ammoDef, memberIndex, swipeElement);
     }
-    if (wsSound) playSoundByUrl(wsSound);
+    playWeaponSkillSound(def, { hitIndex, totalHits: hits, isSpell: false });
     _dispatchWeaponSkillVFX(ws.vfx, strikeTarget);
     if (!strikeTarget) {
       if (!tryHitFrozenMonsterInFront(isRanged ? 4 : 1, attackType)) {
@@ -5818,15 +5817,14 @@ export function useWeaponSkill(memberIndex, hand) {
     _logAppliedEffects(m.name, result.monsterName || strikeTarget.name, result.stunned, result.appliedEffects);
   };
 
-  const hits = Math.max(1, ws.hits ?? 1);
   // Match the double-attack stagger so each swing visually completes first.
   const interHitDelay = attackType === ACTIONS.SHOOT ? 150 : 450;
-  performStrike(target);
+  performStrike(target, 0);
   for (let i = 1; i < hits; i++) {
     setTimeout(() => {
       let t = target;
       if (!t || !t.alive) t = _closestMonsterInFront(isRanged ? 4 : 1);
-      performStrike(t);
+      performStrike(t, i);
     }, interHitDelay * i);
   }
 }

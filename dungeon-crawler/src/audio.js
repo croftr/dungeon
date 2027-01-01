@@ -8,6 +8,7 @@
 import { asset } from './assets.js';
 import { getItemDef, isJewelry } from './items.js';
 import { showNpcSubtitleForAudio, hideNpcSubtitle } from './npc-subtitle.js';
+import { getWeaponSkillTheme } from './weapon-skill-meta.js';
 
 export function prefetchActionSounds() {
   prefetchBuffer(asset('/sounds/actions/swipe.mp3'));
@@ -15,6 +16,22 @@ export function prefetchActionSounds() {
   prefetchBuffer(asset('/sounds/actions/shoot.mp3'));
   prefetchBuffer(asset('/sounds/crit1.mp3'));
   prefetchBuffer(asset('/sounds/actions/jewelary.mp3'));
+  // Pre-warm weapon-skill signature SFX so first right-click has zero decode lag
+  prefetchBuffer(asset('/sounds/attacks/weapon-skill.mp3'));
+  prefetchBuffer(asset('/sounds/elements/fireball.mp3'));
+  prefetchBuffer(asset('/sounds/elements/ice-attack.mp3'));
+  prefetchBuffer(asset('/sounds/elements/lightening.mp3'));
+  prefetchBuffer(asset('/sounds/elements/water.mp3'));
+  prefetchBuffer(asset('/sounds/elements/dark.mp3'));
+  prefetchBuffer(asset('/sounds/actions/inferno.mp3'));
+  prefetchBuffer(asset('/sounds/actions/skills/holy.mp3'));
+  prefetchBuffer(asset('/sounds/actions/skills/render.mp3'));
+  prefetchBuffer(asset('/sounds/actions/skills/haste.mp3'));
+  prefetchBuffer(asset('/sounds/actions/skills/berserk.mp3'));
+  prefetchBuffer(asset('/sounds/prop-hit-ice.mp3'));
+  prefetchBuffer(asset('/sounds/slime-pop.mp3'));
+  prefetchBuffer(asset('/sounds/items/essence.mp3'));
+  prefetchBuffer(asset('/sounds/items/crystal.mp3'));
 }
 
 let audioCtx = null;
@@ -1472,6 +1489,205 @@ export async function playSoundByUrl(url, volume = 0.8, playbackRate = 1) {
     return source; // Return source so we can listen to onended
   } catch (err) {
     console.warn(`[audio] playSoundByUrl failed for ${url}:`, err);
+  }
+}
+
+/**
+ * Play a single audio layer with optional onset offset, duration cap, and
+ * smooth fade-out tail so long elemental clips sound crisp and never drone.
+ */
+async function _playShapedLayer({
+  url,
+  volume = 0.75,
+  playbackRate = 1,
+  offset = 0,
+  maxDuration = null,
+  fadeOutSec = 0.25,
+}) {
+  const buffer = await getBuffer(asset(url));
+  if (!buffer) return null;
+  try {
+    const ctx = getCtx();
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = playbackRate;
+
+    const gainNode = ctx.createGain();
+    const now = ctx.currentTime;
+    gainNode.gain.setValueAtTime(volume, now);
+
+    source.connect(gainNode);
+    gainNode.connect(_getSfxBus());
+
+    const safeOffset = Math.max(0, Math.min(offset, Math.max(0, buffer.duration - 0.05)));
+    source.start(now, safeOffset);
+
+    if (maxDuration != null && maxDuration > 0) {
+      const remainingBufSec = (buffer.duration - safeOffset) / Math.max(0.25, playbackRate);
+      const effectiveDur = Math.min(maxDuration, remainingBufSec);
+      if (effectiveDur > 0.05) {
+        const fade = Math.min(fadeOutSec, effectiveDur * 0.55);
+        const fadeStart = now + Math.max(0.01, effectiveDur - fade);
+        gainNode.gain.setValueAtTime(volume, fadeStart);
+        gainNode.gain.linearRampToValueAtTime(0.0001, now + effectiveDur);
+        source.stop(now + effectiveDur + 0.02);
+      }
+    }
+    return source;
+  } catch (err) {
+    console.warn(`[audio] _playShapedLayer failed for ${url}:`, err);
+    return null;
+  }
+}
+
+/**
+ * Build the layered audio plan for one hit of a weapon skill.
+ *
+ * - Explicit `ws.sound` in item JSON always overrides archetype routing.
+ * - Spell-based skills keep their native spell audio (played by playAction) and
+ *   add a subtle crystalline channel shimmer on hit 0 only.
+ * - Rider/physical skills route by weapon-skill archetype (Fire, Ice, Lightning,
+ *   Water, Holy, Dark, Venom, Drain, Stun, Flurry, Precision, Physical) with
+ *   measured onset offsets, trimmed tails, and pitch-escalating follow-up hits.
+ *
+ * @param {object|null} itemDef
+ * @param {{ hitIndex?: number, totalHits?: number, isSpell?: boolean }} [opts]
+ * @returns {Array<{ url: string, volume: number, playbackRate: number, offset: number, maxDuration: number|null, fadeOutSec: number }>}
+ */
+export function resolveWeaponSkillSoundPlan(itemDef, { hitIndex = 0, totalHits = 1, isSpell = false } = {}) {
+  const ws = itemDef?.weaponSkill;
+  if (!ws) return [];
+
+  const stepRate = (base, step = 0.12) => Number((base * (1 + hitIndex * step)).toFixed(3));
+
+  // 1. Explicit JSON override always wins.
+  if (ws.sound) {
+    return [{
+      url: ws.sound,
+      volume: hitIndex === 0 ? 0.8 : 0.65,
+      playbackRate: stepRate(1.0, 0.11),
+      offset: 0,
+      maxDuration: null,
+      fadeOutSec: 0.25,
+    }];
+  }
+
+  // 2. Spell-based weapon skills keep their native spell sound (from playAction);
+  //    add a light arcane shimmer on the initial cast only.
+  if (isSpell || ws.spell) {
+    if (hitIndex > 0) return [];
+    return [{
+      url: '/sounds/items/crystal.mp3',
+      volume: 0.32,
+      playbackRate: 1.24,
+      offset: 0,
+      maxDuration: 0.85,
+      fadeOutSec: 0.30,
+    }];
+  }
+
+  const theme = getWeaponSkillTheme(itemDef);
+  const category = theme?.category ?? 'physical';
+  const attackType = itemDef?.attackType ?? 'swipe';
+  const isMulti = totalHits > 1 || (ws.hits ?? 1) > 1;
+
+  // Follow-up hits in a multi-hit flurry play tighter, pitch-escalating accents
+  // so 2-hit and 3-hit skills crescendo cleanly instead of stacking long tails.
+  if (hitIndex > 0) {
+    switch (category) {
+      case 'fire':
+        return [{ url: '/sounds/elements/fireball.mp3', volume: 0.56, playbackRate: stepRate(1.08, 0.13), offset: 0.13, maxDuration: 0.72, fadeOutSec: 0.24 }];
+      case 'ice':
+        return [{ url: '/sounds/prop-hit-ice.mp3', volume: 0.56, playbackRate: stepRate(1.08, 0.14), offset: 0, maxDuration: 0.65, fadeOutSec: 0.18 }];
+      case 'lightning':
+        return [{ url: '/sounds/elements/lightening.mp3', volume: 0.56, playbackRate: stepRate(1.12, 0.14), offset: 0.42, maxDuration: 0.65, fadeOutSec: 0.24 }];
+      case 'water':
+        return [{ url: '/sounds/elements/water.mp3', volume: 0.58, playbackRate: stepRate(1.06, 0.12), offset: 0.10, maxDuration: 0.72, fadeOutSec: 0.22 }];
+      case 'holy':
+        return [{ url: '/sounds/items/crystal.mp3', volume: 0.50, playbackRate: stepRate(1.12, 0.14), offset: 0, maxDuration: 0.70, fadeOutSec: 0.24 }];
+      case 'dark':
+        return [{ url: '/sounds/elements/dark.mp3', volume: 0.55, playbackRate: stepRate(1.12, 0.13), offset: 0.05, maxDuration: 0.68, fadeOutSec: 0.24 }];
+      case 'poison':
+        return [{ url: '/sounds/slime-pop.mp3', volume: 0.54, playbackRate: stepRate(0.96, 0.15), offset: 0, maxDuration: 0.62, fadeOutSec: 0.18 }];
+      default:
+        return [{ url: '/sounds/attacks/weapon-skill.mp3', volume: 0.58, playbackRate: stepRate(1.04, 0.14), offset: 0.12, maxDuration: 0.68, fadeOutSec: 0.20 }];
+    }
+  }
+
+  // Primary (hit 0) signature audio per archetype.
+  switch (category) {
+    case 'fire':
+      if (isMulti) {
+        return [{ url: '/sounds/elements/fireball.mp3', volume: 0.74, playbackRate: 1.08, offset: 0.13, maxDuration: 1.15, fadeOutSec: 0.36 }];
+      }
+      return [{ url: '/sounds/actions/inferno.mp3', volume: 0.72, playbackRate: 1.08, offset: 0.10, maxDuration: 1.35, fadeOutSec: 0.40 }];
+
+    case 'ice':
+      return [
+        { url: '/sounds/elements/ice-attack.mp3', volume: 0.68, playbackRate: 1.06, offset: 0.10, maxDuration: 1.25, fadeOutSec: 0.42 },
+        { url: '/sounds/prop-hit-ice.mp3', volume: 0.52, playbackRate: 1.14, offset: 0, maxDuration: 0.65, fadeOutSec: 0.16 },
+      ];
+
+    case 'lightning':
+      return [{ url: '/sounds/elements/lightening.mp3', volume: 0.76, playbackRate: 1.08, offset: 0.40, maxDuration: 1.25, fadeOutSec: 0.42 }];
+
+    case 'water':
+      return [{ url: '/sounds/elements/water.mp3', volume: 0.78, playbackRate: 1.0, offset: 0.09, maxDuration: 1.35, fadeOutSec: 0.35 }];
+
+    case 'holy':
+      return [{ url: '/sounds/actions/skills/holy.mp3', volume: 0.76, playbackRate: 1.04, offset: 0.10, maxDuration: 1.45, fadeOutSec: 0.42 }];
+
+    case 'dark':
+      return [{ url: '/sounds/elements/dark.mp3', volume: 0.74, playbackRate: 1.06, offset: 0.03, maxDuration: 1.35, fadeOutSec: 0.45 }];
+
+    case 'poison':
+      return [
+        { url: '/sounds/slime-pop.mp3', volume: 0.66, playbackRate: 0.88, offset: 0, maxDuration: 0.90, fadeOutSec: 0.25 },
+        { url: '/sounds/items/essence.mp3', volume: 0.54, playbackRate: 1.18, offset: 0, maxDuration: 0.75, fadeOutSec: 0.20 },
+      ];
+
+    case 'drain':
+      return [
+        { url: '/sounds/elements/dark.mp3', volume: 0.64, playbackRate: 1.22, offset: 0.03, maxDuration: 1.20, fadeOutSec: 0.40 },
+        { url: '/sounds/items/essence.mp3', volume: 0.64, playbackRate: 0.78, offset: 0, maxDuration: 0.80, fadeOutSec: 0.25 },
+      ];
+
+    case 'stun':
+      if (attackType === 'shield-bash') {
+        return [
+          { url: '/sounds/actions/shield-block1.mp3', volume: 0.74, playbackRate: 0.86, offset: 0, maxDuration: 1.05, fadeOutSec: 0.30 },
+          { url: '/sounds/actions/skills/rampart.mp3', volume: 0.46, playbackRate: 1.10, offset: 0.05, maxDuration: 1.0, fadeOutSec: 0.35 },
+        ];
+      }
+      return [{ url: '/sounds/actions/skills/render.mp3', volume: 0.72, playbackRate: 0.94, offset: 0, maxDuration: 1.15, fadeOutSec: 0.32 }];
+
+    case 'flurry':
+      if (attackType === 'bash') {
+        return [{ url: '/sounds/actions/skills/berserk.mp3', volume: 0.66, playbackRate: 0.96, offset: 0.24, maxDuration: 1.05, fadeOutSec: 0.32 }];
+      }
+      if (ws.guaranteedCrit) {
+        return [{ url: '/sounds/actions/skills/render.mp3', volume: 0.68, playbackRate: 1.06, offset: 0, maxDuration: 1.0, fadeOutSec: 0.30 }];
+      }
+      return [{ url: '/sounds/actions/skills/haste.mp3', volume: 0.68, playbackRate: 1.02, offset: 0.05, maxDuration: 0.95, fadeOutSec: 0.28 }];
+
+    case 'precision':
+      return [
+        { url: '/sounds/crit1.mp3', volume: 0.74, playbackRate: 1.18, offset: 0.05, maxDuration: 1.10, fadeOutSec: 0.32 },
+        { url: '/sounds/attacks/weapon-skill.mp3', volume: 0.44, playbackRate: 1.24, offset: 0.12, maxDuration: 0.75, fadeOutSec: 0.20 },
+      ];
+
+    default:
+      return [{ url: '/sounds/attacks/weapon-skill.mp3', volume: 0.76, playbackRate: 1.0, offset: 0.12, maxDuration: 0.85, fadeOutSec: 0.22 }];
+  }
+}
+
+/**
+ * Play the archetype-matched audio layers for a weapon skill hit.
+ */
+export function playWeaponSkillSound(itemDef, opts = {}) {
+  const layers = resolveWeaponSkillSoundPlan(itemDef, opts);
+  for (const layer of layers) {
+    _playShapedLayer(layer);
   }
 }
 
