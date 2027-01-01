@@ -27,56 +27,94 @@
 
 <body>
 
-  <!-- ── INTRO / SPLASH OVERLAY ── -->
+  <!-- ── INTRO / TITLE GATE & HALL OF CHAMPIONS OVERLAY ── -->
   <div id="intro-overlay">
+    <!-- Live atmospheric ember, torchlight bloom & mist canvas -->
+    <canvas id="intro-fx-canvas" aria-hidden="true"></canvas>
 
-    <!-- Screen 1: Pre-start (triggers audio context) -->
-    <div id="pre-start-screen">
-      <h1 id="pre-start-title">DUNGEON CRAWLER</h1>
-      <button id="pre-start-btn">New Game</button>
-      <button id="pre-load-btn" style="margin-top: 15px;">Load Game</button>
-    </div>
+    <!-- Screen 1: Unified Painted Title Gate -->
+    <div id="title-gate-screen">
+      <div id="tg-parallax-bg" aria-hidden="true">
+        <img id="tg-gate-image" alt="" />
+      </div>
+      <div class="tg-vignette" aria-hidden="true"></div>
+      <div class="tg-border-frame" aria-hidden="true"></div>
 
-    <!-- New Screen: Load Game (hidden until Load Game clicked on pre-start) -->
-    <div id="load-game-screen"
-      style="display:none; flex-direction:column; align-items:center; justify-content:center; gap: 24px; position:absolute; inset:0; background: #0c0906; z-index:3;">
-      <h2
-        style="color: #e8c87a; font-family: Georgia, serif; font-size: 36px; letter-spacing: 8px; text-transform: uppercase; text-shadow: 0 0 20px rgba(232,200,122,0.4); margin-bottom: 10px;">
-        Load Game</h2>
-      <div id="load-game-list-container"
-        style="text-align: left; width: 600px; max-width: 90%; max-height: 50vh; overflow-y: auto; background: rgba(16, 12, 8, 0.95); padding: 24px; border-radius: 8px; border: 2px solid rgba(232, 200, 122, 0.4); box-shadow: 0 0 40px rgba(0,0,0,0.8);">
-        <div id="load-game-list" class="mm-saves-list"></div>
+      <div class="tg-top-controls">
+        <button type="button" class="intro-sound-btn" id="tg-sound-toggle" aria-label="Toggle sound"></button>
       </div>
-      <button id="load-game-cancel-btn" style="margin-top: 20px;">Back</button>
-    </div>
 
-    <!-- Screen 2: Splash with options (hidden until pre-start clicked) -->
-    <div id="splash-screen" style="display:none">
-      <div id="splash-header">
-        <h1 id="splash-title">DUNGEON CRAWLER</h1>
-        <p id="splash-subtitle">A darkness stirs beneath the swamp…</p>
-      </div>
-      <div id="title-video-panel">
-        <video id="intro-video" muted loop playsinline preload="auto">
-          <source data-src="/videos/Haunted_Swamp_Dungeon.mp4" type="video/mp4">
-        </video>
-      </div>
-      <div id="splash-footer">
-        <div id="difficulty-select">
-          <label class="diff-option"><input type="radio" name="difficulty" value="normal" checked> Normal</label>
-          <label class="diff-option"><input type="radio" name="difficulty" value="hard"> Hard</label>
+      <header class="tg-crest">
+        <span class="tg-eyebrow">Chronicles of the Abyss</span>
+        <h1 class="tg-title">Dungeon Crawler</h1>
+        <svg class="tg-ornament" viewBox="0 0 440 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <line x1="8" y1="9" x2="186" y2="9" stroke="currentColor" stroke-opacity="0.45" stroke-width="1" />
+          <line x1="254" y1="9" x2="432" y2="9" stroke="currentColor" stroke-opacity="0.45" stroke-width="1" />
+          <path d="M196 9 L208 4 L220 9 L208 14 Z" stroke="currentColor" stroke-width="1.1" fill="currentColor" fill-opacity="0.22" />
+          <path d="M220 9 L232 4 L244 9 L232 14 Z" stroke="currentColor" stroke-width="1.1" fill="currentColor" fill-opacity="0.22" />
+          <polygon points="220,1.5 226.5,9 220,16.5 213.5,9" fill="currentColor" />
+          <circle cx="176" cy="9" r="1.8" fill="currentColor" fill-opacity="0.7" />
+          <circle cx="264" cy="9" r="1.8" fill="currentColor" fill-opacity="0.7" />
+        </svg>
+        <p class="tg-subtitle">A darkness stirs beneath the swamp&hellip;</p>
+      </header>
+
+      <div class="tg-dock">
+        <div class="tg-actions">
+          <button type="button" id="pre-start-btn" class="tg-btn tg-btn--primary">New Game</button>
+          <button type="button" id="pre-load-btn" class="tg-btn tg-btn--secondary">
+            <span>Load Game</span>
+            <span id="tg-save-count" class="tg-save-badge"></span>
+          </button>
         </div>
-        <label id="help-toggle-label"><input type="checkbox" id="help-toggle"> Inline Help</label>
-        <button id="start-adventure-btn">Choose Your Party</button>
-        <div id="loading-bar-wrap">
-          <div id="loading-bar-fill"></div>
+
+        <div class="tg-settings-bar">
+          <div class="tg-setting-group">
+            <span class="tg-setting-label">Difficulty</span>
+            <div id="difficulty-select">
+              <label class="tg-diff-pill" title="Balanced challenge for classic exploration">
+                <input type="radio" name="difficulty" value="normal" checked />
+                <span>Normal</span>
+              </label>
+              <label class="tg-diff-pill" title="Harsher enemies and unforgiving depths">
+                <input type="radio" name="difficulty" value="hard" />
+                <span>Hard</span>
+              </label>
+            </div>
+          </div>
+
+          <span class="tg-setting-divider" aria-hidden="true"></span>
+
+          <label class="tg-help-toggle" id="help-toggle-label">
+            <input type="checkbox" id="help-toggle" />
+            <span>Inline Help</span>
+          </label>
         </div>
       </div>
     </div>
 
-    <!-- Screen 3: Character selection (hidden until Start Adventure clicked) -->
-    <div id="char-select-screen" style="display:none"></div>
+    <!-- Screen 1B: Load Chronicle Ledger Modal -->
+    <div id="load-game-screen" role="dialog" aria-modal="true" aria-label="Load Saved Game">
+      <div class="lg-ledger">
+        <span class="hoc-rivet hoc-rivet--tl"></span>
+        <span class="hoc-rivet hoc-rivet--tr"></span>
+        <span class="hoc-rivet hoc-rivet--bl"></span>
+        <span class="hoc-rivet hoc-rivet--br"></span>
+        <div class="lg-header">
+          <h2 class="lg-title">Load Game</h2>
+          <p class="lg-subtitle">Resume a party already deep within the vault</p>
+        </div>
+        <div id="load-game-list-container">
+          <div id="load-game-list" class="mm-saves-list"></div>
+        </div>
+        <div class="lg-footer">
+          <button type="button" id="load-game-cancel-btn" class="tg-btn tg-btn--secondary">Return to Gate</button>
+        </div>
+      </div>
+    </div>
 
+    <!-- Screen 2: Hall of Champions (Party Selection — populated by intro-screens.js) -->
+    <div id="char-select-screen"></div>
   </div>
 
   <!-- ── TRAPPER'S MANUAL VIDEO OVERLAY ── -->

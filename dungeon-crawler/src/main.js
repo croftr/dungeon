@@ -14,21 +14,20 @@ import { initParty, updateParty, party, refreshPartyCards, isMemberAutoAttack, s
 import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, isCritterUnlocked, tickMonsterElementFloorDamage } from './monster.js';
-import { initRecruits, updateRecruitsMeshState, RECRUITS, recruitCharacter } from './recruits.js';
+import { initRecruits, updateRecruitsMeshState } from './recruits.js';
 import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, isCobwebAt, getChestCameraOffset, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
-import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, playThemeTune, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, setElementFloorSound } from './audio.js';
+import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
 import { initMainMenu } from './main-menu.js';
 import { initQuarks, updateQuarks, triggerCaveInDustEffect } from './quarks-intro.js';
 import { showHelpDialog } from './help.js';
-import { consumePendingLoad, applySavePreInit, applySavePostInit, renderSavesList } from './save.js';
+import { consumePendingLoad, applySavePreInit, applySavePostInit } from './save.js';
 import { asset } from './assets.js';
 import { getPendingGltfLoads, onGltfLoadsIdle } from './gltf-loader.js';
 import { initQuests } from './quest.js';
 import { initSlashTrail } from './slash-trail.js';
 import { initEssentiary, getMonsterTier, recordArenaVictory, applyTierScaling } from './essentiary.js';
-import { getSkillExpertise } from './skill-tree.js';
 import { MONSTER_DEFS } from './monster-defs.js';
 import { inst } from './monster-factory.js';
 import { initPostFX, resizePostFX, renderScene } from './postfx.js';
@@ -37,6 +36,7 @@ import { crowRealmMap, CROW_FLOOR_CELLS, CROW_WALL_CELLS } from './levels/crow-r
 import { flameZoneMap, FLAME_ZONE_FLOORS } from './levels/flame-zone/map.js';
 import { iceZoneMap, ICE_ZONE_FLOORS } from './levels/ice-zone/map.js';
 
+import { initIntroScreens, prefetchIntroAssets } from './intro-screens.js';
 import './style.css';
 
 // ─────────────────────────────────────────────
@@ -67,15 +67,7 @@ document.querySelectorAll('img[data-src]').forEach(img => {
   img.src = asset(img.getAttribute('data-src'));
 });
 
-// Only patch+load the intro video immediately (needed during the splash screen progress bar).
-// All other videos are loaded lazily per-level via loadVideosForLevel().
-{
-  const introSrc = document.querySelector('#intro-video source');
-  if (introSrc) {
-    introSrc.src = asset(introSrc.getAttribute('data-src'));
-    document.getElementById('intro-video')?.load();
-  }
-}
+// All level videos are loaded lazily per-level via loadVideosForLevel().
 
 
 // Map of level number → video element IDs to preload when entering that level
@@ -117,56 +109,8 @@ loadVideosForLevel(0);
 // Pre-fetch back1.mp3 raw bytes now — no AudioContext needed.
 // By the time the user clicks, the bytes are cached and decodeAudioData is near-instant.
 const _audioPreload = prefetchBuffer(asset('/sounds/back1.mp3'));
-
-const _themeTunePreload = prefetchBuffer(asset('/sounds/backing/theme-tune.mp3'));
-prefetchBuffer(asset('/sounds/browse-member.mp3'));
-prefetchBuffer(asset('/sounds/select-member.mp3'));
-prefetchBuffer(asset('/sounds/party-confirmed.mp3'));
+prefetchIntroAssets();
 prefetchActionSounds();
-
-// Autoplay the side video as soon as it can play.
-{
-  const _sideVid = document.getElementById('intro-video');
-  if (_sideVid) {
-    _sideVid.addEventListener('canplay', () => _sideVid.play().catch(() => { }), { once: true });
-  }
-}
-
-// Disable "Start Adventure" until the theme tune is pre-fetched.
-// The button also must not appear until all other splash elements have animated in
-// (last element: delay 3s + duration 0.8s = 3.8s after splash shown).
-let _splashShownAt = 0;  // timestamp set when splash screen becomes visible
-let _themeLoaded = false;
-
-{
-  const BTN_REVEAL_DELAY = 4300; // ms after splash shown before button appears
-  const _startBtn = document.getElementById('start-adventure-btn');
-  const _barWrap = document.getElementById('loading-bar-wrap');
-
-  function _revealStartBtn() {
-    if (!_startBtn) return;
-    _startBtn.style.opacity = '';
-    _startBtn.style.animation = '';
-    _startBtn.style.pointerEvents = '';
-    if (_barWrap) _barWrap.style.opacity = '0';
-  }
-
-  if (_startBtn) {
-    // Hide completely — no disabled state, no placeholder text
-    _startBtn.style.opacity = '0';
-    _startBtn.style.animation = 'none';
-    _startBtn.style.pointerEvents = 'none';
-    _themeTunePreload.then(() => {
-      _themeLoaded = true;
-      if (_splashShownAt) {
-        // Splash already visible — schedule reveal for the right moment
-        const elapsed = Date.now() - _splashShownAt;
-        setTimeout(_revealStartBtn, Math.max(0, BTN_REVEAL_DELAY - elapsed));
-      }
-      // If splash not shown yet, the preStartBtn handler will schedule the reveal
-    });
-  }
-}
 
 const canvas = document.getElementById('renderer-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -846,24 +790,10 @@ function animate(now) {
 animate(performance.now());
 
 // ─────────────────────────────────────────────
-//  INTRO FLOW (pre-start → splash → character select → dungeon)
+//  INTRO FLOW (Title Gate → Hall of Champions → Dungeon)
 // ─────────────────────────────────────────────
 const introOverlay = document.getElementById('intro-overlay');
-const preStartScreen = document.getElementById('pre-start-screen');
-const splashScreen = document.getElementById('splash-screen');
-const charSelectScreen = document.getElementById('char-select-screen');
-const introVideo = document.getElementById('intro-video');
-const preStartBtn = document.getElementById('pre-start-btn');
-const preLoadBtn = document.getElementById('pre-load-btn');
-const loadGameScreen = document.getElementById('load-game-screen');
-const loadGameCancelBtn = document.getElementById('load-game-cancel-btn');
-const startBtn = document.getElementById('start-adventure-btn');
-
-function _readStartOptions() {
-  const diffRadio = document.querySelector('input[name="difficulty"]:checked');
-  window.easyMode = diffRadio ? diffRadio.value === 'normal' : true;
-  window.helpEnabled = document.getElementById('help-toggle')?.checked ?? true;
-}
+let _introController = null;
 
 function playCaveInOpeningSequence(onComplete) {
   prefetchBuffer(asset('/sounds/fall-land.mp3'));
@@ -1022,6 +952,10 @@ function finishIntro({ suppressHelp = false, skipCaveIn = suppressHelp } = {}) {
   introOverlay.style.opacity = '0';
 
   const cleanupIntroOverlay = () => {
+    if (_introController) {
+      _introController.destroy();
+      _introController = null;
+    }
     introOverlay.querySelectorAll('video').forEach(v => {
       v.pause();
       v.removeAttribute('src');
@@ -1058,317 +992,9 @@ function finishIntro({ suppressHelp = false, skipCaveIn = suppressHelp } = {}) {
   }
 }
 
-// ── Screen 1 → Screen 2: Pre-start triggers audio, shows splash ──
-if (preStartBtn) {
-  preStartBtn.addEventListener('click', async () => {
-    await handleFirstInteraction();
-    preStartScreen.style.display = 'none';
-    splashScreen.style.display = 'flex';
-    introVideo.play().catch(() => { });
-    _splashShownAt = Date.now();
-    if (_themeLoaded) {
-      // Theme already ready — schedule the button reveal from now
-      const startBtn = document.getElementById('start-adventure-btn');
-      const barWrap = document.getElementById('loading-bar-wrap');
-      setTimeout(() => {
-        if (startBtn) {
-          startBtn.style.opacity = '';
-          startBtn.style.animation = '';
-          startBtn.style.pointerEvents = '';
-        }
-        if (barWrap) barWrap.style.opacity = '0';
-      }, 4300);
-    }
-  });
-}
-
-// ── Screen 1 → Load Game Screen ──
-if (preLoadBtn) {
-  preLoadBtn.addEventListener('click', async () => {
-    await handleFirstInteraction();
-    preStartScreen.style.display = 'none';
-    loadGameScreen.style.display = 'flex';
-    renderSavesList('#load-game-list', { requireConfirmOnLoad: false });
-  });
-}
-
-if (loadGameCancelBtn) {
-  loadGameCancelBtn.addEventListener('click', () => {
-    loadGameScreen.style.display = 'none';
-    preStartScreen.style.display = 'flex';
-  });
-}
-
-// ── Screen 2 Options Sound ──
-document.querySelectorAll('#difficulty-select input, #help-toggle').forEach(el => {
-  el.addEventListener('change', () => {
-    playSoundByUrl(asset('/sounds/browse-member.mp3'), 0.4);
-  });
-});
-
-// ── Screen 2 → Screen 3: Splash submits options, shows character select ──
-if (startBtn) {
-  startBtn.addEventListener('click', () => {
-    playSoundByUrl(asset('/sounds/party-confirmed.mp3'), 0.5);
-    _readStartOptions();
-    splashScreen.style.display = 'none';
-    introVideo.pause();
-    showCharacterSelection();
-  });
-}
-
-// ── Character Selection Screen ──
-function showCharacterSelection() {
-  charSelectScreen.style.display = 'flex';
-
-  const selectedIds = new Set();
-  let activeRecruitId = null;
-
-  function getVideoSrc(imagePath) {
-    const filename = imagePath.split('/').pop();
-    const base = filename.replace(/\.(png|jpg|jpeg|webp)$/i, '').replace(/_head$/, '');
-    return asset(`/heros/${base}_full.mp4`);
-  }
-
-  function miniCardHTML(r) {
-    return `
-      <div class="cs-mini-card" data-recruit-id="${r.id}">
-        <img class="cs-mini-portrait" crossorigin="anonymous" src="${asset(r.image)}" alt="${r.name}" />
-      </div>
-    `;
-  }
-
-  function detailHTML(r) {
-    const isSelected = selectedIds.has(r.id);
-    const full = selectedIds.size >= 4;
-    const canAdd = !isSelected && full;
-    const expertise = getSkillExpertise(r.skillTree);
-    const jobIcon = asset(`/skills/jobs/${r.job.toLowerCase().replace(/\s+/g, '-')}.webp`);
-    const raceKey = r.race.toLowerCase().includes('elf') ? 'elf' : r.race.toLowerCase();
-    const raceIcon = asset(`/skills/race/${raceKey}.webp`);
-    const stats = [
-      { label: 'STR', val: r.stats.strength },
-      { label: 'DEX', val: r.stats.dexterity },
-      { label: 'VIT', val: r.stats.vitality },
-      { label: 'INT', val: r.stats.intelligence },
-      { label: 'RES', val: r.stats.resilience },
-    ];
-    return `
-      <div class="cs-detail-hero-header">
-        <div class="cs-detail-name">${r.name}</div>
-        <div class="cs-detail-class">${r.race} - ${r.job}</div>
-      </div>
-
-      ${r.bio ? `<p class="cs-detail-bio">${r.bio}</p>` : ''}
-
-      <div class="cs-detail-stats">
-        ${stats.map(s => `
-          <div class="cs-detail-stat-col">
-            <div class="cs-detail-stat-label">${s.label}</div>
-            <div class="cs-detail-stat-number">${s.val}</div>
-          </div>
-        `).join('')}
-      </div>
-
-      <div class="cs-highlight-header">Highlight Features</div>
-      <div class="cs-highlight-row">
-        <div class="cs-highlight-badge">
-          <img class="cs-highlight-icon-img" src="${jobIcon}" alt="${r.job}" />
-          <div class="cs-highlight-badge-value">${r.job}</div>
-        </div>
-        <div class="cs-highlight-badge">
-          <img class="cs-highlight-icon-img" src="${raceIcon}" alt="${r.race}" />
-          <div class="cs-highlight-badge-value">${r.race}</div>
-        </div>
-        ${expertise.entries.length === 1 ? `
-        <div class="cs-highlight-badge">
-          ${expertise.entries[0].icon
-          ? `<img class="cs-highlight-icon-img" src="${asset(expertise.entries[0].icon)}" alt="" />`
-          : `<div class="cs-highlight-icon">&#10022;</div>`}
-          <div class="cs-highlight-badge-value">${expertise.entries[0].name}</div>
-        </div>` : ''}
-      </div>
-      ${expertise.entries.length > 1 ? `
-      <div class="cs-highlight-row cs-highlight-row--expertise">
-        ${expertise.entries.map(e => `
-        <div class="cs-highlight-badge">
-          ${e.icon ? `<img class="cs-highlight-icon-img" src="${asset(e.icon)}" alt="" />` : ''}
-          <div class="cs-highlight-badge-value">${e.name}</div>
-        </div>`).join('')}
-      </div>` : ''}
-
-      <div class="cs-detail-actions">
-        <button class="cs-detail-recruit-btn ${isSelected ? 'is-selected' : ''} ${canAdd ? 'is-full' : ''}"
-                data-detail-btn="${r.id}">
-          ${isSelected ? '&#10003; Remove from Party' : 'Add to Party'}
-        </button>
-      </div>
-    `;
-  }
-
-  charSelectScreen.innerHTML = `
-    <div class="cs-layout">
-      <div class="cs-body">
-        <div class="cs-roster-col">
-          <div class="cs-mini-grid">
-            ${RECRUITS.map(miniCardHTML).join('')}
-          </div>
-        </div>
-        
-        <div class="cs-center-col" id="cs-video-container">
-          <div class="cs-title-overlay">
-            <h2 class="char-select-title">Choose Your Party</h2>
-            <p class="char-select-subtitle">Select four heroes — front row fights, back row supports</p>
-            <button id="quick-pick-btn" class="cs-quick-pick-btn">Quick Pick</button>
-          </div>
-          <video class="cs-detail-video" id="cs-main-video" autoplay loop muted playsinline style="display:none;"></video>
-          <div class="cs-detail-empty" id="cs-empty-state">
-            <video class="cs-detail-bg-video" autoplay loop muted playsinline>
-              <source src="${asset('/videos/Haunted_Swamp_Dungeon.mp4')}" type="video/mp4" />
-            </video>
-            <div class="cs-detail-empty-prompt">
-              <span class="cs-detail-empty-icon">⚔</span>
-              Select a hero to view details
-            </div>
-          </div>
-        </div>
-
-        <div class="cs-right-col" id="cs-right-panel">
-          <div class="cs-detail-info" id="cs-info-container">
-            <!-- Hero details will be injected here -->
-          </div>
-          
-          <div class="cs-party-corner" id="cs-party-corner">
-            <div class="cs-corner-header">
-              <div class="cs-party-hint" id="cs-party-hint">Select 4 heroes<br>to begin</div>
-            </div>
-            <div class="cs-corner-cards">
-              <div class="cs-corner-card" data-slot="0"><span class="cs-corner-empty-icon">+</span></div>
-              <div class="cs-corner-card" data-slot="1"><span class="cs-corner-empty-icon">+</span></div>
-              <div class="cs-corner-card" data-slot="2"><span class="cs-corner-empty-icon">+</span></div>
-              <div class="cs-corner-card" data-slot="3"><span class="cs-corner-empty-icon">+</span></div>
-            </div>
-            <button id="begin-adventure-btn">Enter Dungeon</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  const miniCards = charSelectScreen.querySelectorAll('.cs-mini-card');
-  const rightPanel = charSelectScreen.querySelector('#cs-right-panel');
-  const infoContainer = charSelectScreen.querySelector('#cs-info-container');
-  const mainVideo = charSelectScreen.querySelector('#cs-main-video');
-  const emptyState = charSelectScreen.querySelector('#cs-empty-state');
-  const cornerCards = charSelectScreen.querySelectorAll('.cs-corner-card');
-  const beginBtn = charSelectScreen.querySelector('#begin-adventure-btn');
-  const quickPickBtn = charSelectScreen.querySelector('#quick-pick-btn');
-
-  function renderDetail(recruitId) {
-    activeRecruitId = recruitId;
-    const r = RECRUITS.find(x => x.id === recruitId);
-    if (!r) return;
-
-    // Update Video
-    emptyState.style.display = 'none';
-    mainVideo.style.display = 'block';
-    const newSrc = getVideoSrc(r.image);
-    // Only update if source changed to avoid flicker
-    if (mainVideo.getAttribute('src') !== newSrc) {
-      // Create a new source element
-      mainVideo.innerHTML = `<source src="${newSrc}" type="video/mp4" />`;
-      mainVideo.load();
-      mainVideo.play().catch(e => console.warn('Hero video autoplay prevented', e));
-    }
-
-    // Update Info
-    infoContainer.style.display = 'flex';
-    infoContainer.innerHTML = detailHTML(r);
-
-    miniCards.forEach(c =>
-      c.classList.toggle('cc-active-view', c.dataset.recruitId === recruitId)
-    );
-
-    infoContainer.querySelector('[data-detail-btn]').addEventListener('click', () => {
-      playSoundByUrl(asset('/sounds/select-member.mp3'), 0.4);
-      toggleSelection(recruitId);
-    });
-  }
-
-  function toggleSelection(id) {
-    if (selectedIds.has(id)) {
-      selectedIds.delete(id);
-    } else if (selectedIds.size < 4) {
-      selectedIds.add(id);
-    }
-    updateUI();
-    if (activeRecruitId === id) renderDetail(id);
-  }
-
-  function updateUI() {
-    const full = selectedIds.size >= 4;
-
-    miniCards.forEach(card => {
-      const id = card.dataset.recruitId;
-      const isSelected = selectedIds.has(id);
-      card.classList.toggle('cc-selected', isSelected);
-      card.classList.toggle('cc-disabled', full && !isSelected);
-    });
-
-    const selectedArr = [...selectedIds];
-    cornerCards.forEach((card, i) => {
-      if (i < selectedArr.length) {
-        const r = RECRUITS.find(x => x.id === selectedArr[i]);
-        card.innerHTML = `<img crossorigin="anonymous" src="${asset(r.image)}" alt="${r.name}" /><span class="cs-corner-name">${r.name}</span>`;
-        card.classList.add('cs-slot-filled');
-      } else {
-        card.innerHTML = '<span class="cs-corner-empty-icon">+</span>';
-        card.classList.remove('cs-slot-filled');
-      }
-    });
-
-    const hint = charSelectScreen.querySelector('#cs-party-hint');
-    if (hint) {
-      const remaining = 4 - selectedIds.size;
-      if (full) {
-        hint.innerHTML = 'Party ready!';
-      } else {
-        hint.innerHTML = `${remaining} more hero slot${remaining !== 1 ? 's' : ''}!`;
-      }
-    }
-
-    beginBtn.classList.toggle('ready', full);
-    beginBtn.disabled = !full;
-  }
-
-  miniCards.forEach(card => {
-    card.addEventListener('click', () => {
-      playSoundByUrl(asset('/sounds/browse-member.mp3'), 0.4);
-      renderDetail(card.dataset.recruitId);
-    });
-  });
-
-  if (quickPickBtn) {
-    quickPickBtn.addEventListener('click', () => {
-      playSoundByUrl(asset('/sounds/party-confirmed.mp3'), 0.5);
-      selectedIds.clear();
-      // Paladin (recruit_2), Wardancer (recruit_7), White Mage (recruit_8), Wood Elf (recruit_1)
-      const ids = ['recruit_2', 'recruit_7', 'recruit_8', 'recruit_1'];
-      ids.forEach(id => selectedIds.add(id));
-      updateUI();
-      renderDetail('recruit_2');
-    });
-  }
-
-  beginBtn.addEventListener('click', () => {
-    if (selectedIds.size !== 4) return;
-    playSoundByUrl(asset('/sounds/party-confirmed.mp3'), 0.5);
-    for (const id of selectedIds) {
-      const r = RECRUITS.find(x => x.id === id);
-      if (r) recruitCharacter(r);
-    }
-
-    finishIntro();
+if (!_pendingSave) {
+  _introController = initIntroScreens({
+    onEnterDungeon: () => finishIntro(),
   });
 }
 
@@ -2913,13 +2539,6 @@ function finishCrystalShrineRedBlueVideo() {
 
 if (skipCrystalShrineRedBlueBtn) skipCrystalShrineRedBlueBtn.addEventListener('click', (e) => { e.stopPropagation(); finishCrystalShrineRedBlueVideo(); });
 if (crystalShrineRedBlueVideo) crystalShrineRedBlueVideo.addEventListener('ended', finishCrystalShrineRedBlueVideo);
-
-function handleFirstInteraction() {
-  window.removeEventListener('mousedown', handleFirstInteraction);
-  window.removeEventListener('click', handleFirstInteraction);
-  window.removeEventListener('keydown', handleFirstInteraction);
-  return playThemeTune();
-}
 
 // ─────────────────────────────────────────────
 //  LEVEL LOADING

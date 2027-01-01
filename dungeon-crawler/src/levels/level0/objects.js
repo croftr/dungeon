@@ -33,7 +33,8 @@ export function spawnLevel0Objects(ctx) {
     // ── Starter Stash in the starter room ─────────────────────────────────────────────
     // Always starts empty; items the player adds/removes are persisted via
     // snapshotStarterStash / _persistedStarterStashItems (see objects.js).
-    const starterStashItems = [];
+    // Dev builds only: 10,000 gold for testing (remove this line to start empty in dev too).
+    const starterStashItems = import.meta.env.DEV ? [{ name: 'Gold Coins', quantity: 10000 }] : [];
     addChest(group, loader, 13.4, 10, Math.PI / 2, -0.1, starterStashItems, asset('/items/containers/stash.glb'), true, 0, 'Stash');
 
     // ── TEMPORARY TEST WARP BUTTON — east wall right beside Starter Stash ────

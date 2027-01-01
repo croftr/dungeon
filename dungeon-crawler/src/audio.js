@@ -2041,10 +2041,36 @@ export function setMusicDucking(ducked, fadeSec = 0.5, factor = 0.12) {
   _rampMusicBus(fadeSec);
 }
 
-// ── Title screen theme tune ──────────────────────────────────────────────────
+// ── Title screen theme tune & subterranean gate ambience ────────────────────
 let _themeTuneSource = null;
 let _themeTuneGain = null;
 let _themeTunePending = false;
+let _introAmbSource = null;
+let _introAmbGain = null;
+let _introAmbPending = false;
+let _introMuted = false;
+
+export function isIntroAudioMuted() {
+  return _introMuted;
+}
+
+export function setIntroAudioMuted(muted) {
+  _introMuted = !!muted;
+  try {
+    const ctx = getCtx();
+    const now = ctx.currentTime;
+    if (_themeTuneGain) {
+      _themeTuneGain.gain.cancelScheduledValues(now);
+      _themeTuneGain.gain.setValueAtTime(_themeTuneGain.gain.value, now);
+      _themeTuneGain.gain.linearRampToValueAtTime(_introMuted ? 0 : 0.32, now + 0.35);
+    }
+    if (_introAmbGain) {
+      _introAmbGain.gain.cancelScheduledValues(now);
+      _introAmbGain.gain.setValueAtTime(_introAmbGain.gain.value, now);
+      _introAmbGain.gain.linearRampToValueAtTime(_introMuted ? 0 : 0.24, now + 0.35);
+    }
+  } catch (_) {}
+}
 
 export async function playThemeTune() {
   if (_themeTuneSource || _themeTunePending) return;
@@ -2070,7 +2096,7 @@ export async function playThemeTune() {
     source.loop = true;
     const gainNode = ctx.createGain();
     gainNode.gain.setValueAtTime(0, ctx.currentTime);
-    gainNode.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 2);
+    gainNode.gain.linearRampToValueAtTime(_introMuted ? 0 : 0.32, ctx.currentTime + 2.2);
     source.connect(gainNode);
     gainNode.connect(_getMusicBus());
     source.start(0);
@@ -2081,15 +2107,63 @@ export async function playThemeTune() {
   }
 }
 
+export async function startIntroAmbience() {
+  if (_introAmbSource || _introAmbPending) return;
+  _introAmbPending = true;
+  getCtx();
+  const url = asset('/sounds/intro/gate-ambience.mp3');
+  const buffer = await getBuffer(url);
+  _introAmbPending = false;
+  if (!buffer) return;
+  try {
+    const ctx = getCtx();
+    if (_introAmbSource) {
+      try { _introAmbSource.stop(); } catch (_) {}
+      _introAmbSource = null;
+      _introAmbGain = null;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gainNode = ctx.createGain();
+    gainNode.gain.setValueAtTime(0, ctx.currentTime);
+    gainNode.gain.linearRampToValueAtTime(_introMuted ? 0 : 0.24, ctx.currentTime + 1.8);
+    source.connect(gainNode);
+    gainNode.connect(_getSfxBus());
+    source.start(0);
+    _introAmbSource = source;
+    _introAmbGain = gainNode;
+  } catch (err) {
+    console.warn('[audio] startIntroAmbience failed:', err);
+  }
+}
+
 export function fadeOutThemeTune(durationMs) {
-  if (!_themeTuneGain || !_themeTuneSource) return;
-  const ctx = getCtx();
-  const durationS = durationMs / 1000;
-  _themeTuneGain.gain.linearRampToValueAtTime(0, ctx.currentTime + durationS);
-  const src = _themeTuneSource;
-  _themeTuneSource = null;
-  _themeTuneGain = null;
-  setTimeout(() => { try { src.stop(); } catch (_) {} }, durationMs + 100);
+  const durationS = Math.max(0.05, durationMs / 1000);
+  if (_themeTuneGain && _themeTuneSource) {
+    try {
+      const ctx = getCtx();
+      _themeTuneGain.gain.cancelScheduledValues(ctx.currentTime);
+      _themeTuneGain.gain.setValueAtTime(_themeTuneGain.gain.value, ctx.currentTime);
+      _themeTuneGain.gain.linearRampToValueAtTime(0, ctx.currentTime + durationS);
+    } catch (_) {}
+    const src = _themeTuneSource;
+    _themeTuneSource = null;
+    _themeTuneGain = null;
+    setTimeout(() => { try { src.stop(); } catch (_) {} }, durationMs + 100);
+  }
+  if (_introAmbGain && _introAmbSource) {
+    try {
+      const ctx = getCtx();
+      _introAmbGain.gain.cancelScheduledValues(ctx.currentTime);
+      _introAmbGain.gain.setValueAtTime(_introAmbGain.gain.value, ctx.currentTime);
+      _introAmbGain.gain.linearRampToValueAtTime(0, ctx.currentTime + durationS);
+    } catch (_) {}
+    const src = _introAmbSource;
+    _introAmbSource = null;
+    _introAmbGain = null;
+    setTimeout(() => { try { src.stop(); } catch (_) {} }, durationMs + 100);
+  }
 }
 
 export async function playInventorySortSound() {
