@@ -273,7 +273,7 @@ export function playAction(attackType, hand = 'left', memberIndex = 0, elementId
 
   // Shield bash — chunky bottom-up trail
   if (attackType === ACTIONS.SHIELD_BASH) {
-    playShieldTrail(hand, memberIndex, opts);
+    playShieldTrail(hand, memberIndex, opts, weaponDef);
     return;
   }
 

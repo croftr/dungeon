@@ -144,7 +144,8 @@ export function playSlashTrail(hand = 'left', memberIndex = 0, colorHex = null, 
  * @param {'left'|'right'} hand
  * @param {number} memberIndex — party member index (0-3); right column (1,3) mirrors the arc
  * @param {object|null} [opts] — optional weapon-skill empowerment options
+ * @param {object|null} [weaponDef] — shield item definition (used for `shieldShape`)
  */
-export function playShieldTrail(hand = 'left', memberIndex = 0, opts = null) {
-  playShieldBash(hand, memberIndex, opts);
+export function playShieldTrail(hand = 'left', memberIndex = 0, opts = null, weaponDef = null) {
+  playShieldBash(hand, memberIndex, opts, weaponDef);
 }

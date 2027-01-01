@@ -1208,6 +1208,27 @@ export function initObjects(scene, camera) {
         _clickRaycaster.setFromCamera(_clickMouse, camera);
         const intersects = _clickRaycaster.intersectObjects(interactables, false);
 
+        // Closed door / gate: if it is the nearest thing under the cursor, tell the player it won't budge.
+        {
+            const prevFar = _clickRaycaster.far;
+            _clickRaycaster.far = 6;
+            let gateDist = Infinity, gate = null;
+            for (const p of objects) {
+                if (p.name !== 'Portcullis' || p.isOpen || !p.mesh || p.noLockedFeedback) continue;
+                const h = _clickRaycaster.intersectObject(p.mesh, true)[0];
+                if (h && h.distance < gateDist) { gateDist = h.distance; gate = p; }
+            }
+            _clickRaycaster.far = prevFar;
+            if (gate && gateDist < (intersects[0]?.distance ?? Infinity)) {
+                playSoundByUrl(asset('/sounds/actions/key-lock.mp3'), 0.6);
+                const noun = gate.isBossGate ? 'gate' : (gate.isDoor ? 'door' : 'gate');
+                showMessage(gate.isBossGate
+                    ? 'The massive gate is sealed shut. Something must open it from elsewhere.'
+                    : `The ${noun} is locked. There must be another way to open it.`);
+                return;
+            }
+        }
+
         for (let hit of intersects) {
             let obj = hit.object;
             if (obj.userData.isButton) {
@@ -4580,6 +4601,7 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false, opt
         z: row * CELL,
         isOpen: startOpen,
         isBossGate,
+        isDoor: Boolean(opts.fitDoorway),
         closedY,
         openY,
     };

@@ -73,6 +73,7 @@ export function spawnLevel0Objects(ctx) {
 
     // ── Starter gate (portcullis) — closed until party is confirmed ───────────
     const starterGate = addPortcullis(group, loader, 8, 13, Math.PI / 2, starterGateOpened);
+    starterGate.noLockedFeedback = true; // no "locked" click message/sound on this gate
     setStarterGate(starterGate);
 
     // ── Threshold mist & flanking wall torches over black wall (col 6, row 13) ─

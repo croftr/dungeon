@@ -14,6 +14,9 @@ export function prefetchActionSounds() {
   prefetchBuffer(asset('/sounds/actions/swipe.mp3'));
   prefetchBuffer(asset('/sounds/actions/bash.mp3'));
   prefetchBuffer(asset('/sounds/actions/shoot.mp3'));
+  for (const url of _SHIELD_BLOCK_SOUNDS) {
+    prefetchBuffer(asset(url));
+  }
   prefetchBuffer(asset('/sounds/crit1.mp3'));
   prefetchBuffer(asset('/sounds/actions/jewelary.mp3'));
   // Pre-warm weapon-skill signature SFX so first right-click has zero decode lag
@@ -32,6 +35,7 @@ export function prefetchActionSounds() {
   prefetchBuffer(asset('/sounds/slime-pop.mp3'));
   prefetchBuffer(asset('/sounds/items/essence.mp3'));
   prefetchBuffer(asset('/sounds/items/crystal.mp3'));
+  prefetchBuffer(asset('/sounds/actions/poison-tick.mp3'));
 }
 
 let audioCtx = null;
@@ -458,6 +462,31 @@ export async function playPartyHitSound() {
   }
 }
 
+export async function playPoisonDamageSound() {
+  const buffer = await getBuffer(asset('/sounds/actions/poison-tick.mp3'));
+  if (!buffer) return;
+
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 0.94 + Math.random() * 0.12;
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = 0.4;
+
+    source.connect(gainNode);
+    gainNode.connect(_getSfxBus());
+
+    source.start(0);
+  } catch (err) {
+    console.warn('[audio] playPoisonDamageSound failed:', err);
+  }
+}
+
 export function playMissSound(volume = 0.18) {
   try {
     const ctx = getCtx();
@@ -492,17 +521,16 @@ export function playMissSound(volume = 0.18) {
 
 const _SHIELD_BLOCK_SOUNDS = [
   '/sounds/actions/shield-block.mp3',
-  '/sounds/actions/shield-block1.mp3',
-  '/sounds/actions/shield-block 3.mp3',
 ];
 
-export async function playShieldBlockSound() {
+export async function playShieldBlockSound(delaySec = 0) {
   const url = _SHIELD_BLOCK_SOUNDS[Math.floor(Math.random() * _SHIELD_BLOCK_SOUNDS.length)];
+  const ctx = getCtx();
+  const targetTime = ctx.currentTime + Math.max(0, delaySec);
   const buffer = await getBuffer(asset(url));
   if (!buffer) return;
 
   try {
-    const ctx = getCtx();
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = 0.93 + Math.random() * 0.14;
@@ -513,7 +541,7 @@ export async function playShieldBlockSound() {
     source.connect(gainNode);
     gainNode.connect(_getSfxBus());
 
-    source.start(0);
+    source.start(Math.max(ctx.currentTime, targetTime));
   } catch (err) {
     console.warn('[audio] playShieldBlockSound failed:', err);
   }

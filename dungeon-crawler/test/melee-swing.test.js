@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import WEAPONS from '../src/data/items/weapons.json';
-import { initSwordSwing, playSwordSwing, playShieldBash, resolveMeleeArchetype } from '../src/sword-swing.js';
+import SHIELDS from '../src/data/items/shields.json';
+import {
+  initSwordSwing,
+  playSwordSwing,
+  playShieldBash,
+  resolveMeleeArchetype,
+  resolveShieldShape,
+} from '../src/sword-swing.js';
 import { tweenGroup } from '../src/player.js';
 
 describe('melee weapon archetype resolution and 3D swing lifecycle', () => {
@@ -90,6 +97,47 @@ describe('melee weapon archetype resolution and 3D swing lifecycle', () => {
     });
 
     now += 800;
+    tweenGroup.update(now);
+
+    const visibleChildren = camera.children.filter((c) => c.visible);
+    expect(visibleChildren.length).toBe(0);
+  });
+
+  it('defines shieldShape on every shield item and resolves round vs kite meshes for bash', () => {
+    for (const shield of SHIELDS) {
+      expect(['round', 'kite']).toContain(shield.shieldShape);
+    }
+
+    const roundShield = SHIELDS.find((s) => s.name === 'Wooden Shield');
+    const kiteShield = SHIELDS.find((s) => s.name === "Warden's Shield");
+    expect(resolveShieldShape(roundShield)).toBe('round');
+    expect(resolveShieldShape(kiteShield)).toBe('kite');
+    expect(resolveShieldShape(null)).toBe('kite');
+
+    const camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 100);
+    initSwordSwing(camera);
+
+    // Helper: find the single visible model index inside the first visible weapon root group
+    const getVisibleModelIndex = () => {
+      const activeRoot = camera.children.find((c) => c.isGroup && c.visible);
+      if (!activeRoot) return -1;
+      return activeRoot.children.findIndex((child) => child.visible);
+    };
+
+    let now = performance.now();
+
+    // Bash with kite shield vs round shield should activate two different model indices
+    playShieldBash('left', 0, null, kiteShield);
+    const kiteModelIdx = getVisibleModelIndex();
+    now += 600;
+    tweenGroup.update(now);
+
+    playShieldBash('left', 0, null, roundShield);
+    const roundModelIdx = getVisibleModelIndex();
+    expect(kiteModelIdx).toBeGreaterThanOrEqual(0);
+    expect(roundModelIdx).toBeGreaterThanOrEqual(0);
+    expect(roundModelIdx).not.toBe(kiteModelIdx);
+    now += 600;
     tweenGroup.update(now);
 
     const visibleChildren = camera.children.filter((c) => c.visible);

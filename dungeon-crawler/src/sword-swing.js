@@ -66,6 +66,16 @@ export function resolveMeleeArchetype(weaponDef = null, attackType = 'swipe') {
 }
 
 /**
+ * Resolve a shield definition to its 3D mesh shape ('round' | 'kite').
+ * Defaults to 'kite' when unspecified.
+ * @param {object|null} shieldDef
+ * @returns {'round'|'kite'}
+ */
+export function resolveShieldShape(shieldDef = null) {
+  return shieldDef?.shieldShape === 'round' ? 'round' : 'kite';
+}
+
+/**
  * Alpha-gradient smear texture for the weapon-attached motion ribbon:
  *   u = 0 (oldest tail) → 0 opacity
  *   u = 1 (leading edge) → bright crisp steel/elemental sheen
@@ -498,6 +508,51 @@ function _buildShieldMesh(mats) {
   return g;
 }
 
+/** Circular wooden/iron-rimmed round shield / buckler (centered on shield body, facing -Z). */
+function _buildRoundShieldMesh(mats) {
+  const g = new THREE.Group();
+
+  // Circular plank disc facing -Z / +Z
+  const discGeo = new THREE.CylinderGeometry(0.152, 0.152, 0.022, 24);
+  discGeo.rotateX(Math.PI / 2);
+  const disc = _tag(new THREE.Mesh(discGeo, mats.woodMat));
+  g.add(disc);
+
+  // Outer burnished bronze/iron rim encircling the circumference (visible from both sides)
+  const rim = _tag(new THREE.Mesh(new THREE.TorusGeometry(0.154, 0.013, 10, 28), mats.bronzeMat));
+  g.add(rim);
+
+  // Steel reinforcement cross-straps, domed boss, and rim studs on the FRONT (-Z) face
+  const zFront = -0.014;
+  const vBand = _tag(new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.285, 0.008), mats.steelMat));
+  vBand.position.set(0, 0, zFront);
+  g.add(vBand);
+
+  const hBand = _tag(new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.024, 0.008), mats.steelMat));
+  hBand.position.set(0, 0, zFront);
+  g.add(hBand);
+
+  const boss = _tag(new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 10), mats.steelMat));
+  boss.scale.set(1.0, 1.0, 0.45);
+  boss.position.set(0, 0, zFront - 0.004);
+  g.add(boss);
+
+  const collar = _tag(new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.005, 8, 20), mats.bronzeMat));
+  collar.position.set(0, 0, zFront - 0.003);
+  g.add(collar);
+
+  const studGeo = new THREE.CylinderGeometry(0.007, 0.007, 0.006, 8);
+  studGeo.rotateX(Math.PI / 2);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const stud = _tag(new THREE.Mesh(studGeo, mats.steelMat));
+    stud.position.set(Math.cos(angle) * 0.132, Math.sin(angle) * 0.132, zFront - 0.002);
+    g.add(stud);
+  }
+
+  return g;
+}
+
 /** Build the weapon-attached motion smear ribbon geometry (camera-local space). */
 function _createSmearRibbon() {
   const verts = TRAIL_SAMPLES * 2;
@@ -545,15 +600,16 @@ function _createSlot(camera) {
   root.frustumCulled = false;
 
   const models = {
-    sword:     _buildSwordMesh(mats),
-    dagger:    _buildDaggerMesh(mats),
-    axe:       _buildAxeMesh(mats, false),
-    greataxe:  _buildAxeMesh(mats, true),
-    mace:      _buildMaceMesh(mats, false),
-    warhammer: _buildMaceMesh(mats, true),
-    staff:     _buildStaffMesh(mats),
-    trident:   _buildTridentMesh(mats),
-    shield:    _buildShieldMesh(mats),
+    sword:       _buildSwordMesh(mats),
+    dagger:      _buildDaggerMesh(mats),
+    axe:         _buildAxeMesh(mats, false),
+    greataxe:    _buildAxeMesh(mats, true),
+    mace:        _buildMaceMesh(mats, false),
+    warhammer:   _buildMaceMesh(mats, true),
+    staff:       _buildStaffMesh(mats),
+    trident:     _buildTridentMesh(mats),
+    shield:      _buildShieldMesh(mats),
+    roundShield: _buildRoundShieldMesh(mats),
   };
   for (const m of Object.values(models)) {
     m.visible = false;
@@ -794,14 +850,16 @@ function _samplePose(keys, t, side, outPos, outRot) {
 }
 
 /**
- * Play the 3D knight shield bash slam animation.
+ * Play the 3D shield bash slam animation using the equipped shield's shape ('kite' or 'round').
  * @param {'left'|'right'} hand
  * @param {number} memberIndex
- * @param {object} [opts] — optional weapon-skill empowerment options
+ * @param {object|null} [opts] — optional weapon-skill empowerment options
+ * @param {object|null} [weaponDef] — shield item definition (used for `shieldShape`)
  */
-export function playShieldBash(hand = 'left', memberIndex = 0, opts = null) {
+export function playShieldBash(hand = 'left', memberIndex = 0, opts = null, weaponDef = null) {
   const colorHex = opts?.accentColorHex ?? null;
-  playSwordSwing(hand, memberIndex, colorHex, 'shield', { name: 'Shield', weaponType: 'shield' }, opts);
+  const def = weaponDef ?? { name: 'Shield', weaponType: 'shield', shieldShape: 'kite' };
+  playSwordSwing(hand, memberIndex, colorHex, 'shield', def, opts);
 }
 
 /**
@@ -857,7 +915,9 @@ export function playSwordSwing(
   if (!cfg.noMesh) {
     if (archetype === 'axe' && twoHanded) activeModelKey = 'greataxe';
     else if (archetype === 'mace' && twoHanded) activeModelKey = 'warhammer';
-    else activeModelKey = archetype;
+    else if (archetype === 'shield') {
+      activeModelKey = resolveShieldShape(weaponDef) === 'round' ? 'roundShield' : 'shield';
+    } else activeModelKey = archetype;
     if (models[activeModelKey]) {
       models[activeModelKey].visible = true;
       // Mirror single-bit axe head when swung from the left so the cutting edge leads!

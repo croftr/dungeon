@@ -282,10 +282,15 @@ export function spawnLevel1Objects(ctx) {
         'Longbow', 'Steel Bolts',
     ]);
 
-    // ── Spell Cabinets (2 items each) ────────────────────────────────────────
+    // ── Spell Cabinets ───────────────────────────────────────────────────────
+    // West Hall (col 7, row 20) — north wall
+    addSpellCabinet(group, loader, 7, 20, 0, 0, -0.7, [
+        'Scroll of Cure Poison',
+    ]);
+
     // Goblin room (col 39, row 24)
     addSpellCabinet(group, loader, 39, 24, 0, 0, -0.7, [
-        'Scroll of Resist Poison', 'Scroll of Cure Poison',
+        'Scroll of Resist Poison',
     ]);
 
     // Dead-end passage east of zombie room (col 48, row 33)

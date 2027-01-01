@@ -8,7 +8,7 @@ import MONSTER_FAMILIES from './data/monster-families.json';
 import { CELL, isPassable, elementFloorCellId, spawnElementFloorAt } from './map.js';
 import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { party, setHp, addGold, flashPortraitHit, flashPortraitCrit, showMemberDamage, showMemberHeal, refreshPartyCards, applyStatusEffect, getEffectiveStats, getEffectiveStatusResistances, getEffectiveElementalResistances, getDefenceModifier, describeEffect, isPartyInvincible, isPartyUnseen } from './party.js';
+import { party, setHp, addGold, flashPortraitHit, flashPortraitCrit, flashPortraitBlock, showMemberDamage, showMemberHeal, refreshPartyCards, applyStatusEffect, getEffectiveStats, getEffectiveStatusResistances, getEffectiveElementalResistances, getDefenceModifier, describeEffect, isPartyInvincible, isPartyUnseen } from './party.js';
 import { STATUS_EFFECT_DEFS } from './status-effects.js';
 import { showMessage } from './minimap.js';
 import { getPoisonTickBonus, getReflectDamage, getCritChanceBonus, getStanceBerserkMultiplier, getStanceLifestealAmount } from './stance.js';
@@ -5775,16 +5775,28 @@ function _applyMonsterDamage(monster, opts = {}) {
     // Shield block sound
     playShieldBlockSound();
 
-    // UI Feedback for block
-    const memberTop = document.querySelector(`#member-${target.id} .member-main`);
-    if (memberTop) {
-      const popup = document.createElement('span');
-      popup.className = 'damage-popup damage-popup--incoming';
-      popup.style.color = '#a0d8ff';
-      popup.textContent = 'BLOCKED';
-      memberTop.appendChild(popup);
-      setTimeout(() => popup.remove(), 900);
+    // Party-panel feedback: steel-blue portrait flash + shield crest, slot pop, and BLOCKED badge
+    const isLeftShield = leftItem?.weaponType === 'shield' || (leftItem?.blockChance ?? 0) > 0;
+    const isRightShield = rightItem?.weaponType === 'shield' || (rightItem?.blockChance ?? 0) > 0;
+    let blockHand = 'left';
+    let blockShieldDef = null;
+    if (isLeftShield && isRightShield) {
+      if ((rightItem?.blockChance ?? 0) > (leftItem?.blockChance ?? 0)) {
+        blockHand = 'right';
+        blockShieldDef = rightItem;
+      } else {
+        blockHand = 'left';
+        blockShieldDef = leftItem;
+      }
+    } else if (isRightShield) {
+      blockHand = 'right';
+      blockShieldDef = rightItem;
+    } else if (isLeftShield) {
+      blockHand = 'left';
+      blockShieldDef = leftItem;
     }
+    const blockShape = blockShieldDef?.shieldShape === 'round' ? 'round' : 'kite';
+    flashPortraitBlock(target.id, blockShape, blockHand);
 
     return;
   }

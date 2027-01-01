@@ -3,7 +3,7 @@ import { renderItemIcon, attachTooltipListeners, hideTooltip, rotateAmmo, update
 import SETS_DATA from './data/sets.json';
 import { addLogEntry, closeBattleLogReview } from './battle-log.js';
 import { closeBattleStats } from './battle-stats.js';
-import { isInCombat, playGoldSound, playPartyHitSound, playActionSound } from './audio.js';
+import { isInCombat, playGoldSound, playPartyHitSound, playPoisonDamageSound, playActionSound } from './audio.js';
 import { showMessage } from './minimap.js';
 import { skillsState } from './skills-state.js';
 import { SPELLS } from './spells.js';
@@ -1409,6 +1409,73 @@ export function flashPortraitCrit(index) {
   setTimeout(() => portrait.classList.remove('portrait--crit'), 800);
 }
 
+const _SHIELD_CREST_SVG = {
+  round: `<svg class="portrait-block-crest" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="19" fill="rgba(130,205,255,0.22)" stroke="#c8ecff" stroke-width="3"/>
+    <circle cx="24" cy="24" r="14" fill="none" stroke="rgba(200,236,255,0.55)" stroke-width="1.5"/>
+    <line x1="24" y1="6" x2="24" y2="42" stroke="rgba(220,244,255,0.75)" stroke-width="2.2"/>
+    <line x1="6" y1="24" x2="42" y2="24" stroke="rgba(220,244,255,0.75)" stroke-width="2.2"/>
+    <circle cx="24" cy="24" r="5" fill="#e8f7ff" stroke="#7ec8ff" stroke-width="1.8"/>
+  </svg>`,
+  kite: `<svg class="portrait-block-crest" viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M9 8 H39 V22 C39 33 31 40 24 44 C17 40 9 33 9 22 Z" fill="rgba(130,205,255,0.22)" stroke="#c8ecff" stroke-width="3" stroke-linejoin="round"/>
+    <line x1="24" y1="9" x2="24" y2="42" stroke="rgba(220,244,255,0.75)" stroke-width="2.2"/>
+    <line x1="10" y1="21" x2="38" y2="21" stroke="rgba(220,244,255,0.75)" stroke-width="2.2"/>
+    <polygon points="24,16 29,21 24,26 19,21" fill="#e8f7ff" stroke="#7ec8ff" stroke-width="1.4"/>
+  </svg>`,
+};
+
+const _BADGE_SHIELD_SVG = {
+  round: `<svg class="block-badge-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="rgba(160,224,255,0.35)" stroke="#dff4ff" stroke-width="1.6"/><circle cx="8" cy="8" r="2" fill="#ffffff"/></svg>`,
+  kite: `<svg class="block-badge-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.2 H13.5 V7.4 C13.5 11.2 10.8 13.4 8 14.6 C5.2 13.4 2.5 11.2 2.5 7.4 Z" fill="rgba(160,224,255,0.35)" stroke="#dff4ff" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="3" x2="8" y2="13.5" stroke="#ffffff" stroke-width="1.2"/></svg>`,
+};
+
+/**
+ * Show party-panel feedback when a member blocks an attack with a shield:
+ *   1. Steel-blue portrait rim flash + metallic sheen + round/kite shield crest
+ *   2. Equipped shield hand slot pop & silver-blue glint
+ *   3. Crisp metallic "BLOCKED" badge with matching shield icon
+ * @param {number} index
+ * @param {'round'|'kite'} [shieldShape='kite']
+ * @param {'left'|'right'} [hand='left']
+ */
+export function flashPortraitBlock(index, shieldShape = 'kite', hand = 'left') {
+  const shapeKey = shieldShape === 'round' ? 'round' : 'kite';
+
+  const portrait = document.querySelector(`#member-${index} .portrait`);
+  if (portrait) {
+    portrait.classList.remove('portrait--block', 'portrait--hit', 'portrait--crit');
+    void portrait.offsetWidth;   // force reflow to restart animation
+    portrait.classList.add('portrait--block');
+    setTimeout(() => portrait.classList.remove('portrait--block'), 550);
+
+    portrait.querySelector('.portrait-block-overlay')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'portrait-block-overlay';
+    overlay.innerHTML = `<div class="portrait-block-sheen"></div>${_SHIELD_CREST_SVG[shapeKey]}`;
+    portrait.appendChild(overlay);
+    setTimeout(() => overlay.remove(), 560);
+  }
+
+  const slotId = hand === 'right' ? `slot-rh-${index}` : `slot-lh-${index}`;
+  const slotEl = document.getElementById(slotId);
+  if (slotEl) {
+    slotEl.classList.remove('equip-slot--block');
+    void slotEl.offsetWidth;
+    slotEl.classList.add('equip-slot--block');
+    setTimeout(() => slotEl.classList.remove('equip-slot--block'), 500);
+  }
+
+  const memberTop = document.querySelector(`#member-${index} .member-main`);
+  if (memberTop) {
+    const popup = document.createElement('span');
+    popup.className = 'damage-popup damage-popup--incoming damage-popup--block';
+    popup.innerHTML = `${_BADGE_SHIELD_SVG[shapeKey]}<span>BLOCKED</span>`;
+    memberTop.appendChild(popup);
+    setTimeout(() => popup.remove(), 950);
+  }
+}
+
 /** Float a red damage number above the member's portrait when they are hit. */
 export function showMemberDamage(memberIndex, damage, isCrit, element = null, isHeal = false) {
   const memberTop = document.querySelector(`#member-${memberIndex} .member-main`);
@@ -1889,7 +1956,11 @@ export function updateParty(dt) {
           // Only log damage ticks (poison, etc.); skip healing ticks (regeneration)
           // to keep the battle log clean and focused on combat actions.
           if (hpAmount > 0) {
-            playPartyHitSound();
+            if (d.effectId === 'poison' || d.effectId === 'deadly_poison') {
+              playPoisonDamageSound();
+            } else {
+              playPartyHitSound();
+            }
             addLogEntry({
               time: Date.now(),
               type: 'tick',

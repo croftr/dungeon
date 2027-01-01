@@ -7261,6 +7261,131 @@ label.mm-setting-label {
   animation: portrait-crit-flash 0.8s ease-out forwards;
 }
 
+/* ── Portrait shield block flash — steel-blue rim, sheen sweep & crest ─── */
+@keyframes portrait-block-flash {
+  0% {
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 2px rgba(130, 210, 255, 0.0);
+  }
+
+  18% {
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 14px 5px rgba(155, 224, 255, 0.95);
+  }
+
+  55% {
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 9px 3px rgba(120, 200, 255, 0.55);
+  }
+
+  100% {
+    box-shadow: 0 7px 16px rgba(0, 0, 0, 0.94), 0 0 0 2px rgba(130, 210, 255, 0.0);
+  }
+}
+
+.portrait--block {
+  animation: portrait-block-flash 0.55s ease-out forwards;
+}
+
+.portrait-block-overlay {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+}
+
+@keyframes portrait-block-sheen {
+  0% {
+    transform: translateX(-140%) rotate(25deg);
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: translateX(150%) rotate(25deg);
+    opacity: 0;
+  }
+}
+
+.portrait-block-sheen {
+  position: absolute;
+  inset: -25%;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(210, 242, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: portrait-block-sheen 0.42s ease-out forwards;
+}
+
+@keyframes portrait-block-crest-pop {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+
+  22% {
+    transform: scale(1.08);
+    opacity: 0.92;
+  }
+
+  55% {
+    transform: scale(1.0);
+    opacity: 0.78;
+  }
+
+  100% {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+}
+
+.portrait-block-crest {
+  width: 52px;
+  height: 52px;
+  filter: drop-shadow(0 0 6px rgba(130, 212, 255, 0.9));
+  animation: portrait-block-crest-pop 0.54s ease-out forwards;
+}
+
+/* ── Shield slot pop & metallic glint on successful block ──────────────── */
+@keyframes equip-slot-block-pop {
+  0% {
+    transform: scale(1);
+    border-color: #a8dcff;
+    box-shadow: 0 0 0 0 rgba(145, 218, 255, 0);
+  }
+
+  24% {
+    transform: scale(1.18);
+    border-color: #e4f7ff;
+    box-shadow: 0 0 12px 3px rgba(145, 218, 255, 0.95), inset 0 0 8px rgba(210, 244, 255, 0.55);
+  }
+
+  58% {
+    transform: scale(0.98);
+    border-color: #8ccbf5;
+    box-shadow: 0 0 6px 1px rgba(145, 218, 255, 0.45);
+  }
+
+  100% {
+    transform: scale(1);
+    border-color: #4a3a20;
+    box-shadow: 0 0 0 0 rgba(145, 218, 255, 0);
+  }
+}
+
+.equip-slot--block {
+  animation: equip-slot-block-pop 0.48s ease-out forwards;
+  z-index: 4;
+}
+
 /* ── Party-member targeting mode ────────────────────────────────────────── */
 /* Body class added by _enterPartyTargetMode() in equipment.js              */
 
@@ -8038,6 +8163,29 @@ body:has(#battle-log-panel.bl--visible:not(.bl--expanded)) #hunters-eye-panel {
 
 .damage-popup--incoming.damage-popup--crit {
   font-size: 16px;
+}
+
+/* Crisp metallic BLOCKED badge over the blocking party member's portrait */
+.damage-popup--incoming.damage-popup--block {
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(24, 58, 92, 0.92), rgba(12, 30, 52, 0.94));
+  border: 1px solid rgba(168, 224, 255, 0.85);
+  color: #eaf7ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  box-shadow: 0 0 10px rgba(110, 200, 255, 0.65), 0 2px 6px rgba(0, 0, 0, 0.85);
+  text-shadow: 0 0 6px rgba(130, 215, 255, 0.9), 0 1px 2px #000;
+}
+
+.block-badge-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 3px rgba(160, 224, 255, 0.85));
 }
 
 /* Elemental absorption (resistance > 100): HP gained from an element. Uses the

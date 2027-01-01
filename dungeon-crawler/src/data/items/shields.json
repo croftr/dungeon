@@ -1,6 +1,7 @@
 [
     {
         "name": "Wooden Shield",
+        "shieldShape": "round",
         "blockChance": 10,
         "slot": "hand",
         "leftHandOnly": true,
@@ -20,6 +21,7 @@
     },
     {
         "name": "Bronze Shield",
+        "shieldShape": "round",
         "blockChance": 20,
         "slot": "hand",
         "leftHandOnly": true,
@@ -43,6 +45,7 @@
     },
     {
         "name": "Spiked Shield",
+        "shieldShape": "kite",
         "blockChance": 12,
         "slot": "hand",
         "leftHandOnly": true,
@@ -62,6 +65,7 @@
     },
     {
         "name": "Warden's Shield",
+        "shieldShape": "kite",
         "blockChance": 25,
         "slot": "hand",
         "leftHandOnly": true,
@@ -100,6 +104,7 @@
     },
     {
         "name": "Ironpeak Round Shield",
+        "shieldShape": "round",
         "slot": "hand",
         "leftHandOnly": true,
         "type": "weapon",
@@ -125,6 +130,7 @@
     },
     {
         "name": "Bramblewood Buckler",
+        "shieldShape": "round",
         "blockChance": 22,
         "slot": "hand",
         "leftHandOnly": true,
@@ -157,6 +163,7 @@
     },
     {
         "name": "Lodestone Greatshield",
+        "shieldShape": "kite",
         "blockChance": 28,
         "slot": "hand",
         "leftHandOnly": true,
