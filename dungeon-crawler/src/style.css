@@ -4924,6 +4924,37 @@ label.mm-setting-label {
   z-index: 2;
 }
 
+/* Weapon-skill badge on inventory / shop / chest / paperdoll icons — top-left,
+   matching the HUD hand-slot corner so players immediately spot skill items. */
+.wskill-item-badge {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: rgba(12, 9, 6, 0.86);
+  border: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.78);
+  color: var(--ws-color, #ffd24a);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5px;
+  box-sizing: border-box;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.9),
+    0 0 5px rgba(var(--ws-rgb, 255, 210, 74), 0.45);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.wskill-item-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 2px rgba(var(--ws-rgb, 255, 210, 74), 0.65));
+}
+
 /* Slot count indicator in the inventory header (e.g. "8/40") */
 .inv-slot-count {
   font-family: monospace;
@@ -7003,42 +7034,143 @@ label.mm-setting-label {
 }
 
 /* ── Weapon-skill indicator (right-click special attack) ─────────────────────
-   Small diamond in the top-left corner of a hand slot. Bright/pulsing when the
-   skill is ready, dimmed when on cooldown. */
+   Themed archetype badge in the top-left corner of a hand slot with a smooth
+   bottom-to-top recharge fill when cooling, and a subtle themed border glow on
+   the hand slot itself when ready. */
 .equip-slot .weapon-skill-dot {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  border: 1px solid rgba(0, 0, 0, 0.7);
-  background: #555;
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  border: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.45);
+  background: rgba(12, 9, 6, 0.9);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
   z-index: 6;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.equip-slot .weapon-skill-dot .ws-cd-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  background: rgba(var(--ws-rgb, 255, 210, 74), 0.28);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.equip-slot .weapon-skill-dot .ws-glyph {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ws-color, #ffd24a);
+}
+
+.equip-slot .weapon-skill-dot .ws-glyph svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .equip-slot .weapon-skill-dot.is-ready {
-  background: #ffd24a;
-  box-shadow: 0 0 4px 1px rgba(255, 210, 74, 0.9);
-  animation: weaponSkillReadyPulse 1.4s ease-in-out infinite;
+  border-color: var(--ws-color, #ffd24a);
+  background: rgba(18, 13, 8, 0.94);
+  box-shadow:
+    0 0 5px 1px rgba(var(--ws-rgb, 255, 210, 74), 0.8),
+    inset 0 0 4px rgba(var(--ws-rgb, 255, 210, 74), 0.45);
+  animation: weaponSkillReadyPulse 1.8s ease-in-out infinite;
+}
+
+.equip-slot .weapon-skill-dot.is-ready .ws-glyph svg {
+  filter: drop-shadow(0 0 2px rgba(var(--ws-rgb, 255, 210, 74), 0.9));
 }
 
 .equip-slot .weapon-skill-dot.is-cooling {
-  background: #3a3a3a;
-  box-shadow: none;
+  border-color: rgba(130, 115, 90, 0.45);
+  background: rgba(8, 6, 4, 0.88);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   animation: none;
 }
 
-@keyframes weaponSkillReadyPulse {
+.equip-slot .weapon-skill-dot.is-cooling .ws-cd-fill {
+  height: var(--ws-fill-start, 0%);
+  background: rgba(var(--ws-rgb, 255, 210, 74), 0.32);
+  border-top: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.7);
+  animation: wsCdFill var(--ws-fill-dur, 60000ms) linear forwards;
+}
 
+.equip-slot .weapon-skill-dot.is-cooling .ws-glyph {
+  opacity: 0.42;
+  filter: saturate(0.5);
+}
+
+/* Subtle themed rim highlight on the hand slot itself when its weapon skill is ready */
+.slot-group--hands .equip-slot.slot-wskill-ready:not(.both-hands-secondary) {
+  border-color: rgba(var(--ws-rgb, 255, 210, 74), 0.78);
+  border-top-color: var(--ws-color, #ffd24a);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.85),
+    0 0 7px rgba(var(--ws-rgb, 255, 210, 74), 0.35),
+    inset 0 1px 0 rgba(var(--ws-rgb, 255, 210, 74), 0.38),
+    inset 0 -2px 5px rgba(var(--ws-rgb, 255, 210, 74), 0.14);
+}
+
+.slot-group--hands .equip-slot.slot-wskill-ready:not(.both-hands-secondary):hover {
+  border-color: var(--ws-color, #ffd24a);
+  box-shadow:
+    0 3px 8px rgba(0, 0, 0, 0.9),
+    0 0 10px rgba(var(--ws-rgb, 255, 210, 74), 0.55),
+    inset 0 0 6px rgba(var(--ws-rgb, 255, 210, 74), 0.25);
+}
+
+.equip-slot.slot-wskill-glint {
+  animation: weaponSkillReadyGlint 0.65s ease-out;
+}
+
+@keyframes wsCdFill {
+  from { height: var(--ws-fill-start, 0%); }
+  to   { height: 100%; }
+}
+
+@keyframes weaponSkillReadyPulse {
   0%,
   100% {
-    box-shadow: 0 0 3px 1px rgba(255, 210, 74, 0.6);
+    box-shadow:
+      0 0 4px 0px rgba(var(--ws-rgb, 255, 210, 74), 0.55),
+      inset 0 0 3px rgba(var(--ws-rgb, 255, 210, 74), 0.3);
   }
 
   50% {
-    box-shadow: 0 0 6px 2px rgba(255, 210, 74, 1);
+    box-shadow:
+      0 0 7px 2px rgba(var(--ws-rgb, 255, 210, 74), 0.95),
+      inset 0 0 5px rgba(var(--ws-rgb, 255, 210, 74), 0.55);
+  }
+}
+
+@keyframes weaponSkillReadyGlint {
+  0% {
+    box-shadow:
+      inset 0 0 14px rgba(var(--ws-rgb, 255, 210, 74), 0.95),
+      0 0 14px rgba(var(--ws-rgb, 255, 210, 74), 0.95);
+    border-color: var(--ws-color, #ffd24a);
+  }
+  100% {
+    box-shadow:
+      0 3px 6px rgba(0, 0, 0, 0.85),
+      0 0 7px rgba(var(--ws-rgb, 255, 210, 74), 0.35),
+      inset 0 1px 0 rgba(var(--ws-rgb, 255, 210, 74), 0.38);
   }
 }
 
@@ -7574,31 +7706,95 @@ label.mm-setting-label {
   padding-top: 5px;
 }
 
-/* Weapon-skill list — right-click special attack details */
-.detail-weaponskill-list {
-  display: none;
-  /* shown via JS when hasWeaponSkill */
+/* Weapon-skill card — promoted near the top of the gear tooltip so players
+   immediately notice skill-bearing items even on dense stat sheets. */
+.detail-weaponskill-card {
+  display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
-  margin-top: 1px;
-  border-top: 1px solid #3a2a10;
-  padding-top: 5px;
+  box-sizing: border-box;
+  margin: 1px 0 4px;
+  padding: 6px 7px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--ws-rgb, 255, 210, 74), 0.16) 0%,
+    rgba(var(--ws-rgb, 255, 210, 74), 0.05) 100%
+  );
+  border: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.36);
+  border-left: 3px solid var(--ws-color, #ffd24a);
 }
 
-.detail-weaponskill-header {
-  font-size: 11px;
+.detail-weaponskill-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.detail-weaponskill-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ws-color, #ffd24a);
+  filter: drop-shadow(0 0 3px rgba(var(--ws-rgb, 255, 210, 74), 0.65));
+}
+
+.detail-weaponskill-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.detail-weaponskill-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ws-color, #ffd24a);
+  letter-spacing: 0.3px;
+  flex: 1;
+}
+
+.detail-weaponskill-tag {
+  font-size: 9px;
   font-weight: 600;
-  color: #ffd24a;
-  margin-bottom: 1px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: var(--ws-color, #ffd24a);
+  background: rgba(var(--ws-rgb, 255, 210, 74), 0.16);
+  border: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.35);
+}
+
+.detail-weaponskill-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+  border-top: 1px solid rgba(var(--ws-rgb, 255, 210, 74), 0.18);
 }
 
 .detail-weaponskill-meta {
-  font-size: 10px;
-  font-style: italic;
-  opacity: 0.7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5px;
   color: #c8b080;
+  opacity: 0.85;
   margin-top: 1px;
+}
+
+.detail-weaponskill-status.is-ready {
+  color: #7ee084;
+  font-weight: 600;
+}
+
+.detail-weaponskill-status.is-cooling {
+  color: #e8b060;
+  font-weight: 600;
 }
 
 /* Family bonus list — extra damage vs a monster family */

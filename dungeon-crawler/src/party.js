@@ -14,6 +14,7 @@ import STANCES from './data/stances.json';
 import { getStancePortraitPath } from './stance.js';
 import { getCurrentLevelThreshold } from './leveling.js';
 import ELEMENTS from './data/elements.json';
+import { getWeaponSkillTheme } from './weapon-skill-meta.js';
 
 // Resolve a CSS color for an ammo's damageType (used to tint the
 // ammo-type indicator on the party-card weapon slot).
@@ -37,8 +38,8 @@ function _getAmmoIndicatorEl(slotId) {
   return dot;
 }
 
-// Lazily injects (and returns) the small indicator dot used to show that a
-// weapon/shield has a weapon skill (and whether it is ready or on cooldown).
+// Lazily injects (and returns) the corner badge element used to show that a
+// weapon/shield has a weapon skill (themed icon + recharge fill + ready pulse).
 // Sits in the top-left corner of the party-card hand slot.
 function _getWeaponSkillIndicatorEl(slotId) {
   const slot = document.getElementById(slotId);
@@ -47,44 +48,95 @@ function _getWeaponSkillIndicatorEl(slotId) {
   if (!dot) {
     dot = document.createElement('span');
     dot.className = 'weapon-skill-dot';
+    dot.innerHTML = '<span class="ws-cd-fill"></span><span class="ws-glyph"></span>';
     slot.appendChild(dot);
   }
   return dot;
 }
 
+function _flashWeaponSkillReady(slotEl) {
+  if (!slotEl) return;
+  slotEl.classList.remove('slot-wskill-glint');
+  void slotEl.offsetWidth;
+  slotEl.classList.add('slot-wskill-glint');
+  setTimeout(() => slotEl.classList.remove('slot-wskill-glint'), 650);
+}
+
 // Updates the weapon-skill indicator + cooldown state for one hand slot.
-//   slotId  — DOM id of the slot (e.g. "slot-lh-0")
-//   def     — resolved item def occupying the slot (or null)
-//   cdKey   — lastAttackTimes key holding the weapon-skill cooldown timestamp
-//   m       — the party member (for scheduling a refresh on cooldown expiry)
-//   timerKey— m.cooldownTimers key used for the refresh timeout
-function _updateWeaponSkillIndicator(slotId, def, cdKey, m, timerKey) {
+//   slotId      — DOM id of the slot (e.g. "slot-lh-0")
+//   def         — resolved item def occupying the slot (or null)
+//   cdKey       — lastAttackTimes key holding the weapon-skill cooldown timestamp
+//   m           — the party member (for scheduling a refresh on cooldown expiry)
+//   timerKey    — m.cooldownTimers key used for the refresh timeout
+//   isSecondary — true for the mirrored right-hand slot of a bothHands weapon
+function _updateWeaponSkillIndicator(slotId, def, cdKey, m, timerKey, isSecondary = false) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
   const ws = def?.weaponSkill ?? null;
   slot.classList.toggle('slot-has-wskill', !!ws);
   const dot = slot.querySelector('.weapon-skill-dot');
-  if (!ws) {
+  if (!ws || isSecondary) {
+    slot.classList.remove('slot-wskill-ready');
+    if (!ws) {
+      slot.style.removeProperty('--ws-color');
+      slot.style.removeProperty('--ws-rgb');
+    }
     if (dot) dot.style.display = 'none';
     return;
   }
+
+  const theme = getWeaponSkillTheme(def);
+  if (theme) {
+    slot.style.setProperty('--ws-color', theme.color);
+    slot.style.setProperty('--ws-rgb', theme.rgb);
+  }
+
   const el = dot ?? _getWeaponSkillIndicatorEl(slotId);
   if (!el) return;
   el.style.display = '';
-  el.title = ws.name;
+
+  const glyphEl = el.querySelector('.ws-glyph');
+  if (glyphEl && theme && el.dataset.wsCategory !== theme.category) {
+    glyphEl.innerHTML = theme.svg;
+    el.dataset.wsCategory = theme.category;
+  }
 
   const cooldownMs = ws.cooldownMs ?? 60000;
   const lastUsed = lastAttackTimes[cdKey];
-  const remaining = lastUsed === undefined ? 0 : (cooldownMs - (performance.now() - lastUsed));
+  const remaining = lastUsed === undefined ? 0 : Math.max(0, cooldownMs - (performance.now() - lastUsed));
   const ready = remaining <= 0;
+
   el.classList.toggle('is-ready', ready);
   el.classList.toggle('is-cooling', !ready);
+  slot.classList.toggle('slot-wskill-ready', ready);
 
-  // Refresh the HUD once the cooldown expires so the dot flips back to ready.
+  const labelSuffix = theme ? ` (${theme.label})` : '';
+  el.title = ready
+    ? `${ws.name}${labelSuffix} — Ready · Right-click`
+    : `${ws.name}${labelSuffix} — Recharging (${Math.max(1, Math.ceil(remaining / 1000))}s)`;
+
+  const fillEl = el.querySelector('.ws-cd-fill');
+  if (fillEl) {
+    if (ready) {
+      fillEl.style.animation = 'none';
+      fillEl.style.height = '100%';
+    } else {
+      const elapsedPct = Math.min(100, Math.max(0, ((cooldownMs - remaining) / cooldownMs) * 100));
+      fillEl.style.animation = 'none';
+      fillEl.style.setProperty('--ws-fill-start', `${elapsedPct.toFixed(2)}%`);
+      fillEl.style.setProperty('--ws-fill-dur', `${Math.round(remaining)}ms`);
+      void fillEl.offsetWidth;
+      fillEl.style.animation = '';
+    }
+  }
+
+  // Refresh the HUD once the cooldown expires so the badge flips back to ready
+  // and plays a subtle theme-colored ready glint.
   if (!ready && m.cooldownTimers && !m.cooldownTimers[timerKey]) {
     m.cooldownTimers[timerKey] = setTimeout(() => {
       m.cooldownTimers[timerKey] = null;
       refreshMember(m);
+      _flashWeaponSkillReady(document.getElementById(slotId));
     }, remaining);
   }
 }
@@ -672,8 +724,8 @@ function refreshMember(m) {
   const lhNoAction = lhDef !== null && lhDef?.attackType == null && !lhBothHands;
   const rhNoAction = rhDef !== null && rhDef?.attackType == null && !lhBothHands;
 
-  if (lhEl) renderItemIcon(lhName ? { name: lhName } : null, lhEl);
-  if (rhEl) renderItemIcon((lhBothHands ? lhName : rhName) ? { name: lhBothHands ? lhName : rhName } : null, rhEl);
+  if (lhEl) renderItemIcon(lhName ? { name: lhName } : null, lhEl, { showWeaponSkillBadge: false });
+  if (rhEl) renderItemIcon((lhBothHands ? lhName : rhName) ? { name: lhBothHands ? lhName : rhName } : null, rhEl, { showWeaponSkillBadge: false });
   if (skEl) renderItemIcon(m.equipment?.skill ?? null, skEl);
   if (sk2El) renderItemIcon(m.equipment?.skill2 ?? null, sk2El);
   if (sk3El) renderItemIcon(m.equipment?.skill3 ?? null, sk3El);
@@ -829,14 +881,16 @@ function refreshMember(m) {
 
   // Weapon-skill indicators (right-click activated special attacks). The skill
   // belongs to whichever item actually occupies the slot; bothHands weapons
-  // mirror to the right slot and share the left-hand cooldown key.
-  _updateWeaponSkillIndicator(`slot-lh-${i}`, lhDef, `${i}-left-wskill`, m, 'wskill-left');
+  // mirror to the right slot and share the left-hand cooldown key (badge shown
+  // only on the primary left slot to avoid visual duplication).
+  _updateWeaponSkillIndicator(`slot-lh-${i}`, lhDef, `${i}-left-wskill`, m, 'wskill-left', false);
   _updateWeaponSkillIndicator(
     `slot-rh-${i}`,
     lhBothHands ? lhDef : rhDef,
     lhBothHands ? `${i}-left-wskill` : `${i}-right-wskill`,
     m,
     'wskill-right',
+    lhBothHands,
   );
 
   if (skSlot) {
@@ -968,17 +1022,34 @@ function refreshMember(m) {
 
   // Attach delayed tooltips to HUD action slots (900ms so fast clicks never trigger)
   const HUD_TOOLTIP_DELAY = 900;
+  const _withWeaponSkillState = (item, cdKey) => {
+    if (!item) return null;
+    try {
+      const def = getItemDef(item.name);
+      if (def?.weaponSkill) {
+        const cooldownMs = def.weaponSkill.cooldownMs ?? 60000;
+        const lastUsed = lastAttackTimes[cdKey];
+        const remaining = lastUsed === undefined ? 0 : Math.max(0, cooldownMs - (performance.now() - lastUsed));
+        return { ...item, _wsCooldownRemainingMs: remaining };
+      }
+    } catch (e) { /* ignore */ }
+    return item;
+  };
   if (lhSlot) {
-    attachTooltipListeners(lhSlot, () => m.equipment?.leftHand ?? null, true, false, HUD_TOOLTIP_DELAY);
+    attachTooltipListeners(lhSlot, () => _withWeaponSkillState(m.equipment?.leftHand ?? null, `${i}-left-wskill`), true, false, HUD_TOOLTIP_DELAY);
   }
   if (rhSlot) {
     attachTooltipListeners(rhSlot, () => {
       if (!m.equipment) return null;
       const lh = m.equipment.leftHand;
       if (lh) {
-        try { if (getItemDef(lh.name)?.slot === 'bothHands') return lh; } catch (e) { /* ignore */ }
+        try {
+          if (getItemDef(lh.name)?.slot === 'bothHands') {
+            return _withWeaponSkillState(lh, `${i}-left-wskill`);
+          }
+        } catch (e) { /* ignore */ }
       }
-      return m.equipment.rightHand ?? null;
+      return _withWeaponSkillState(m.equipment.rightHand ?? null, `${i}-right-wskill`);
     }, true, false, HUD_TOOLTIP_DELAY);
   }
   const getSkillTooltipData = (item) => {

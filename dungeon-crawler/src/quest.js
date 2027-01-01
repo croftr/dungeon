@@ -48,7 +48,9 @@ function _giveRewardItems(itemNames) {
         }
         if (placed) {
             playItemSound(name);
-            showMessage(`Received: ${name}`);
+            const rewardDef = getItemDef(name);
+            const wsSuffix = rewardDef?.weaponSkill?.name ? ` — Skill: ${rewardDef.weaponSkill.name}` : '';
+            showMessage(`Received: ${name}${wsSuffix}`);
         } else {
             showMessage(`No room for ${name}!`);
         }

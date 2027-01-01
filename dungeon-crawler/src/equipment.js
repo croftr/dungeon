@@ -2,6 +2,7 @@ import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPor
 import { ELEMENTS, ELEMENT_IDS, getPrimaryAttackElement } from './elements.js';
 import { showInlineHelp } from './help.js';
 import { getItemDef, canUseItemByJob, normalizeJob, isJewelry } from './items.js';
+import { getWeaponSkillTheme, formatWeaponSkillEffects } from './weapon-skill-meta.js';
 import { getHqDefenceBonus, getHqWeaponDamageBonus, scaleHqPotionEffect, getHqEffectBonus, hqDisplayName } from './crafting.js';
 import { computeItemComparison } from './item-compare.js';
 import { SPELLS } from './spells.js';
@@ -856,6 +857,18 @@ export function renderItemIcon(item, containerEl, opts = {}) {
     hqBadge.className = 'hq-badge';
     hqBadge.textContent = '★';
     containerEl.appendChild(hqBadge);
+  }
+  if (opts.showWeaponSkillBadge !== false && def?.weaponSkill) {
+    const theme = getWeaponSkillTheme(def);
+    if (theme) {
+      const wsBadge = document.createElement('div');
+      wsBadge.className = 'wskill-item-badge';
+      wsBadge.style.setProperty('--ws-color', theme.color);
+      wsBadge.style.setProperty('--ws-rgb', theme.rgb);
+      wsBadge.title = `Weapon Skill: ${def.weaponSkill.name}`;
+      wsBadge.innerHTML = theme.svg;
+      containerEl.appendChild(wsBadge);
+    }
   }
 }
 
@@ -1762,6 +1775,10 @@ function _buildGearStatsHtml(obj, def, { showBuyPrice = false, ratings = null, c
 
   const parts = [];
 
+  if (hasWeaponSkill) {
+    parts.push(_renderWeaponSkillTooltipCard(obj, def));
+  }
+
   if (!isAmmo && !isSpellbook && !isMainSpellbook) {
     const effBaseDmg = def?.baseDamage != null
       ? def.baseDamage + (obj.hq ? getHqWeaponDamageBonus(def) : 0)
@@ -1913,44 +1930,6 @@ function _buildGearStatsHtml(obj, def, { showBuyPrice = false, ratings = null, c
     parts.push(`<div class="detail-elemdmg-list" style="display:flex">${_renderElementalResistancesHtml(def.elementalResistances, ratings?.elementalResistances ?? null)}</div>`);
   }
 
-  if (hasWeaponSkill) {
-    const ws = def.weaponSkill;
-    const cdSec = Math.round((ws.cooldownMs ?? 60000) / 1000);
-    const lines = [];
-    if (ws.spell) {
-      const spellName = getItemDef(ws.spell)?.name ?? ws.spell;
-      lines.push(`<div class="detail-onhit-item"><span>Casts ${spellName}</span><span>no mana</span></div>`);
-    }
-    if (ws.elementalDamage) {
-      for (const [key, value] of Object.entries(ws.elementalDamage)) {
-        const elemDef = ELEMENTS[key];
-        const color = elemDef?.color ?? '#c8b080';
-        const symbol = elemDef?.symbol ?? '';
-        const label = elemDef?.name ?? (key.charAt(0).toUpperCase() + key.slice(1));
-        const sign = value >= 0 ? '+' : '';
-        lines.push(`<div class="detail-onhit-item" style="--onhit-color:${color}"><span><span style="color:${color};">${symbol}</span> ${label}</span><span>${sign}${value} dmg</span></div>`);
-      }
-    }
-    if (ws.guaranteedStun) {
-      lines.push(`<div class="detail-onhit-item" style="--onhit-color:#e8d24a"><span>Stun</span><span>guaranteed</span></div>`);
-    }
-    for (const inf of (ws.inflict ?? [])) {
-      const effDef = STATUS_EFFECT_DEFS[inf.effectId];
-      const color = effDef?.color ?? '#80ff80';
-      const baseTick = effDef?.tickDamage ?? 0;
-      const totalTick = baseTick + (inf.tickDamageBonus ?? 0);
-      const detail = (effDef?.tickInterval && totalTick) ? `${totalTick}/${effDef.tickInterval}s` : 'guaranteed';
-      lines.push(`<div class="detail-onhit-item" style="--onhit-color:${color}"><span>${effDef?.name ?? inf.effectId}</span><span>${detail}</span></div>`);
-    }
-    if (ws.lifeStealMaxHpPct) {
-      lines.push(`<div class="detail-onhit-item" style="--onhit-color:#c03040"><span>Life Drain</span><span>${Math.round(ws.lifeStealMaxHpPct * 100)}% max HP</span></div>`);
-    }
-    if (ws.lifeSteal) {
-      lines.push(`<div class="detail-onhit-item" style="--onhit-color:#c03040"><span>Life Drain</span><span>${Math.round(ws.lifeSteal * 100)}%</span></div>`);
-    }
-    parts.push(`<div class="detail-weaponskill-list" style="display:flex"><div class="detail-weaponskill-header">⚔ ${ws.name}</div>${lines.join('')}<div class="detail-weaponskill-meta">Right-click to use · ${cdSec}s cooldown</div></div>`);
-  }
-
   if (setChanges && (setChanges.gained.length > 0 || setChanges.lost.length > 0)) {
     const setRows = [];
     for (const setName of setChanges.gained) {
@@ -1963,6 +1942,35 @@ function _buildGearStatsHtml(obj, def, { showBuyPrice = false, ratings = null, c
   }
 
   return parts.join('');
+}
+
+function _renderWeaponSkillTooltipCard(obj, def) {
+  const ws = def.weaponSkill;
+  const theme = getWeaponSkillTheme(def);
+  const cdSec = Math.round((ws.cooldownMs ?? 60000) / 1000);
+  const rows = formatWeaponSkillEffects(ws, def);
+  const linesHtml = rows.map((row) => {
+    const symHtml = row.symbol ? `<span style="color:${row.color};">${row.symbol}</span> ` : '';
+    return `<div class="detail-onhit-item" style="--onhit-color:${row.color}"><span>${symHtml}${row.label}</span><span>${row.value}</span></div>`;
+  }).join('');
+
+  let metaHtml;
+  if (typeof obj?._wsCooldownRemainingMs === 'number') {
+    if (obj._wsCooldownRemainingMs <= 0) {
+      metaHtml = `<span class="detail-weaponskill-status is-ready">Ready · Right-click</span><span>${cdSec}s CD</span>`;
+    } else {
+      const remSec = Math.max(1, Math.ceil(obj._wsCooldownRemainingMs / 1000));
+      metaHtml = `<span class="detail-weaponskill-status is-cooling">Recharging ${remSec}s</span><span>${cdSec}s CD</span>`;
+    }
+  } else {
+    metaHtml = `<span>Weapon Skill · Right-click</span><span>${cdSec}s CD</span>`;
+  }
+
+  const colorStyle = theme ? ` style="--ws-color:${theme.color};--ws-rgb:${theme.rgb}"` : '';
+  const iconHtml = theme ? `<span class="detail-weaponskill-icon">${theme.svg}</span>` : '';
+  const tagHtml = theme ? `<span class="detail-weaponskill-tag">${theme.label}</span>` : '';
+
+  return `<div class="detail-weaponskill-card"${colorStyle}><div class="detail-weaponskill-top">${iconHtml}<span class="detail-weaponskill-title">${ws.name}</span>${tagHtml}</div>${linesHtml ? `<div class="detail-weaponskill-effects">${linesHtml}</div>` : ''}<div class="detail-weaponskill-meta">${metaHtml}</div></div>`;
 }
 
 export function showTooltip(item, mouseX, mouseY, preferAbove = false, showBuyPrice = false, compareMember = null) {
@@ -5644,7 +5652,8 @@ export function useWeaponSkill(memberIndex, hand) {
   const cdKey = weaponSkillCooldownKey(memberIndex, hand);
   const cooldownMs = ws.cooldownMs ?? DEFAULT_WEAPON_SKILL_COOLDOWN_MS;
   if (lastAttackTimes[cdKey] && now - lastAttackTimes[cdKey] < cooldownMs) {
-    showMessage(`${ws.name} is still recharging!`);
+    const remainingSec = Math.max(1, Math.ceil((cooldownMs - (now - lastAttackTimes[cdKey])) / 1000));
+    showMessage(`${ws.name} is recharging (${remainingSec}s)!`);
     return;
   }
 

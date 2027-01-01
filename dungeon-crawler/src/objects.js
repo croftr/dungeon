@@ -1878,7 +1878,9 @@ export function initObjects(scene, camera) {
                                 if (equip.addItemToInventory(i, obj.userData.itemName)) {
                                     added = true;
                                     addLogEntry({ type: 'item', subtype: 'loot', itemName: obj.userData.itemName, time: Date.now() });
-                                    showMessage(`Picked up ${obj.userData.itemName}.`);
+                                    const pickedDef = getItemDef(obj.userData.itemName);
+                                    const wsSuffix = pickedDef?.weaponSkill?.name ? ` — Skill: ${pickedDef.weaponSkill.name}` : '';
+                                    showMessage(`Picked up ${obj.userData.itemName}${wsSuffix}.`);
                                     playItemSound(obj.userData.itemName);
                                     if (obj.userData.modelContainer) {
                                         obj.userData.modelContainer.parent.remove(obj.userData.modelContainer);
@@ -1888,10 +1890,14 @@ export function initObjects(scene, camera) {
                                     showInlineHelp('first-item-pickup', {
                                         text: 'Items are picked up by the first available party member. To move an item to another member, open the inventory (<strong>I</strong>), then <strong>right click</strong> the item and select the target party member.'
                                     });
-                                    const pickedDef = getItemDef(obj.userData.itemName);
                                     if (pickedDef?.type === 'spellbook') {
                                         showInlineHelp('first-scroll-pickup', {
                                             text: 'To learn a scroll, open the inventory (<strong>I</strong>), then <strong>right click</strong> the scroll and select <strong>Learn</strong>.'
+                                        });
+                                    }
+                                    if (pickedDef?.weaponSkill) {
+                                        showInlineHelp('first-wskill-pickup', {
+                                            text: `<strong>${pickedDef.name}</strong> has a Weapon Skill (<strong>${pickedDef.weaponSkill.name}</strong>), marked by the glowing corner emblem on its icon. Equip it and <strong>right-click</strong> the hand slot in combat to unleash it!`
                                         });
                                     }
                                     break;
@@ -7719,7 +7725,15 @@ function _sendChestItem(equip, slots, contents, slotIdx, itemDef, targetIdx) {
         playItemSound(itemDef.name);
         if (_activeSentLabelId) {
             const label = document.getElementById(_activeSentLabelId);
-            if (label) label.textContent = `Sent to ${target.name}`;
+            if (label) {
+                const wsSuffix = itemDef.weaponSkill?.name ? ` · Skill: ${itemDef.weaponSkill.name}` : '';
+                label.textContent = `Sent to ${target.name}${wsSuffix}`;
+            }
+        }
+        if (itemDef.weaponSkill) {
+            showInlineHelp('first-wskill-pickup', {
+                text: `<strong>${itemDef.name}</strong> has a Weapon Skill (<strong>${itemDef.weaponSkill.name}</strong>), marked by the glowing corner emblem on its icon. Equip it and <strong>right-click</strong> the hand slot in combat to unleash it!`
+            });
         }
         contents[slotIdx] = null;
         const slot = slots[slotIdx];
