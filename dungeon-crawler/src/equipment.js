@@ -1660,7 +1660,7 @@ function populateTooltip(obj, showBuyPrice = false, compareMember = null) {
     } else if (cmp.isIdenticalItem) {
       hintEl.innerHTML = `<span class="detail-compare-same">Same as equipped (${cmp.targetLabel})</span>`;
     } else if (_shiftHeld) {
-      hintEl.innerHTML = `Comparing with equipped`;
+      hintEl.innerHTML = cmp.isDualWield ? `Comparing with both hands` : `Comparing with equipped`;
     } else {
       hintEl.innerHTML = `Hold <kbd>Shift</kbd> to compare`;
     }
@@ -1681,19 +1681,23 @@ function populateTooltip(obj, showBuyPrice = false, compareMember = null) {
 
   // Render side-by-side equipped item tooltip(s) when Shift is held
   if (isComparingNow && comparePanel) {
-    comparePanel.innerHTML = cmp.equippedItems.map((eqItem) => {
+    const showSlotInBadge = cmp.equippedItems.length > 1;
+    comparePanel.innerHTML = cmp.equippedItems.map((eqItem, idx) => {
       const eqDef = getItemDef(eqItem.name);
       const eqHeader = _getGearHeaderInfo(eqItem, eqDef);
       const eqName = eqItem.hq ? hqDisplayName(eqItem.name) : eqItem.name;
+      const slotBadge = showSlotInBadge && cmp.equippedSlotLabels?.[idx]
+        ? `Equipped · ${cmp.equippedSlotLabels[idx]}`
+        : 'Equipped';
       const eqStatsHtml = _buildGearStatsHtml(eqItem, eqDef, {
         showBuyPrice: false,
-        ratings: cmp.equippedRatings,
+        ratings: cmp.equippedRatingsList?.[idx] ?? cmp.equippedRatings,
         canEquipByJob: true,
         setChanges: null,
       });
       return `
         <div class="item-compare-card">
-          <div class="item-compare-badge">Equipped</div>
+          <div class="item-compare-badge">${slotBadge}</div>
           <div class="item-compare-name">${eqName}</div>
           <div class="item-compare-slot"${eqHeader.slotColor ? ` style="color:${eqHeader.slotColor}"` : ''}>${eqHeader.slotText}</div>
           ${eqHeader.actionText ? `<div class="item-compare-action">${eqHeader.actionText}</div>` : ''}
@@ -1801,7 +1805,7 @@ function _buildGearStatsHtml(obj, def, { showBuyPrice = false, ratings = null, c
   }
 
   if (isAmmo) {
-    parts.push(`<div class="detail-stat-row"><span>Dmg Multiplier</span><span>×${def?.damageModifier ?? 1.0}</span></div>`);
+    parts.push(`<div class="detail-stat-row"><span>Dmg Multiplier</span><span${_ratingAttr(ratings?.core?.damageModifier)}>×${def?.damageModifier ?? 1.0}</span></div>`);
     parts.push(`<div class="detail-stat-row"><span>Damage Type</span><span>${(def?.damageType ?? 'normal').toUpperCase()}</span></div>`);
   }
 

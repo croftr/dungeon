@@ -31,10 +31,9 @@ export function spawnLevel0Objects(ctx) {
     addCrystalShrine(group, loader, 13, 12, -Math.PI / 2, 0.5, 0.9, 0, 0);
 
     // ── Starter Stash in the starter room ─────────────────────────────────────────────
-    const starterStashItems = import.meta.env.DEV ? [
-        { name: 'Gold Coins', quantity: 10000 },
-        'Potion of Unseen', 'Potion of Unseen', 'Potion of Unseen', { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }, { "name": "Elixir of Rage", "hq": true }
-    ] : [];
+    // Always starts empty; items the player adds/removes are persisted via
+    // snapshotStarterStash / _persistedStarterStashItems (see objects.js).
+    const starterStashItems = [];
     addChest(group, loader, 13.4, 10, Math.PI / 2, -0.1, starterStashItems, asset('/items/containers/stash.glb'), true, 0, 'Stash');
 
     // ── TEMPORARY TEST WARP BUTTON — east wall right beside Starter Stash ────
@@ -143,20 +142,6 @@ export function spawnLevel0Objects(ctx) {
     if (import.meta.env.DEV) {
         // Training Console — next to the training dummy at (7, 23)
         addTrainingConsole(group, loader, 22, 7, Math.PI);
-
-        // WARP BUTTON — west face of the pillar at (row 11, col 11)
-        // Player stands at (row 11, col 10) facing east to press it.
-        // Opens a teleport menu to choose a destination level.
-        const { group: lv4TestBtn } = createWallButton(-1, { target: 'teleport_level4_test' }, 'x');
-        lv4TestBtn.position.set(11 * CELL - 1.0, 1.25, 11 * CELL);
-        group.add(lv4TestBtn);
-
-        // ESSENTIARY TEST BUTTON — east face of the wall at (row 12, col 8)
-        // Player stands at (row 12, col 9) facing west to press it.
-        // Opens the Essentiary screen with all monsters unlocked.
-        const { group: essentiaryBtn } = createWallButton(1, { target: 'essentiary_unlock_all' }, 'x');
-        essentiaryBtn.position.set(8 * CELL + 1.0, 1.25, 12 * CELL);
-        group.add(essentiaryBtn);
     }
 
     // ── Stance NPC + shelf — only appear after completing the level 2 dialogue

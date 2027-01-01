@@ -2312,6 +2312,7 @@ function _loadMonster(m, scene) {
         const initialIdle = m.getIdleAction();
         m._activeIdle = initialIdle;
         initialIdle.play();
+        if (m.name === 'Mummy') initialIdle.time = Math.random() * (initialIdle.getClip().duration || 1); // desync groups
         if (m.name === 'Minotaur' && initialIdle === m.actions.idle) {
           playSoundByUrl(asset('/monsters/minotaur/scream.mp3'), 0.8);
         }
@@ -2896,7 +2897,7 @@ function _updatePatrol(m, dt) {
     for (const d of PATROL_DIRECTIONS) {
       const nr = m.gridRow + d.dr;
       const nc = m.gridCol + d.dc;
-      const ex = m.patrolExclude;
+      const ex = m.patrolExclude ?? m.patrol.exclude;
       const inExcluded = ex && nr >= ex.minRow && nr <= ex.maxRow && nc >= ex.minCol && nc <= ex.maxCol;
       if (
         nr >= b.minRow && nr <= b.maxRow &&

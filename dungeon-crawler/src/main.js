@@ -2981,6 +2981,38 @@ function applyLevel1Textures(scene) {
     asset('/textures/fungus-ceiling.webp'),
     { blendEdges: true }
   );
+
+  // Goblin Hideouts / Dens:
+  //  - Hideout #1 (Central-South Big Room: rows 34–37, cols 15–20)
+  //  - Hideout #2 (Mid-West War-Camp: rows 27–30, cols 5–9)
+  // Both reuse the same cached goblin-hideout PBR materials for zero extra texture VRAM.
+  const goblinHideoutFloors = [];
+  for (let r = 34; r <= 37; r++) {
+    for (let c = 15; c <= 20; c++) {
+      goblinHideoutFloors.push([r, c]);
+    }
+  }
+  for (let r = 27; r <= 30; r++) {
+    for (let c = 5; c <= 9; c++) {
+      goblinHideoutFloors.push([r, c]);
+    }
+  }
+  buildFloorZone(
+    scene,
+    goblinHideoutFloors,
+    asset('/textures/goblin-hideout-floor.webp')
+  );
+  buildInnerTextureZone(
+    scene,
+    goblinHideoutFloors,
+    asset('/textures/goblin-hideout-wall.webp'),
+    { skipPortcullis: true }
+  );
+  buildCeilingZone(
+    scene,
+    goblinHideoutFloors,
+    asset('/textures/goblin-hideout-ceiling.webp')
+  );
 }
 
 // Level 2 special texture zones (pit / warden swamp / ice / demon alcove).
@@ -3879,6 +3911,11 @@ function _setButtonGlow(sphere, on) {
       }
     }
   }
+  const hoverScale = sphere.userData.hoverScale;
+  const target = sphere.userData.pressTarget;
+  if (hoverScale && target) {
+    target.scale.setScalar(on ? hoverScale : 1);
+  }
 }
 
 window.addEventListener('mousemove', (e) => {
@@ -3904,7 +3941,7 @@ window.addEventListener('mousemove', (e) => {
   let keyItemIcon = null;
   for (let hit of intersects) {
     const ud = hit.object.userData;
-    if (ud && (ud.isButton || ud.isChest || ud.isWeaponRack || ud.isSpellCabinet || ud.isArmorStand || ud.isCrystal || ud.isBonePile || ud.isRecruit || ud.isPartyConfirmNPC || ud.isDialogueNPC || ud.isDamageTrap || ud.isEgg || ud.isTeleportTorch || ud.isAlchemyWorkshop || ud.isAnvil || ud.isShop || ud.isDroppedItem || ud.isHeroDoor || ud.isCrystalShrine || ud.isCauldron || ud.isPortalActivatorStatue || ud.isKeyhole || ud.isPitLadder || ud.isStatue)) {
+    if (ud && (ud.isButton || ud.isChest || ud.isWeaponRack || ud.isSpellCabinet || ud.isArmorStand || ud.isCrystal || ud.isBonePile || ud.isRecruit || ud.isPartyConfirmNPC || ud.isDialogueNPC || ud.isDamageTrap || ud.isEgg || ud.isTeleportTorch || ud.isAlchemyWorkshop || ud.isAnvil || ud.isShop || ud.isDroppedItem || ud.isHeroDoor || ud.isCrystalShrine || ud.isCauldron || ud.isPortalActivatorStatue || ud.isKeyhole || ud.isPitLadder || ud.isStatue || ud.isInspectableDecoration)) {
       if (hit.object.visible) {
         isHoveringInteractable = true;
         if (ud.isButton) hoveredBtn = hit.object;

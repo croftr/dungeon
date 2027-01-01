@@ -183,4 +183,145 @@ describe('item-compare', () => {
     expect(gainCmp.setChanges.gained).toEqual([wizardSet.name]);
     expect(gainCmp.setChanges.lost).toEqual([]);
   });
+
+  describe('arrows and bolts comparison', () => {
+    it('compares arrows against currently equipped ammo only (ignoring ammoB)', () => {
+      const m = makeMember({ ammo: { name: 'Wooden Arrows', slot: 'ammo' } }, 'ranger');
+      m.ammoB = { name: 'Flame Arrows', slot: 'ammo' };
+
+      const cmp = computeItemComparison(m, { name: 'Steel Arrows', slot: 'ammo' });
+      expect(cmp).not.toBeNull();
+      expect(cmp.targetLabel).toBe('Ammo');
+      expect(cmp.equippedNames).toEqual(['Wooden Arrows']);
+      expect(cmp.isEmptySlot).toBe(false);
+      expect(cmp.isIdenticalItem).toBe(false);
+      // Steel Arrows (1.5x, 1.2 kg) vs Wooden Arrows (1.0x, 1.0 kg)
+      expect(cmp.core.damageModifier).toEqual({ delta: 0.5, better: true });
+      expect(cmp.core.weight).toEqual({ delta: 0.2, better: false });
+      expect(cmp.hoveredRatings.core.damageModifier).toBe('better');
+      expect(cmp.equippedRatings.core.damageModifier).toBe('worse');
+      expect(cmp.hoveredRatings.core.weight).toBe('worse');
+      expect(cmp.equippedRatings.core.weight).toBe('better');
+    });
+
+    it('compares bolts against currently equipped bolts', () => {
+      const m = makeMember({ ammo: { name: 'Wooden Bolts', slot: 'ammo' } }, 'ranger');
+      const cmp = computeItemComparison(m, { name: 'Silver Bolts', slot: 'ammo' });
+      expect(cmp).not.toBeNull();
+      expect(cmp.targetLabel).toBe('Ammo');
+      expect(cmp.equippedNames).toEqual(['Wooden Bolts']);
+      expect(cmp.core.damageModifier).toEqual({ delta: 0.5, better: true });
+      expect(cmp.hoveredRatings.core.damageModifier).toBe('better');
+      expect(cmp.equippedRatings.core.damageModifier).toBe('worse');
+    });
+
+    it('compares elemental arrows and highlights elemental damage', () => {
+      const m = makeMember({ ammo: { name: 'Ice Arrows', slot: 'ammo' } }, 'ranger');
+      const cmp = computeItemComparison(m, { name: 'Flame Arrows', slot: 'ammo' });
+      expect(cmp.hoveredRatings.elementalDamage.fire).toBe('better');
+      expect(cmp.equippedRatings.elementalDamage.ice).toBe('better');
+    });
+
+    it('detects empty ammo slot even when ammoB is populated', () => {
+      const m = makeMember({ ammo: null }, 'ranger');
+      m.ammoB = { name: 'Wooden Arrows', slot: 'ammo' };
+      const cmp = computeItemComparison(m, { name: 'Steel Arrows', slot: 'ammo' });
+      expect(cmp.isEmptySlot).toBe(true);
+      expect(cmp.targetLabel).toBe('Ammo');
+      expect(cmp.equippedItems).toEqual([]);
+    });
+
+    it('detects identical equipped arrows/bolts', () => {
+      const m = makeMember({ ammo: { name: 'Steel Bolts', slot: 'ammo' } }, 'ranger');
+      const cmp = computeItemComparison(m, { name: 'Steel Bolts', slot: 'ammo' });
+      expect(cmp.isIdenticalItem).toBe(true);
+    });
+
+    it('still excludes spellbooks in the ammo slot from comparison', () => {
+      const m = makeMember({ ammo: { name: 'Spellbook', slot: 'ammo' } }, 'wizard');
+      expect(computeItemComparison(m, { name: 'Seraphic Spellbook', slot: 'ammo' })).toBeNull();
+    });
+  });
+
+  describe('dual-wielding 3-panel comparison', () => {
+    it('compares an either-hand 1H weapon against BOTH equipped weapons with independent per-hand ratings', () => {
+      const m = makeMember({
+        rightHand: { name: 'Silver Mace', slot: 'hand' }, // 18 dmg, 2.0 kg
+        leftHand: { name: 'Dagger', slot: 'hand' },       // 5 dmg, 0.4 kg
+      });
+
+      // Hovered Mace: 15 dmg (worse than Silver Mace, better than Dagger), 2.2 kg (heavier than both)
+      const cmp = computeItemComparison(m, { name: 'Mace', slot: 'hand' });
+      expect(cmp).not.toBeNull();
+      expect(cmp.isDualWield).toBe(true);
+      expect(cmp.isEmptySlot).toBe(false);
+      expect(cmp.isIdenticalItem).toBe(false);
+      expect(cmp.equippedItems).toHaveLength(2);
+      expect(cmp.equippedNames).toEqual(['Silver Mace', 'Dagger']);
+      expect(cmp.equippedSlotLabels).toEqual(['Right Hand', 'Left Hand']);
+
+      // Independent per-card ratings:
+      // Right Hand (Silver Mace 18 vs Mace 15): better dmg, lighter weight
+      expect(cmp.equippedRatingsList).toHaveLength(2);
+      expect(cmp.equippedRatingsList[0].core.baseDamage).toBe('better');
+      expect(cmp.equippedRatingsList[0].core.weight).toBe('better');
+      // Left Hand (Dagger 5 vs Mace 15): worse dmg, lighter weight
+      expect(cmp.equippedRatingsList[1].core.baseDamage).toBe('worse');
+      expect(cmp.equippedRatingsList[1].core.weight).toBe('better');
+
+      // Hovered Mace: dmg is mixed (neutral), weight is worse than both ('worse')
+      expect(cmp.hoveredRatings.core.baseDamage).toBeUndefined();
+      expect(cmp.hoveredRatings.core.weight).toBe('worse');
+    });
+
+    it('marks hovered stat better when superior to both dual-wielded weapons', () => {
+      const m = makeMember({
+        rightHand: { name: 'Mace', slot: 'hand' },   // 15 dmg
+        leftHand: { name: 'Dagger', slot: 'hand' },  // 5 dmg
+      });
+
+      // Silver Mace: 18 dmg > both 15 and 5
+      const cmp = computeItemComparison(m, { name: 'Silver Mace', slot: 'hand' });
+      expect(cmp.isDualWield).toBe(true);
+      expect(cmp.hoveredRatings.core.baseDamage).toBe('better');
+      expect(cmp.equippedRatingsList[0].core.baseDamage).toBe('worse');
+      expect(cmp.equippedRatingsList[1].core.baseDamage).toBe('worse');
+    });
+
+    it('does not treat dual-wield compare as identical when only one hand matches', () => {
+      const m = makeMember({
+        rightHand: { name: 'Mace', slot: 'hand' },
+        leftHand: { name: 'Dagger', slot: 'hand' },
+      });
+      const cmp = computeItemComparison(m, { name: 'Mace', slot: 'hand' });
+      expect(cmp.isDualWield).toBe(true);
+      expect(cmp.isIdenticalItem).toBe(false);
+      expect(cmp.equippedItems).toHaveLength(2);
+    });
+
+    it('marks identical only when both dual-wielded hands match the hovered item', () => {
+      const m = makeMember({
+        rightHand: { name: 'Mace', slot: 'hand' },
+        leftHand: { name: 'Mace', slot: 'hand' },
+      });
+      const cmp = computeItemComparison(m, { name: 'Mace', slot: 'hand' });
+      expect(cmp.isDualWield).toBe(true);
+      expect(cmp.isIdenticalItem).toBe(true);
+    });
+
+    it('compares rightHandOnly and leftHandOnly items against only their valid hand even while dual-wielding', () => {
+      const m = makeMember({
+        rightHand: { name: 'Mace', slot: 'hand' },
+        leftHand: { name: 'Dagger', slot: 'hand' },
+      });
+
+      const bowCmp = computeItemComparison(m, { name: 'Longbow', slot: 'hand' });
+      expect(bowCmp.isDualWield).toBe(false);
+      expect(bowCmp.equippedNames).toEqual(['Mace']);
+
+      const shieldCmp = computeItemComparison(m, { name: 'Wooden Shield', slot: 'hand' });
+      expect(shieldCmp.isDualWield).toBe(false);
+      expect(shieldCmp.equippedNames).toEqual(['Dagger']);
+    });
+  });
 });

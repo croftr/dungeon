@@ -168,6 +168,10 @@ const _state = {
   level1OgreGateLocked: false,
   level1ShrineGateOpened: false,
   level1SarcophagusRoomGateOpened: false,
+  level1GoblinNorthDoorOpened: false,
+  level1GoblinSouthDoorOpened: false,
+  level1Goblin2WestDoorOpened: false,
+  level1Goblin2EastDoorOpened: false,
   heroDoorUnlocked: false,        // Hall of Heroes door on Level 0 — sealed until future unlock quest
 };
 
@@ -1045,6 +1049,8 @@ function _warpThroughMist(obj) {
 // ─────────────────────────────────────────────────────────────────────────────
 const _TELEPORT_DESTINATIONS = [
     { label: 'Level 1 — The Dungeon',         level: 1                 },
+    { label: 'L1 — Goblin Hideout #1 (Den)',   level: 1, row: 36, col: 16, facing: 1 },
+    { label: 'L1 — Goblin Hideout #2 (War-Camp)', level: 1, row: 29, col: 6,  facing: 1 },
     { label: 'Level 2 — The Tomb',            level: 2                 },
     { label: 'Level 3 — The Abyssal Crypts',  level: 3                 },
     { label: 'Level 4 — The Egg Chamber',     level: 4                 },
@@ -1121,6 +1127,18 @@ function _showTeleportMenu() {
         btn.addEventListener('click', () => {
             _hideTeleportMenu();
             if (window.loadLevel) window.loadLevel(dest.level);
+            if (dest.row != null) {
+                // Delay position overwrite until after loadLevel resets the player.
+                setTimeout(() => {
+                    player.gridRow = dest.row;
+                    player.gridCol = dest.col;
+                    player.facing = dest.facing ?? 0;
+                    const w = cellToWorld(dest.row, dest.col);
+                    camera.position.set(w.x, w.y, w.z);
+                    camera.rotation.order = 'YXZ';
+                    camera.rotation.y = FACING_ANGLES[player.facing];
+                }, 50);
+            }
         });
         optionsEl.appendChild(btn);
     }
@@ -1229,14 +1247,6 @@ export function initObjects(scene, camera) {
                     } else {
                         showMessage("You can't reach that from here.");
                     }
-                } else if (obj.userData.target === 'essentiary_unlock_all') {
-                    if (isInFrontOfPlayer(12, 8, 1)) {
-                        playButtonClickSound();
-                        _animateButtonPress(obj);
-                        if (window.openEssentiary) window.openEssentiary({ unlockAll: true });
-                    } else {
-                        showMessage("You can't reach that from here.");
-                    }
                 } else if (obj.userData.target === 'teleport_level3') {
                     if (isInFrontOfPlayer(11, 8, 1)) {
                         playButtonClickSound();
@@ -1282,9 +1292,8 @@ export function initObjects(scene, camera) {
                     }
                 } else if (obj.userData.target === 'teleport_level4_test') {
                     // TEMPORARY TEST WARP BUTTON — east wall beside Starter Stash at (row 9, col 14)
-                    // (also supports the dev pillar button at (row 11, col 11)).
                     const nearStashBtn = Math.abs(player.gridRow - 9) <= 2 && Math.abs(player.gridCol - 14) <= 2;
-                    if (nearStashBtn || isInFrontOfPlayer(11, 11, 1)) {
+                    if (nearStashBtn) {
                         playButtonClickSound();
                         _animateButtonPress(obj);
                         _showTeleportMenu();
@@ -1381,6 +1390,34 @@ export function initObjects(scene, camera) {
                         } else {
                             playButtonClickSound();
                             _animateButtonPress(obj);
+                        }
+                    } else {
+                        showMessage("You can't reach that from here.");
+                    }
+                } else if (
+                    obj.userData.target === 'goblin_hideout_north_door' ||
+                    obj.userData.target === 'goblin_hideout_south_door' ||
+                    obj.userData.target === 'goblin_hideout2_west_door' ||
+                    obj.userData.target === 'goblin_hideout2_east_door'
+                ) {
+                    const doorMap = {
+                        goblin_hideout_north_door: { row: 33, col: 16, stateKey: 'level1GoblinNorthDoorOpened' },
+                        goblin_hideout_south_door: { row: 38, col: 18, stateKey: 'level1GoblinSouthDoorOpened' },
+                        goblin_hideout2_west_door: { row: 29, col: 4, stateKey: 'level1Goblin2WestDoorOpened' },
+                        goblin_hideout2_east_door: { row: 30, col: 10, stateKey: 'level1Goblin2EastDoorOpened' },
+                    };
+                    const cfg = doorMap[obj.userData.target];
+                    const atStandCell = obj.userData.standRow !== undefined &&
+                        player.gridRow === obj.userData.standRow &&
+                        player.gridCol === obj.userData.standCol;
+                    if (isInFrontOfPlayer(obj.userData.wallRow, obj.userData.wallCol, 1) || atStandCell) {
+                        playButtonClickSound();
+                        _animateButtonPress(obj);
+                        const p = objects.find(o => o.name === 'Portcullis' && o.gridRow === cfg.row && o.gridCol === cfg.col);
+                        if (p && !_state[cfg.stateKey]) {
+                            openPortcullis(p);
+                            _state[cfg.stateKey] = true;
+                            showMessage('The crude goblin barricade grinds upward with a rattle of scrap iron!');
                         }
                     } else {
                         showMessage("You can't reach that from here.");
@@ -1791,6 +1828,15 @@ export function initObjects(scene, camera) {
                     fadeOutQuestAudio(0.5);
                 } else {
                     showMessage("You are too far from the ladder.");
+                }
+                break;
+            } else if (obj.userData.isInspectableDecoration) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 2 && distCol <= 2) {
+                    showMessage(obj.userData.inspectText);
+                } else {
+                    showMessage("Move closer to inspect that.");
                 }
                 break;
             } else if (obj.userData.isBreakableProp) {
@@ -2329,10 +2375,6 @@ export function initObjects(scene, camera) {
             // Close the entrance portcullis to trap the players
             const trapDoor = objects.find(o => o.name === 'Portcullis' && o.gridRow === 3 && o.gridCol === 34);
             if (trapDoor) closePortcullis(trapDoor);
-
-            if (window.playMummyVideo) {
-                window.playMummyVideo();
-            }
         };
     }
 
@@ -2918,17 +2960,50 @@ function addStatue(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) 
     });
 }
 
-export function addDecoration(scene, loader, col, row, rotY = 0, modelPath, scale = 0.5, blockCell = true, offsetX = 0, offsetZ = 0, offsetY = 0.5) {
+export function addDecoration(scene, loader, col, row, rotY = 0, modelPath, scale = 0.5, blockCell = true, offsetX = 0, offsetZ = 0, offsetY = 0.5, opts = {}) {
     if (blockCell) _statueGridCells.add(`${row},${col}`);
+    const gen = _spawnGeneration;
     loader.load(asset(modelPath), (gltf) => {
+        if (gen !== _spawnGeneration) return;
         const model = gltf.scene;
-        model.scale.setScalar(scale);
-        model.position.set(col * CELL + offsetX, offsetY, row * CELL + offsetZ);
-        model.rotation.y = rotY;
+        const holder = new THREE.Group();
+        holder.position.set(col * CELL + offsetX, offsetY, row * CELL + offsetZ);
+        holder.rotation.y = rotY;
+
+        if (opts.fitHeight || opts.fitWidth) {
+            model.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(model);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            let s = scale;
+            if (opts.fitHeight && rawSize.y > 0.001) {
+                s = opts.fitHeight / rawSize.y;
+            } else if (opts.fitWidth && Math.max(rawSize.x, rawSize.z) > 0.001) {
+                s = opts.fitWidth / Math.max(rawSize.x, rawSize.z);
+            }
+            model.scale.setScalar(s);
+            model.updateMatrixWorld(true);
+            const scaledBox = new THREE.Box3().setFromObject(model);
+            const center = new THREE.Vector3();
+            scaledBox.getCenter(center);
+            model.position.set(-center.x, -scaledBox.min.y, -center.z);
+            holder.add(model);
+        } else {
+            model.scale.setScalar(scale);
+            holder.add(model);
+        }
+
         model.traverse((child) => {
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
+                if (opts.inspectText) {
+                    child.userData.isInspectableDecoration = true;
+                    child.userData.inspectText = opts.inspectText;
+                    child.userData.gridRow = row;
+                    child.userData.gridCol = col;
+                    interactables.push(child);
+                }
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
                     mats.forEach(mat => {
@@ -2943,7 +3018,7 @@ export function addDecoration(scene, loader, col, row, rotY = 0, modelPath, scal
                 }
             }
         });
-        scene.add(model);
+        scene.add(holder);
     });
 }
 
@@ -4256,6 +4331,10 @@ export function spawnObjectsForLevel() {
         isLevel1OgreDead: () => isBossKilled(1, 21),
         level1ShrineGateOpened: _state.level1ShrineGateOpened,
         level1SarcophagusRoomGateOpened: _state.level1SarcophagusRoomGateOpened,
+        level1GoblinNorthDoorOpened: _state.level1GoblinNorthDoorOpened,
+        level1GoblinSouthDoorOpened: _state.level1GoblinSouthDoorOpened,
+        level1Goblin2WestDoorOpened: _state.level1Goblin2WestDoorOpened,
+        level1Goblin2EastDoorOpened: _state.level1Goblin2EastDoorOpened,
         monsterNpcSaved: _state.monsterNpcSaved,
         stanceNpcDeparted: _state.stanceNpcDeparted,
         setStanceNpcDeparted: (val) => { _state.stanceNpcDeparted = val; },
@@ -4364,6 +4443,7 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
         ...(opts.glowIntensity !== undefined ? { glowIntensity: opts.glowIntensity } : {}),
         ...(opts.baseEmissive !== undefined ? { baseEmissive: opts.baseEmissive } : {}),
         ...(opts.baseEmissiveIntensity !== undefined ? { baseEmissiveIntensity: opts.baseEmissiveIntensity } : {}),
+        ...(opts.hoverScale !== undefined ? { hoverScale: opts.hoverScale } : {}),
     };
     interactables.push(btn);
     group.add(btn);
@@ -4379,10 +4459,12 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
         if (axis === 'z') light.position.set(0, offsetY, protrusionDir * 0.28);
         else light.position.set(protrusionDir * 0.28, offsetY, 0);
         group.add(light);
-        registerBossGateLight(light, {
-            baseIntensity: opts.accentLight.intensity ?? 0.65,
-            isSpill: false,
-        });
+        if (opts.accentLight.bossGate !== false) {
+            registerBossGateLight(light, {
+                baseIntensity: opts.accentLight.intensity ?? 0.65,
+                isSpill: false,
+            });
+        }
     }
 
     // ── Load GLB model asynchronously ──
@@ -4392,18 +4474,26 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
         const model = gltf.scene;
 
         if (isCustomModel) {
+            if (opts.modelRotX) model.rotation.x = opts.modelRotX;
+            if (opts.modelRotY) model.rotation.y = opts.modelRotY;
+            if (opts.modelRotZ) model.rotation.z = opts.modelRotZ;
+            model.updateMatrixWorld(true);
+
             // Normalize scale to targetSize and align flat backplate (-Z) flush with wall
             const rawBox = new THREE.Box3().setFromObject(model);
             const rawSize = new THREE.Vector3();
             rawBox.getSize(rawSize);
             const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.001);
-            model.scale.setScalar((opts.targetSize ?? 0.38) / maxDim);
+            const orientGroup = new THREE.Group();
+            orientGroup.add(model);
+            orientGroup.scale.setScalar((opts.targetSize ?? 0.38) / maxDim);
+            orientGroup.updateMatrixWorld(true);
 
-            const scaledBox = new THREE.Box3().setFromObject(model);
+            const scaledBox = new THREE.Box3().setFromObject(orientGroup);
             const center = new THREE.Vector3();
             scaledBox.getCenter(center);
             const embedDepth = opts.embedDepth ?? 0.01;
-            model.position.set(-center.x, -center.y, -scaledBox.min.z - embedDepth);
+            orientGroup.position.set(-center.x, -center.y, -scaledBox.min.z - embedDepth);
 
             // Orient +Z front relief outward along protrusionDir
             const rotGroup = new THREE.Group();
@@ -4411,7 +4501,7 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
             else if (axis === 'z' && protrusionDir === -1) rotGroup.rotation.y = Math.PI;
             else if (axis === 'x' && protrusionDir === +1) rotGroup.rotation.y = Math.PI / 2;
             else if (axis === 'x' && protrusionDir === -1) rotGroup.rotation.y = -Math.PI / 2;
-            rotGroup.add(model);
+            rotGroup.add(orientGroup);
 
             const glowMeshes = [];
             model.traverse((child) => {
@@ -4471,15 +4561,21 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
 
 function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false, opts = {}) {
     const isBossGate = Boolean(opts.isBossGate);
+    const customModelPath = opts.modelPath ? asset(opts.modelPath) : null;
+    const fitDoorway = Boolean(opts.fitDoorway);
+    const closedY = opts.closedY ?? (fitDoorway ? 0 : 1.1);
+    const openY = opts.openY ?? (fitDoorway ? WALL_H + 0.04 : 3.3);
     const portcullis = {
         name: 'Portcullis',
-        path: asset('/items/Meshy_AI_Iron_Portcullis_0221184348_texture.glb'),
+        path: customModelPath ?? asset('/items/Meshy_AI_Iron_Portcullis_0221184348_texture.glb'),
         gridRow: row,
         gridCol: col,
         x: col * CELL,
         z: row * CELL,
         isOpen: startOpen,
         isBossGate,
+        closedY,
+        openY,
     };
     // Sync map cell with portcullis state
     if (startOpen) {
@@ -4495,9 +4591,53 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false, opt
     loader.load(portcullis.path, (gltf) => {
         if (gen !== _spawnGeneration) return;
         const model = gltf.scene;
-        model.scale.set(1.15, 0.9, 1.15);
-        model.position.set(portcullis.x, startOpen ? 3.3 : 1.1, portcullis.z);
-        model.rotation.y = rotY;
+        let rootObj = model;
+        if (fitDoorway) {
+            model.updateMatrixWorld(true);
+            const rawBox = new THREE.Box3().setFromObject(model);
+            const rawSize = new THREE.Vector3();
+            rawBox.getSize(rawSize);
+            const targetW = opts.doorWidth ?? (CELL * 1.03);
+            const targetH = opts.doorHeight ?? (WALL_H * 1.02);
+            const targetD = opts.doorDepth ?? 0.34;
+            const sx = rawSize.x > 0.001 ? targetW / rawSize.x : 1;
+            const sy = rawSize.y > 0.001 ? targetH / rawSize.y : 1;
+            const sz = rawSize.z > 0.001 ? Math.min(targetD / rawSize.z, sx) : 1;
+            model.scale.set(sx, sy, sz);
+            model.updateMatrixWorld(true);
+            const sBox = new THREE.Box3().setFromObject(model);
+            const center = new THREE.Vector3();
+            sBox.getCenter(center);
+            model.position.set(-center.x, -sBox.min.y, -center.z);
+
+            const holder = new THREE.Group();
+            holder.add(model);
+            holder.position.set(portcullis.x, startOpen ? openY : closedY, portcullis.z);
+            holder.rotation.y = rotY;
+            model.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                    if (child.material) {
+                        const mats = Array.isArray(child.material) ? child.material : [child.material];
+                        mats.forEach(mat => {
+                            ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
+                                if (mat[mapName]) {
+                                    mat[mapName].magFilter = THREE.LinearFilter;
+                                    mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
+                                    mat[mapName].anisotropy = 16;
+                                }
+                            });
+                        });
+                    }
+                }
+            });
+            rootObj = holder;
+        } else {
+            model.scale.set(1.15, 0.9, 1.15);
+            model.position.set(portcullis.x, startOpen ? openY : closedY, portcullis.z);
+            model.rotation.y = rotY;
+        }
         if (isBossGate) {
             // Darker, blood-rusted iron patina to distinguish boss gates from standard iron gates
             model.traverse((child) => {
@@ -4517,8 +4657,8 @@ function addPortcullis(scene, loader, col, row, rotY = 0, startOpen = false, opt
                 }
             });
         }
-        scene.add(model);
-        portcullis.mesh = model;
+        scene.add(rootObj);
+        portcullis.mesh = rootObj;
     });
     objects.push(portcullis);
     if (isBossGate) {
@@ -5138,29 +5278,79 @@ function _attachArcaneWizardGlow(model) {
     model.add(auraGroup);
 }
 
-function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, shopType = 'weapons', modelPath = null, options = {}) {
+export function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, shopType = 'weapons', modelPath = null, options = {}) {
     _shopGridCells.add(`${row},${col}`); // block player movement through this cell
     registerMinimapMarker({ type: 'merchant', shopType, row, col });
+
+    let mixer = null;
+    let idleAction = null;
+    let greetingAction = null;
+    let audioIndex = 0;
+    let greetingPlayed = false;
+
+    const greetingCallback = (options.greetingAudio?.length || options.greetingModel) ? () => {
+        if (options.playOnce && greetingPlayed) return;
+        greetingPlayed = true;
+
+        if (options.greetingAudio?.length) {
+            if (!isNpcDialoguePlaying(row, col)) {
+                playNpcDialogue(row, col, options.greetingAudio[audioIndex % options.greetingAudio.length]);
+                audioIndex++;
+            }
+        }
+        if (mixer && idleAction && greetingAction) {
+            idleAction.stop();
+            greetingAction.reset().play();
+        }
+        if (typeof options.onGreeting === 'function') {
+            try { options.onGreeting(); } catch (e) { console.warn('[shop] onGreeting failed:', e); }
+        }
+    } : null;
+
+    const shopGroup = new THREE.Group();
+    shopGroup.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
+    shopGroup.rotation.y = rotY;
+
+    // Solid invisible click hitbox covering the NPC torso/silhouette so clicks
+    // always register reliably — even before the async GLB finishes loading or
+    // if a raycast fires before the first render updates SkinnedMesh bones.
+    const hitGeo = new THREE.BoxGeometry(0.9, 1.7, 0.9);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.set(0, 0.85, 0);
+    hitMesh.userData.isShop = true;
+    hitMesh.userData.shopType = shopType;
+    hitMesh.userData.gridRow = row;
+    hitMesh.userData.gridCol = col;
+    if (options.questNpcId) hitMesh.userData.questNpcId = options.questNpcId;
+    if (greetingCallback) hitMesh.userData.greetingCallback = greetingCallback;
+    shopGroup.add(hitMesh);
+
+    const _mBlob = createBlobShadow(0.5);
+    _mBlob.position.set(0, 0.05, 0);
+    shopGroup.add(_mBlob);
+
+    scene.add(shopGroup);
+    shopGroup.updateMatrixWorld(true);
+    interactables.push(hitMesh);
+
+    const _spawnGen = _spawnGeneration;
     loader.load(asset(modelPath ?? '/npcs/merchant1/merchant-idle.glb'), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
         const model = gltf.scene;
         model.scale.setScalar(options.scale ?? 0.5);
-        model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
-        model.rotation.y = rotY;
-
-        let mixer = null;
-        let idleAction = null;
-        let greetingAction = null;
-        let audioIndex = 0;
 
         if (gltf.animations && gltf.animations.length > 0) {
             mixer = new THREE.AnimationMixer(model);
             idleAction = mixer.clipAction(gltf.animations[0]);
             idleAction.play();
+            mixer.update(0);
             _mixers.push(mixer);
         }
 
         if (options.greetingModel && mixer) {
             loader.load(asset(options.greetingModel), (greetGltf) => {
+                if (_spawnGen !== _spawnGeneration) return;
                 if (greetGltf.animations && greetGltf.animations.length > 0) {
                     greetingAction = mixer.clipAction(greetGltf.animations[0]);
                     greetingAction.setLoop(THREE.LoopOnce, 1);
@@ -5175,36 +5365,31 @@ function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, sh
             });
         }
 
-        let greetingPlayed = false;
-        const greetingCallback = (options.greetingAudio?.length || options.greetingModel) ? () => {
-            if (options.playOnce && greetingPlayed) return;
-            greetingPlayed = true;
+        if (shopType === 'scrolls' || (modelPath && modelPath.includes('scroll-merchant'))) {
+            _attachArcaneWizardGlow(model);
+        }
 
-            if (options.greetingAudio?.length) {
-                if (!isNpcDialoguePlaying(row, col)) {
-                    playNpcDialogue(row, col, options.greetingAudio[audioIndex % options.greetingAudio.length]);
-                    audioIndex++;
-                }
-            }
-            if (mixer && idleAction && greetingAction) {
-                idleAction.stop();
-                greetingAction.reset().play();
-            }
-            if (typeof options.onGreeting === 'function') {
-                try { options.onGreeting(); } catch (e) { console.warn('[shop] onGreeting failed:', e); }
-            }
-        } : null;
+        // Mount into the scene and update world/bone matrices BEFORE registering
+        // meshes in `interactables` so an early raycast cannot poison a
+        // SkinnedMesh's cached boundingSphere with identity bone matrices.
+        shopGroup.add(model);
+        shopGroup.updateMatrixWorld(true);
 
         model.traverse((child) => {
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
+                child.frustumCulled = false;
                 child.userData.isShop = true;
                 child.userData.shopType = shopType;
                 child.userData.gridRow = row;
                 child.userData.gridCol = col;
                 if (options.questNpcId) child.userData.questNpcId = options.questNpcId;
                 if (greetingCallback) child.userData.greetingCallback = greetingCallback;
+                if (child.isSkinnedMesh) {
+                    child.boundingSphere = null;
+                    child.computeBoundingSphere();
+                }
                 interactables.push(child);
 
                 if (child.material) {
@@ -5221,14 +5406,6 @@ function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, sh
                 }
             }
         });
-
-        const _mBlob = createBlobShadow(0.5);
-        _mBlob.position.set(model.position.x, 0.05, model.position.z);
-        scene.add(_mBlob);
-        if (shopType === 'scrolls' || (modelPath && modelPath.includes('scroll-merchant'))) {
-            _attachArcaneWizardGlow(model);
-        }
-        scene.add(model);
     });
 }
 
@@ -5898,40 +6075,19 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         model.rotation.y = rotY;
         model.userData._blockedCellKey = blockedKey;
 
-        model.traverse((child) => {
-            if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                child.userData.isPartyConfirmNPC = true;
-                child.userData.gridRow = row;
-                child.userData.gridCol = col;
-                interactables.push(child);
-                if (child.material) {
-                    const mats = Array.isArray(child.material) ? child.material : [child.material];
-                    mats.forEach(mat => {
-                        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
-                            if (mat[mapName]) {
-                                mat[mapName].magFilter = THREE.LinearFilter;
-                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
-                                mat[mapName].anisotropy = 16;
-                            }
-                        });
-                    });
-                }
-            }
-        });
-
         if (gltf.animations && gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(model);
             _npcMixer = mixer;
             const idleAction = mixer.clipAction(gltf.animations[0]);
             idleAction.setLoop(THREE.LoopRepeat);
             idleAction.play();
+            mixer.update(0);
             _npcIdleAction = idleAction;
             _mixers.push(mixer);
 
             // Preload talking animation from separate GLB, registered on the same mixer
             (loader.loadAnimations ? loader.loadAnimations.bind(loader) : loader.load.bind(loader))(asset('/npcs/otter/talking.glb'), (talkGltf) => {
+                if (_spawnGen !== _spawnGeneration) return;
                 if (talkGltf.animations && talkGltf.animations.length > 0) {
                     const talkAction = mixer.clipAction(talkGltf.animations[0]);
                     talkAction.setLoop(THREE.LoopRepeat);
@@ -5950,38 +6106,20 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
         model.userData._pcLight = _pcLight;
 
         scene.add(model);
-    });
-}
-
-function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, rotY = 0, offsetX = 0, offsetZ = 0, proximityAudio = null, proximityRange = 2) {
-    registerMinimapMarker({ type: 'npc', row, col });
-    // Determine the initial clickAudio: if the party has already spoken to
-    // this NPC (tracked in _collections.spokenToNpcs), start with the fallback
-    // line so the first-click intro doesn't replay on respawn / save-load.
-    const firstClickAudio = arguments[12] ?? null;
-    const fallbackClick = arguments[14] ?? null;
-    const npcKey = `${window.currentLevel},${col},${row}`;
-    const alreadySpoken = _collections.spokenToNpcs.has(npcKey);
-    const initialClickAudio = (alreadySpoken && fallbackClick) ? fallbackClick : firstClickAudio;
-    loader.load(asset(glbPath), (gltf) => {
-        const model = gltf.scene;
-        model.scale.setScalar(scale);
-        model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
-        model.rotation.y = rotY;
+        model.updateMatrixWorld(true);
 
         model.traverse((child) => {
             if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
-                child.userData.isDialogueNPC = true;
+                child.frustumCulled = false;
+                child.userData.isPartyConfirmNPC = true;
                 child.userData.gridRow = row;
                 child.userData.gridCol = col;
-                child.userData.dialogue = dialogue;
-                child.userData.proximityAudio = proximityAudio;
-                child.userData.proximityRange = proximityRange;
-                child.userData.clickAudio = initialClickAudio;
-                child.userData.fallbackClickAudio = fallbackClick;
-                child.userData.onAudioEnd = arguments[15]; // optional one-shot callback after click audio ends
+                if (child.isSkinnedMesh) {
+                    child.boundingSphere = null;
+                    child.computeBoundingSphere();
+                }
                 interactables.push(child);
                 if (child.material) {
                     const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -5997,18 +6135,42 @@ function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, 
                 }
             }
         });
+    });
+}
+
+function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, rotY = 0, offsetX = 0, offsetZ = 0, proximityAudio = null, proximityRange = 2) {
+    registerMinimapMarker({ type: 'npc', row, col });
+    // Determine the initial clickAudio: if the party has already spoken to
+    // this NPC (tracked in _collections.spokenToNpcs), start with the fallback
+    // line so the first-click intro doesn't replay on respawn / save-load.
+    const firstClickAudio = arguments[12] ?? null;
+    const talkAnimPath = arguments[13] ?? null;
+    const fallbackClick = arguments[14] ?? null;
+    const onAudioEnd = arguments[15];
+    const onModelLoaded = arguments[16];
+    const npcKey = `${window.currentLevel},${col},${row}`;
+    const alreadySpoken = _collections.spokenToNpcs.has(npcKey);
+    const initialClickAudio = (alreadySpoken && fallbackClick) ? fallbackClick : firstClickAudio;
+    const _spawnGen = _spawnGeneration;
+    loader.load(asset(glbPath), (gltf) => {
+        if (_spawnGen !== _spawnGeneration) return;
+        const model = gltf.scene;
+        model.scale.setScalar(scale);
+        model.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
+        model.rotation.y = rotY;
 
         if (gltf.animations && gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(model);
             const idleAction = mixer.clipAction(gltf.animations[0]);
             idleAction.setLoop(THREE.LoopRepeat).play();
+            mixer.update(0);
             model.userData.mixer = mixer;
             model.userData.idleAction = idleAction;
             _mixers.push(mixer);
 
-            const talkAnimPath = arguments[13];
             if (talkAnimPath) {
                 loader.load(asset(talkAnimPath), (talkGltf) => {
+                    if (_spawnGen !== _spawnGeneration) return;
                     if (talkGltf.animations && talkGltf.animations.length > 0) {
                         const talkAction = mixer.clipAction(talkGltf.animations[0]);
                         talkAction.setLoop(THREE.LoopRepeat);
@@ -6036,8 +6198,42 @@ function addCustomNPC(scene, loader, col, row, glbPath, dialogue, scale = 0.55, 
             _attachArcaneWizardGlow(model);
         }
         scene.add(model);
+        model.updateMatrixWorld(true);
 
-        const onModelLoaded = arguments[16];
+        model.traverse((child) => {
+            if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                child.frustumCulled = false;
+                child.userData.isDialogueNPC = true;
+                child.userData.gridRow = row;
+                child.userData.gridCol = col;
+                child.userData.dialogue = dialogue;
+                child.userData.proximityAudio = proximityAudio;
+                child.userData.proximityRange = proximityRange;
+                child.userData.clickAudio = initialClickAudio;
+                child.userData.fallbackClickAudio = fallbackClick;
+                child.userData.onAudioEnd = onAudioEnd; // optional one-shot callback after click audio ends
+                if (child.isSkinnedMesh) {
+                    child.boundingSphere = null;
+                    child.computeBoundingSphere();
+                }
+                interactables.push(child);
+                if (child.material) {
+                    const mats = Array.isArray(child.material) ? child.material : [child.material];
+                    mats.forEach(mat => {
+                        ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].forEach(mapName => {
+                            if (mat[mapName]) {
+                                mat[mapName].magFilter = THREE.LinearFilter;
+                                mat[mapName].minFilter = THREE.LinearMipmapLinearFilter;
+                                mat[mapName].anisotropy = 16;
+                            }
+                        });
+                    });
+                }
+            }
+        });
+
         if (typeof onModelLoaded === 'function') onModelLoaded(model);
     });
 }
@@ -6062,7 +6258,7 @@ export function openPortcullis(p, skipEverything = false) {
 
     // Animate mesh up
     new Tween(p.mesh.position, tweenGroup)
-        .to({ y: 3.3 }, 2500)
+        .to({ y: p.openY ?? 3.3 }, 2500)
         .easing(Easing.Quadratic.InOut)
         .onComplete(() => {
             // Update map passability
@@ -6083,7 +6279,7 @@ export function closePortcullis(p, skipEverything = false) {
 
     // Animate mesh down
     new Tween(p.mesh.position, tweenGroup)
-        .to({ y: 1.1 }, 1000)
+        .to({ y: p.closedY ?? 1.1 }, 1000)
         .easing(Easing.Quadratic.In)
         .start();
 }
@@ -6909,6 +7105,7 @@ export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
     const modal = document.getElementById('merchant-modal');
     const questPanel = document.getElementById('merchant-quest-panel');
     modal.classList.add('merchant-has-quests');
+    modal.classList.toggle('merchant-theme-dark', questNpcId === 'monster-npc' || !['potions', 'stances', 'scrolls'].includes(shopType));
     questPanel.classList.remove('merchant-hidden');
     renderMerchantQuestPanel(questNpcId);
 

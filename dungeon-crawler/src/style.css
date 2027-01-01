@@ -16470,3 +16470,63 @@ body.cursor-interact #renderer-canvas {
   background: rgba(30, 24, 15, 0.98);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
+/* Dark (black/grey) theme for Barnaby and the Quartermaster */
+#merchant-modal.merchant-theme-dark::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0.2 0 0 0 0.06  0 0.2 0 0 0.06  0 0 0.2 0 0.06  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 42%, rgba(20, 20, 22, 0.99) 0%, rgba(8, 8, 9, 0.995) 60%, rgba(2, 2, 3, 1) 100%);
+}
+
+#merchant-modal.merchant-theme-dark::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400' preserveAspectRatio='none'%3E%3Cdefs%3E%3Cfilter id='mcb1' x='-6%25' y='-8%25' width='112%25' height='116%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cfilter id='mcb2' x='-4%25' y='-6%25' width='108%25' height='112%25'%3E%3CfeGaussianBlur stdDeviation='2.4'/%3E%3C/filter%3E%3C/defs%3E%3Cpath fill='none' stroke='%23000000' stroke-width='20' filter='url(%23mcb1)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(160,160,168,0.5)' stroke-width='6' filter='url(%23mcb2)' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3Cpath fill='none' stroke='rgba(6,6,7,0.95)' stroke-width='2.5' d='M10,7 C80,3 155,7 235,4 C320,2 405,6 490,4 C535,3 568,5 591,8 C596,44 594,86 597,128 L589,140 L597,154 C596,204 598,252 595,298 L588,312 L596,328 C595,358 596,382 590,393 C556,397 506,394 452,397 C368,394 284,398 198,395 C120,397 54,394 11,393 C4,384 5,356 4,324 L12,310 L4,295 C5,248 3,198 5,150 L13,136 L4,122 C5,78 3,34 10,7 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+
+#merchant-modal.merchant-theme-dark #merchant-header { border-bottom-color: rgba(170, 170, 180, 0.28); }
+#merchant-modal.merchant-theme-dark #merchant-quest-panel,
+#merchant-modal.merchant-theme-dark #merchant-shop-panel,
+#merchant-modal.merchant-theme-dark #merchant-party-panel,
+#merchant-modal.merchant-theme-dark #merchant-tabs,
+#merchant-modal.merchant-theme-dark #merchant-basket-header,
+#merchant-modal.merchant-theme-dark #merchant-sell-header { border-color: #2e2e32; }
+#merchant-modal.merchant-theme-dark #merchant-shop-subtabs { border-bottom-color: #26262a; }
+#merchant-modal.merchant-theme-dark #merchant-body,
+#merchant-modal.merchant-theme-dark #merchant-sell-body { background: rgba(0, 0, 0, 0.35); }
+#merchant-modal.merchant-theme-dark .merch-slot {
+  background: radial-gradient(ellipse at 38% 32%, rgba(30, 30, 33, 0.95) 0%, rgba(4, 4, 5, 1) 80%);
+  border-color: #050505 #1c1c1f #1c1c1f #050505;
+}
+#merchant-modal.merchant-theme-dark .merch-slot:hover {
+  border-color: #55555c #77777f #66666e #3c3c42;
+  box-shadow: inset 0 0 0 1px rgba(200, 200, 210, 0.18), inset 0 2px 4px rgba(0, 0, 0, 0.55), 0 0 10px rgba(150, 150, 160, 0.25);
+}
+#merchant-modal.merchant-theme-dark .merchant-tab { color: #77777f; }
+#merchant-modal.merchant-theme-dark .merchant-tab-active { color: #d0d0d6; border-bottom-color: #d0d0d6; }
+#merchant-modal.merchant-theme-dark .merchant-tab:hover:not(.merchant-tab-active) { color: #a0a0a8; }
+#merchant-modal.merchant-theme-dark .merchant-shop-subtab { color: #606068; }
+#merchant-modal.merchant-theme-dark .merchant-shop-subtab-active { color: #b8b8c0; border-bottom-color: #b8b8c0; }
+#merchant-modal.merchant-theme-dark .merchant-panel-label { color: #85858d; }
+#merchant-modal.merchant-theme-dark .merchant-quest-panel-label { color: #c0c0c8; }
+#merchant-modal.merchant-theme-dark #merchant-total-label,
+#merchant-modal.merchant-theme-dark #merchant-sell-total-label { color: #c0c0c8; }
+/* Dark theme: scrollbars, quest list / detail, lore & knowledge */
+#merchant-modal.merchant-theme-dark,
+#merchant-modal.merchant-theme-dark * { scrollbar-color: #55555c transparent; }
+#merchant-modal.merchant-theme-dark *::-webkit-scrollbar-thumb { background: #55555c; }
+#merchant-modal.merchant-theme-dark *::-webkit-scrollbar-thumb:hover { background: #80808a; }
+#merchant-modal.merchant-theme-dark .quest-list-item { color: #dcdce2; background: rgba(28, 28, 31, 0.7); }
+#merchant-modal.merchant-theme-dark .quest-list-item:hover { background: rgba(52, 52, 58, 0.8); border-color: #6a6a72; }
+#merchant-modal.merchant-theme-dark .quest-list-item-locked:hover { background: rgba(28, 28, 31, 0.7); border-color: transparent; }
+#merchant-modal.merchant-theme-dark .quest-detail-title { color: #c8c8d0; }
+#merchant-modal.merchant-theme-dark .quest-detail-text { color: #b4b4bc; background: rgba(10, 10, 12, 0.7); border-left-color: #606068; }
+#merchant-modal.merchant-theme-dark .quest-btn { border-color: #606068; }
+#merchant-modal.merchant-theme-dark .quest-btn-decline { color: #c0c0c8; background: rgba(34, 34, 38, 0.85); }
+#merchant-modal.merchant-theme-dark .quest-btn-decline:hover { background: rgba(58, 58, 64, 0.9); }
+#merchant-modal.merchant-theme-dark .quest-locked-badge { color: #9a9aa4; }
+#merchant-modal.merchant-theme-dark .merchant-quest-empty { color: #70707a; }
+#merchant-modal.merchant-theme-dark .help-topic-item { border-left-color: #8a8a94 !important; }
+#merchant-modal.merchant-theme-dark .help-topic-item:hover {
+  background: rgba(52, 52, 58, 0.85) !important;
+  border-color: #8a8a94 !important;
+  box-shadow: inset 3px 0 12px -2px #8a8a94;
+}
+#merchant-modal.merchant-theme-dark .help-topic-mark { color: #b8b8c0 !important; }

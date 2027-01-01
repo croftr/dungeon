@@ -18,7 +18,7 @@ const EQUIPPABLE_SLOTS = new Set([
   'leftHand', 'rightHand', 'hand', 'bothHands',
   'belt', 'hands',
   'ring1', 'ring2',
-  'legs', 'feet', 'relic',
+  'legs', 'feet', 'ammo', 'relic',
 ]);
 
 const SLOT_DISPLAY_LABELS = {
@@ -35,6 +35,7 @@ const SLOT_DISPLAY_LABELS = {
   ring2: 'Ring',
   legs: 'Legs',
   feet: 'Feet',
+  ammo: 'Ammo',
   relic: 'Relic',
 };
 
@@ -65,6 +66,19 @@ function _formatDisplayName(item) {
 
 function _isPhysicalEquipped(item) {
   return item != null && item.slot !== 'spell';
+}
+
+function _isDualWielding(eq) {
+  const rh = eq?.rightHand;
+  const lh = eq?.leftHand;
+  if (!_isPhysicalEquipped(rh) || !_isPhysicalEquipped(lh)) return false;
+  if (rh.slot === 'bothHands' || lh.slot === 'bothHands') return false;
+  const rhDef = getItemDef(rh.name);
+  const lhDef = getItemDef(lh.name);
+  if (!rhDef || !lhDef) return false;
+  if (rhDef.weaponType === 'shield' || rhDef.weaponType === 'orb') return false;
+  if (lhDef.leftHandOnly || lhDef.weaponType === 'shield' || lhDef.weaponType === 'orb') return false;
+  return true;
 }
 
 function _roundClean(n) {
@@ -131,24 +145,46 @@ export function getComparisonTarget(member, item) {
 
   const slot = def.slot ?? item.slot;
   if (!EQUIPPABLE_SLOTS.has(slot)) return null;
+  if (slot === 'ammo' && def.ammoType !== 'arrow' && def.ammoType !== 'bolt') return null;
 
   const eq = member.equipment || {};
 
   if (slot === 'bothHands') {
-    const raw = [eq.leftHand, eq.rightHand].filter(_isPhysicalEquipped);
-    const equippedItems = raw.filter(
-      (d, idx) => d.slot !== 'bothHands' || raw.findIndex((x) => x.slot === 'bothHands') === idx
+    const slotsAndItems = [
+      { key: 'leftHand', item: eq.leftHand },
+      { key: 'rightHand', item: eq.rightHand },
+    ].filter((entry) => _isPhysicalEquipped(entry.item));
+    const deduped = slotsAndItems.filter(
+      (entry, idx) => entry.item.slot !== 'bothHands' || slotsAndItems.findIndex((x) => x.item.slot === 'bothHands') === idx
+    );
+    const equippedItems = deduped.map((entry) => entry.item);
+    const equippedSlotLabels = deduped.map((entry) =>
+      entry.item.slot === 'bothHands' ? SLOT_DISPLAY_LABELS.bothHands : SLOT_DISPLAY_LABELS[entry.key]
     );
     return {
       targetLabel: SLOT_DISPLAY_LABELS.bothHands,
       targetSlots: ['leftHand', 'rightHand'],
       equippedItems,
+      equippedSlotLabels,
+      isDualWield: false,
     };
   }
 
   if (slot === 'hand') {
     const rh = eq.rightHand;
     const lh = eq.leftHand;
+
+    // Dual-wielding: compare an either-hand 1H weapon against BOTH equipped weapons
+    if (!def.leftHandOnly && !def.rightHandOnly && _isDualWielding(eq)) {
+      return {
+        targetLabel: SLOT_DISPLAY_LABELS.bothHands,
+        targetSlots: ['rightHand', 'leftHand'],
+        equippedItems: [rh, lh],
+        equippedSlotLabels: [SLOT_DISPLAY_LABELS.rightHand, SLOT_DISPLAY_LABELS.leftHand],
+        isDualWield: true,
+      };
+    }
+
     let targetSlot;
     if (def.leftHandOnly) {
       targetSlot = 'leftHand';
@@ -165,10 +201,15 @@ export function getComparisonTarget(member, item) {
     const worn = eq[targetSlot];
     const equippedItems = _isPhysicalEquipped(worn) ? [worn] : [];
     const targetSlots = worn?.slot === 'bothHands' ? ['leftHand', 'rightHand'] : [targetSlot];
+    const equippedSlotLabels = equippedItems.length
+      ? [SLOT_DISPLAY_LABELS[worn?.slot === 'bothHands' ? 'bothHands' : targetSlot]]
+      : [];
     return {
       targetLabel: SLOT_DISPLAY_LABELS[targetSlot],
       targetSlots,
       equippedItems,
+      equippedSlotLabels,
+      isDualWield: false,
     };
   }
 
@@ -179,104 +220,71 @@ export function getComparisonTarget(member, item) {
       targetSlot = other;
     }
     const worn = eq[targetSlot];
+    const equippedItems = _isPhysicalEquipped(worn) ? [worn] : [];
     return {
       targetLabel: SLOT_DISPLAY_LABELS[targetSlot],
       targetSlots: [targetSlot],
-      equippedItems: _isPhysicalEquipped(worn) ? [worn] : [],
+      equippedItems,
+      equippedSlotLabels: equippedItems.length ? [SLOT_DISPLAY_LABELS[targetSlot]] : [],
+      isDualWield: false,
     };
   }
 
-  // Single-slot armour / accessory / dedicated hand slot
+  // Single-slot armour / accessory / ammo / dedicated hand slot
   const worn = eq[slot];
   const equippedItems = _isPhysicalEquipped(worn) ? [worn] : [];
   const targetSlots = worn?.slot === 'bothHands' ? ['leftHand', 'rightHand'] : [slot];
+  const slotLabel = SLOT_DISPLAY_LABELS[slot] ?? slot;
   return {
-    targetLabel: SLOT_DISPLAY_LABELS[slot] ?? slot,
+    targetLabel: slotLabel,
     targetSlots,
     equippedItems,
+    equippedSlotLabels: equippedItems.length
+      ? [worn?.slot === 'bothHands' ? SLOT_DISPLAY_LABELS.bothHands : slotLabel]
+      : [],
+    isDualWield: false,
   };
 }
 
-/**
- * Compute structured stat deltas and lost/gained bonuses when comparing
- * `hoveredItem` against what `member` currently has equipped.
- *
- * @param {Object} member
- * @param {Object} hoveredItem
- * @param {Object} [options]
- * @param {number} [options.staminaDrainScale=1]  Party stamina drain multiplier
- */
-export function computeItemComparison(member, hoveredItem, options = {}) {
-  const target = getComparisonTarget(member, hoveredItem);
-  if (!target) return null;
-
-  const def = getItemDef(hoveredItem.name);
-  if (!def) return null;
-
-  const staminaScale = options.staminaDrainScale ?? 1;
-  const { targetLabel, targetSlots, equippedItems } = target;
-  const equippedDefs = equippedItems.map((it) => ({ item: it, def: getItemDef(it.name) })).filter((e) => e.def);
-
-  const isEmptySlot = equippedDefs.length === 0;
-  const isIdenticalItem =
-    equippedDefs.length === 1 &&
-    equippedDefs[0].item.name === hoveredItem.name &&
-    !!equippedDefs[0].item.hq === !!hoveredItem.hq;
-
-  const canEquipByJob = canUseItemByJob(member, def);
-  const equippedNames = equippedDefs.map((e) => _formatDisplayName(e.item));
-
-  // Simulate post-equip equipment map for set-bonus diffing
-  const beforeSets = _computeActiveSets(member.equipment);
-  const simulatedEq = { ...(member.equipment || {}) };
-  for (const s of targetSlots) simulatedEq[s] = null;
-  if ((def.slot ?? hoveredItem.slot) === 'bothHands') {
-    simulatedEq.leftHand = hoveredItem;
-    simulatedEq.rightHand = hoveredItem;
-  } else {
-    simulatedEq[targetSlots[0]] = hoveredItem;
+function _combineRatingValues(values) {
+  let hasBetter = false;
+  let hasWorse = false;
+  for (const v of values) {
+    if (v === 'better') hasBetter = true;
+    else if (v === 'worse') hasWorse = true;
   }
-  const afterSets = _computeActiveSets(simulatedEq);
-  const setsGained = [...afterSets]
-    .filter((id) => !beforeSets.has(id))
-    .map((id) => SETS_DATA[id]?.name ?? id);
-  const setsLost = [...beforeSets]
-    .filter((id) => !afterSets.has(id))
-    .map((id) => SETS_DATA[id]?.name ?? id);
+  if (hasBetter && !hasWorse) return 'better';
+  if (hasWorse && !hasBetter) return 'worse';
+  return null;
+}
 
-  if (isEmptySlot || isIdenticalItem) {
-    const emptyRatings = {
-      core: {},
-      statBonuses: {},
-      skillBonuses: {},
-      elementalResistances: {},
-      elementalDamage: {},
-      familyBonus: {},
-      skillDurationBonusMs: null,
-      trapDisarmBonus: null,
-    };
-    return {
-      targetLabel,
-      equippedItems,
-      equippedNames,
-      isEmptySlot,
-      isIdenticalItem,
-      canEquipByJob,
-      core: {},
-      statBonuses: {},
-      skillBonuses: {},
-      elementalResistances: {},
-      elementalDamage: {},
-      familyBonus: {},
-      skillDurationBonusMs: 0,
-      trapDisarmBonus: 0,
-      hoveredRatings: emptyRatings,
-      equippedRatings: emptyRatings,
-      lost: [],
-      setChanges: { gained: setsGained, lost: setsLost },
-    };
+function _mergeHoveredRatings(ratingsList) {
+  const merged = {
+    core: {},
+    statBonuses: {},
+    skillBonuses: {},
+    elementalResistances: {},
+    elementalDamage: {},
+    familyBonus: {},
+    skillDurationBonusMs: _combineRatingValues(ratingsList.map((r) => r.skillDurationBonusMs)),
+    trapDisarmBonus: _combineRatingValues(ratingsList.map((r) => r.trapDisarmBonus)),
+  };
+
+  for (const mapKey of ['core', 'statBonuses', 'skillBonuses', 'elementalResistances', 'elementalDamage', 'familyBonus']) {
+    const keys = new Set();
+    for (const r of ratingsList) {
+      for (const k of Object.keys(r[mapKey] || {})) keys.add(k);
+    }
+    for (const k of keys) {
+      const combined = _combineRatingValues(ratingsList.map((r) => r[mapKey]?.[k]));
+      if (combined) merged[mapKey][k] = combined;
+    }
   }
 
+  return merged;
+}
+
+function _compareAgainstEquippedDefs(hoveredItem, def, equippedDefs, staminaScale) {
   // Primary offensive comparison target: when replacing 1H + Shield with 2H,
   // compare Attack Power / Delay / SP against the primary weapon (not weapon + shield summed).
   const offensiveCandidates = equippedDefs
@@ -299,6 +307,17 @@ export function computeItemComparison(member, hoveredItem, options = {}) {
     const delta = _roundClean((candDmg ?? 0) - (eqDmg ?? 0));
     if (delta !== 0) {
       core.baseDamage = { delta, better: delta > 0 };
+    }
+  }
+
+  // Ammo Damage Multiplier (higher is better)
+  const candDmgMod = def.damageModifier != null ? def.damageModifier : null;
+  const eqDmgModEntry = equippedDefs.find((e) => e.def.damageModifier != null);
+  const eqDmgMod = eqDmgModEntry ? eqDmgModEntry.def.damageModifier : null;
+  if (candDmgMod != null && eqDmgMod != null) {
+    const delta = _roundClean(candDmgMod - eqDmgMod);
+    if (delta !== 0) {
+      core.damageModifier = { delta, better: delta > 0 };
     }
   }
 
@@ -618,12 +637,6 @@ export function computeItemComparison(member, hoveredItem, options = {}) {
   }
 
   return {
-    targetLabel,
-    equippedItems,
-    equippedNames,
-    isEmptySlot,
-    isIdenticalItem,
-    canEquipByJob,
     core,
     statBonuses,
     skillBonuses,
@@ -635,6 +648,136 @@ export function computeItemComparison(member, hoveredItem, options = {}) {
     hoveredRatings,
     equippedRatings,
     lost,
+  };
+}
+
+/**
+ * Compute structured stat deltas and lost/gained bonuses when comparing
+ * `hoveredItem` against what `member` currently has equipped.
+ *
+ * @param {Object} member
+ * @param {Object} hoveredItem
+ * @param {Object} [options]
+ * @param {number} [options.staminaDrainScale=1]  Party stamina drain multiplier
+ */
+export function computeItemComparison(member, hoveredItem, options = {}) {
+  const target = getComparisonTarget(member, hoveredItem);
+  if (!target) return null;
+
+  const def = getItemDef(hoveredItem.name);
+  if (!def) return null;
+
+  const staminaScale = options.staminaDrainScale ?? 1;
+  const { targetLabel, targetSlots, equippedItems, equippedSlotLabels = [], isDualWield = false } = target;
+  const equippedDefs = equippedItems.map((it) => ({ item: it, def: getItemDef(it.name) })).filter((e) => e.def);
+
+  const isEmptySlot = equippedDefs.length === 0;
+  const isIdenticalItem =
+    equippedDefs.length > 0 &&
+    equippedDefs.every((e) => e.item.name === hoveredItem.name && !!e.item.hq === !!hoveredItem.hq);
+
+  const canEquipByJob = canUseItemByJob(member, def);
+  const equippedNames = equippedDefs.map((e) => _formatDisplayName(e.item));
+
+  // Simulate post-equip equipment map for set-bonus diffing
+  const beforeSets = _computeActiveSets(member.equipment);
+  const simulatedEq = { ...(member.equipment || {}) };
+  if ((def.slot ?? hoveredItem.slot) === 'bothHands') {
+    for (const s of targetSlots) simulatedEq[s] = null;
+    simulatedEq.leftHand = hoveredItem;
+    simulatedEq.rightHand = hoveredItem;
+  } else if (isDualWield) {
+    simulatedEq.rightHand = hoveredItem;
+  } else {
+    for (const s of targetSlots) simulatedEq[s] = null;
+    simulatedEq[targetSlots[0]] = hoveredItem;
+  }
+  const afterSets = _computeActiveSets(simulatedEq);
+  const setsGained = [...afterSets]
+    .filter((id) => !beforeSets.has(id))
+    .map((id) => SETS_DATA[id]?.name ?? id);
+  const setsLost = [...beforeSets]
+    .filter((id) => !afterSets.has(id))
+    .map((id) => SETS_DATA[id]?.name ?? id);
+
+  if (isEmptySlot || isIdenticalItem) {
+    const emptyRatings = {
+      core: {},
+      statBonuses: {},
+      skillBonuses: {},
+      elementalResistances: {},
+      elementalDamage: {},
+      familyBonus: {},
+      skillDurationBonusMs: null,
+      trapDisarmBonus: null,
+    };
+    return {
+      targetLabel,
+      equippedItems,
+      equippedSlotLabels,
+      equippedNames,
+      isDualWield,
+      isEmptySlot,
+      isIdenticalItem,
+      canEquipByJob,
+      core: {},
+      statBonuses: {},
+      skillBonuses: {},
+      elementalResistances: {},
+      elementalDamage: {},
+      familyBonus: {},
+      skillDurationBonusMs: 0,
+      trapDisarmBonus: 0,
+      hoveredRatings: emptyRatings,
+      equippedRatings: emptyRatings,
+      equippedRatingsList: [],
+      lost: [],
+      setChanges: { gained: setsGained, lost: setsLost },
+    };
+  }
+
+  if (isDualWield && equippedDefs.length > 1) {
+    const perItem = equippedDefs.map((ed) =>
+      _compareAgainstEquippedDefs(hoveredItem, def, [ed], staminaScale)
+    );
+    const primary = perItem[0];
+    return {
+      targetLabel,
+      equippedItems,
+      equippedSlotLabels,
+      equippedNames,
+      isDualWield: true,
+      isEmptySlot,
+      isIdenticalItem,
+      canEquipByJob,
+      core: primary.core,
+      statBonuses: primary.statBonuses,
+      skillBonuses: primary.skillBonuses,
+      elementalResistances: primary.elementalResistances,
+      elementalDamage: primary.elementalDamage,
+      familyBonus: primary.familyBonus,
+      skillDurationBonusMs: primary.skillDurationBonusMs,
+      trapDisarmBonus: primary.trapDisarmBonus,
+      hoveredRatings: _mergeHoveredRatings(perItem.map((p) => p.hoveredRatings)),
+      equippedRatings: primary.equippedRatings,
+      equippedRatingsList: perItem.map((p) => p.equippedRatings),
+      lost: primary.lost,
+      setChanges: { gained: setsGained, lost: setsLost },
+    };
+  }
+
+  const res = _compareAgainstEquippedDefs(hoveredItem, def, equippedDefs, staminaScale);
+  return {
+    targetLabel,
+    equippedItems,
+    equippedSlotLabels,
+    equippedNames,
+    isDualWield: false,
+    isEmptySlot,
+    isIdenticalItem,
+    canEquipByJob,
+    ...res,
+    equippedRatingsList: equippedDefs.map(() => res.equippedRatings),
     setChanges: { gained: setsGained, lost: setsLost },
   };
 }
