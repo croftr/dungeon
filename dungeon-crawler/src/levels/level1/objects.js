@@ -205,7 +205,7 @@ export function spawnLevel1Objects(ctx) {
 
     // 6. West corridor side chamber (col 7, row 14)
     addChest(group, loader, 7, 14, 0, -0.7, [
-        "Trapper's Manual", 'Elven Dagger',
+        "Trapper's Manual",
     ]);
 
     // 7. Central-South Big Room (Goblin Hideout/Den) — moved from West-mid chamber (col 7, row 27)
@@ -264,7 +264,7 @@ export function spawnLevel1Objects(ctx) {
 
     // Far-east chamber (col 51, row 20)
     addWeaponRack(group, loader, 51, 20, Math.PI / 2, 0.65, 0, [
-        'Goblin Shiv', 'Mace',
+        'Elven Dagger', 'Mace',
     ]);
 
     // Mid-West Goblin War-Camp (Hideout #2) weapon rack (col 9, row 28)
@@ -461,15 +461,6 @@ export function spawnLevel1Objects(ctx) {
         hoverScale: 1.05,
     };
 
-    // North door outside button — west face of wall (row 32, col 17); player at (32, 16)
-    const { group: goblinNorthOutBtn } = createWallButton(
-        -1,
-        { target: 'goblin_hideout_north_door', wallRow: 32, wallCol: 17, standRow: 32, standCol: 16 },
-        'x',
-        goblinOutsideBtnOpts
-    );
-    goblinNorthOutBtn.position.set(17 * CELL - 1.0, 1.25, 32 * CELL);
-    group.add(goblinNorthOutBtn);
 
     // North door inside button — south face of wall (row 33, col 17); player at (34, 17)
     const { group: goblinNorthInBtn } = createWallButton(
@@ -572,15 +563,6 @@ export function spawnLevel1Objects(ctx) {
     goblin2WestInBtn.position.set(4 * CELL + 1.0, 1.25, 28 * CELL);
     group.add(goblin2WestInBtn);
 
-    // East door outside — south face of wall (29, 11); player at (30, 11)
-    const { group: goblin2EastOutBtn } = createWallButton(
-        +1,
-        { target: 'goblin_hideout2_east_door', wallRow: 29, wallCol: 11, standRow: 30, standCol: 11 },
-        'z',
-        goblinInsideBtnOpts
-    );
-    goblin2EastOutBtn.position.set(11 * CELL, 1.25, 29 * CELL + 1.0);
-    group.add(goblin2EastOutBtn);
 
     // East door inside — west face of wall (29, 10); player at (29, 9)
     const { group: goblin2EastInBtn } = createWallButton(

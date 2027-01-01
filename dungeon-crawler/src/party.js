@@ -902,6 +902,7 @@ function refreshMember(m) {
     const lastUsed = lastAttackTimes[skDef?.slot === 'spell' ? `${i}-spell-${skName}` : `${i}-skill-${skName}`];
     const skCanUse = lastUsed === undefined || (performance.now() - lastUsed) >= (skDelaySec * 1000);
     skSlot.classList.toggle('slot-cooling-down', !!skName && !skCanUse);
+    _updateCooldownSweep(skSlot, !!skName && !skCanUse, skDelaySec * 1000, (skDelaySec * 1000) - (performance.now() - lastUsed));
     const skNoMp = (skDef?.mpCost ?? 0) > 0 && m.mp < skDef.mpCost;
     skSlot.classList.toggle('slot-no-mp', !!skName && skNoMp);
 
@@ -921,6 +922,7 @@ function refreshMember(m) {
     const lastUsed2 = lastAttackTimes[sk2Def?.slot === 'spell' ? `${i}-spell-${sk2Name}` : `${i}-skill-${sk2Name}`];
     const sk2CanUse = lastUsed2 === undefined || (performance.now() - lastUsed2) >= (sk2DelaySec * 1000);
     sk2Slot.classList.toggle('slot-cooling-down', !!sk2Name && !sk2CanUse);
+    _updateCooldownSweep(sk2Slot, !!sk2Name && !sk2CanUse, sk2DelaySec * 1000, (sk2DelaySec * 1000) - (performance.now() - lastUsed2));
     const sk2NoMp = (sk2Def?.mpCost ?? 0) > 0 && m.mp < sk2Def.mpCost;
     sk2Slot.classList.toggle('slot-no-mp', sk2NoMp);
     if (sk2Name && !sk2CanUse && !m.cooldownTimers['skill2']) {
@@ -939,6 +941,7 @@ function refreshMember(m) {
     const lastUsed3 = lastAttackTimes[sk3Def?.slot === 'spell' ? `${i}-spell-${sk3Name}` : `${i}-skill-${sk3Name}`];
     const sk3CanUse = lastUsed3 === undefined || (performance.now() - lastUsed3) >= (sk3DelaySec * 1000);
     sk3Slot.classList.toggle('slot-cooling-down', !!sk3Name && !sk3CanUse);
+    _updateCooldownSweep(sk3Slot, !!sk3Name && !sk3CanUse, sk3DelaySec * 1000, (sk3DelaySec * 1000) - (performance.now() - lastUsed3));
     const sk3NoMp = (sk3Def?.mpCost ?? 0) > 0 && m.mp < sk3Def.mpCost;
     sk3Slot.classList.toggle('slot-no-mp', sk3NoMp);
     if (sk3Name && !sk3CanUse && !m.cooldownTimers['skill3']) {
@@ -957,6 +960,7 @@ function refreshMember(m) {
     const lastUsed4 = lastAttackTimes[sk4Def?.slot === 'spell' ? `${i}-spell-${sk4Name}` : `${i}-skill-${sk4Name}`];
     const sk4CanUse = lastUsed4 === undefined || (performance.now() - lastUsed4) >= (sk4DelaySec * 1000);
     sk4Slot.classList.toggle('slot-cooling-down', !!sk4Name && !sk4CanUse);
+    _updateCooldownSweep(sk4Slot, !!sk4Name && !sk4CanUse, sk4DelaySec * 1000, (sk4DelaySec * 1000) - (performance.now() - lastUsed4));
     const sk4NoMp = (sk4Def?.mpCost ?? 0) > 0 && m.mp < sk4Def.mpCost;
     sk4Slot.classList.toggle('slot-no-mp', sk4NoMp);
     if (sk4Name && !sk4CanUse && !m.cooldownTimers['skill4']) {
@@ -975,6 +979,7 @@ function refreshMember(m) {
     const lastUsed5 = lastAttackTimes[sk5Def?.slot === 'spell' ? `${i}-spell-${sk5Name}` : `${i}-skill-${sk5Name}`];
     const sk5CanUse = lastUsed5 === undefined || (performance.now() - lastUsed5) >= (sk5DelaySec * 1000);
     sk5Slot.classList.toggle('slot-cooling-down', !!sk5Name && !sk5CanUse);
+    _updateCooldownSweep(sk5Slot, !!sk5Name && !sk5CanUse, sk5DelaySec * 1000, (sk5DelaySec * 1000) - (performance.now() - lastUsed5));
     const sk5NoMp = (sk5Def?.mpCost ?? 0) > 0 && m.mp < sk5Def.mpCost;
     sk5Slot.classList.toggle('slot-no-mp', sk5NoMp);
     if (sk5Name && !sk5CanUse && !m.cooldownTimers['skill5']) {
@@ -1009,6 +1014,7 @@ function refreshMember(m) {
     const lastUsed6 = lastAttackTimes[sk6Def?.slot === 'spell' ? `${i}-spell-${sk6Name}` : `${i}-skill-${sk6Name}`];
     const sk6CanUse = lastUsed6 === undefined || (performance.now() - lastUsed6) >= (sk6DelaySec * 1000);
     sk6Slot.classList.toggle('slot-cooling-down', !!sk6Name && !sk6CanUse);
+    _updateCooldownSweep(sk6Slot, !!sk6Name && !sk6CanUse, sk6DelaySec * 1000, (sk6DelaySec * 1000) - (performance.now() - lastUsed6));
     const sk6NoMp = (sk6Def?.mpCost ?? 0) > 0 && m.mp < sk6Def.mpCost;
     sk6Slot.classList.toggle('slot-no-mp', sk6NoMp);
     if (sk6Name && !sk6CanUse && !m.cooldownTimers['skill6']) {

@@ -31,6 +31,13 @@ export const WALL_DRESSING_DEFS = {
     mountY: 0,
     embedFraction: 0.50,
   },
+  pilasterDamaged: {
+    model: '/items/props/wall-dressing/stone-pilaster-damaged.glb',
+    targetHeight: WALL_H + 0.02,
+    anchorY: 'floor',
+    mountY: 0,
+    embedFraction: 0.50,
+  },
   rubble: {
     model: '/items/props/wall-dressing/wall-rubble.glb',
     targetHeight: 0.38,
@@ -359,6 +366,7 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
   if (level < 0 || level > 5) return;
 
   const rng = mulberry32(0x57a11d ^ (level * 0x9e3779b1));
+  const pilasterRng = mulberry32(0x7011a57e ^ (level * 0x9e3779b1));
 
   // Snapshot positions of already-spawned synchronous objects (wall buttons,
   // portcullises, sanctuary thresholds, torches, etc.) so we never clip them.
@@ -464,7 +472,8 @@ export function populateLevelWallDressing(parentGroup, loader, level, { occupied
       });
       torchPositions.push({ x: wx, z: wz });
     } else {
-      addWallDressing(parentGroup, loader, type, r, c, face, overrides);
+      const resolvedType = type === 'pilaster' && pilasterRng() < 0.5 ? 'pilasterDamaged' : type;
+      addWallDressing(parentGroup, loader, resolvedType, r, c, face, overrides);
     }
 
     placedFaces.add(key);

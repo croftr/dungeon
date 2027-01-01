@@ -7179,11 +7179,24 @@ function _startSkillCooldownUI(memberIndex, expiresAt, slotKey = 'skill') {
 
   slotEl.classList.add('slot-cooling-down');
 
+  // Visual drain sweep (same element refreshMember maintains)
+  const _totalMs = expiresAt - performance.now();
+  if (_totalMs > 0) {
+    let sweep = slotEl.querySelector('.slot-cd-sweep');
+    if (!sweep) { sweep = document.createElement('span'); sweep.className = 'slot-cd-sweep'; slotEl.appendChild(sweep); }
+    sweep.style.animation = 'none';
+    sweep.style.setProperty('--cd-start', '100%');
+    sweep.style.setProperty('--cd-dur', `ms`);
+    void sweep.offsetWidth;
+    sweep.style.animation = '';
+  }
+
   function tick() {
     if (performance.now() >= expiresAt) {
       clearInterval(slotEl._cdTimer);
       slotEl._cdTimer = null;
       slotEl.classList.remove('slot-cooling-down');
+      slotEl.querySelector('.slot-cd-sweep')?.remove();
     }
   }
 

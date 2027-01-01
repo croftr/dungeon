@@ -770,12 +770,13 @@ function animate(now) {
     // When no valid target of a given type exists, clear pending fire timers so
     // attacks don't fire the instant combat resumes — gives a fresh 1s window.
     if (!meleeTarget) clearAutoAttackTimers();
-    if (!rangedTarget) clearAutoRangeAttackTimers();
+    if (!meleeTarget) clearAutoRangeAttackTimers();
 
     for (const i of [0, 1, 2, 3]) {
       if (!isMemberAutoAttack(party[i])) continue;
       if (memberHasRangedWeapon(i)) {
-        if (rangedTarget) tickAutoRangeAttack(i);
+        // Auto-fire ranged only while engaged with an adjacent mob; distant shots are manual.
+        if (meleeTarget) tickAutoRangeAttack(i);
       } else if (i === 0 || i === 1) {
         // Front-row melee. Back-row members without a ranged weapon do nothing.
         if (meleeTarget) tickAutoAttack(i);
