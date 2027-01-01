@@ -135,15 +135,16 @@ const DEFAULT_PUNCH_COLOR = 0xffe4a8;
  * @param {number|null} colorHex — optional Three.js color (e.g. 0xe84a1f for fire).
  * @param {'swipe'|'bash'|'punch'} style — visual arc shape & thickness
  */
-export function playSlashTrail(hand = 'left', memberIndex = 0, colorHex = null, style = 'swipe', weaponDef = null) {
-  playSwordSwing(hand, memberIndex, colorHex, style, weaponDef);
+export function playSlashTrail(hand = 'left', memberIndex = 0, colorHex = null, style = 'swipe', weaponDef = null, opts = null) {
+  playSwordSwing(hand, memberIndex, colorHex, style, weaponDef, opts);
 }
 
 /**
  * Play a chunky shield bash trail — rises from bottom to mid-screen.
  * @param {'left'|'right'} hand
  * @param {number} memberIndex — party member index (0-3); right column (1,3) mirrors the arc
+ * @param {object|null} [opts] — optional weapon-skill empowerment options
  */
-export function playShieldTrail(hand = 'left', memberIndex = 0) {
-  playShieldBash(hand, memberIndex);
+export function playShieldTrail(hand = 'left', memberIndex = 0, opts = null) {
+  playShieldBash(hand, memberIndex, opts);
 }

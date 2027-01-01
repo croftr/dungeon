@@ -249,7 +249,7 @@
             "guaranteedHit": true,
             "guaranteedCrit": true,
             "lifeStealMaxHpPct": 0.3,
-            "vfx": "dark-strike"
+            "vfx": "blood-drain"
         }
     },
     {
@@ -280,7 +280,7 @@
             "cooldownMs": 60000,
             "guaranteedHit": true,
             "guaranteedCrit": true,
-            "vfx": "dark-strike",
+            "vfx": "poison-strike",
             "inflict": [
                 { "effectId": "deadly_poison", "tickDamageBonus": 4 }
             ]
@@ -357,7 +357,7 @@
             "name": "Searing Flurry",
             "cooldownMs": 60000,
             "hits": 2,
-            "vfx": "fire-line",
+            "vfx": "fire-strike",
             "elementalDamage": {
                 "fire": 12
             }
@@ -616,7 +616,7 @@
             "cooldownMs": 60000,
             "guaranteedHit": true,
             "guaranteedStun": true,
-            "vfx": "fire-line",
+            "vfx": "fire-strike",
             "elementalDamage": {
                 "fire": 22
             }
@@ -1325,7 +1325,7 @@
         "weaponSkill": {
             "name": "Infernal Crush",
             "cooldownMs": 60000,
-            "vfx": "fire-line",
+            "vfx": "fire-strike",
             "elementalDamage": {
                 "fire": 30
             },

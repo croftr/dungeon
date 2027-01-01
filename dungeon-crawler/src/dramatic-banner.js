@@ -3,6 +3,7 @@
 // level-up overlay's gold-on-black theme.
 
 import { asset } from './assets.js';
+import { getWeaponSkillTheme } from './weapon-skill-meta.js';
 
 export function showDramaticUnlock(title, subtitle = '') {
   try {
@@ -107,4 +108,74 @@ export function showBossBanner({
     banner.classList.remove('db-show');
     setTimeout(() => banner.remove(), 950);
   }, durationMs);
+}
+
+/**
+ * Brief, punchy floating callout + subtle themed viewport edge pulse when a
+ * party member triggers a weapon skill. Non-blocking (`pointer-events: none`)
+ * so real-time combat clicks are never interrupted.
+ */
+export function showWeaponSkillCallout(memberName, itemDef) {
+  const ws = itemDef?.weaponSkill;
+  if (!ws || typeof document === 'undefined' || !document.body) return;
+  const theme = getWeaponSkillTheme(itemDef);
+  const color = theme?.color ?? '#ffd24a';
+  const rgb = theme?.rgb ?? '255, 210, 74';
+
+  // 1. Subtle radial edge flash around the viewport perimeter
+  let flash = document.getElementById('wskill-impact-flash');
+  if (!flash) {
+    flash = document.createElement('div');
+    flash.id = 'wskill-impact-flash';
+    document.body.appendChild(flash);
+  }
+  flash.style.setProperty('--ws-rgb', rgb);
+  flash.classList.remove('is-flashing');
+  void flash.offsetWidth;
+  flash.classList.add('is-flashing');
+  clearTimeout(flash._hideTimer);
+  flash._hideTimer = setTimeout(() => flash.classList.remove('is-flashing'), 420);
+
+  // 2. Floating skill callout pill (cap stack at 2 to keep combat view clean)
+  let stack = document.getElementById('wskill-callout-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'wskill-callout-stack';
+    document.body.appendChild(stack);
+  }
+  while (stack.children.length >= 2) {
+    stack.firstElementChild.remove();
+  }
+
+  const pill = document.createElement('div');
+  pill.className = 'wskill-callout';
+  pill.style.setProperty('--ws-color', color);
+  pill.style.setProperty('--ws-rgb', rgb);
+
+  if (theme?.svg) {
+    const iconEl = document.createElement('span');
+    iconEl.className = 'wskill-callout-icon';
+    iconEl.innerHTML = theme.svg;
+    pill.appendChild(iconEl);
+  }
+
+  const textWrap = document.createElement('span');
+  textWrap.className = 'wskill-callout-text';
+
+  const nameEl = document.createElement('span');
+  nameEl.className = 'wskill-callout-name';
+  nameEl.textContent = ws.name;
+  textWrap.appendChild(nameEl);
+
+  if (memberName) {
+    const actorEl = document.createElement('span');
+    actorEl.className = 'wskill-callout-actor';
+    actorEl.textContent = memberName;
+    textWrap.appendChild(actorEl);
+  }
+
+  pill.appendChild(textWrap);
+  stack.appendChild(pill);
+
+  setTimeout(() => pill.remove(), 1320);
 }

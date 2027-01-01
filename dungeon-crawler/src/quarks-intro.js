@@ -1816,6 +1816,266 @@ export function triggerWaterStrikeEffect(travelCells = 1) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════
+//  FIRE STRIKE — weapon-skill ember explosion (blazing orange-gold)
+//  Used by melee fire weapon skills (Searing Flurry, Molten Rend, Infernal Crush, etc.).
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerFireStrikeEffect(travelCells = 1) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const tex = createGlowTexture();
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+
+    const WORLD_PER_CELL = 2;
+    const travelDist = Math.max(0.5, travelCells * WORLD_PER_CELL);
+    const pos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, travelDist);
+
+    const burst = new ParticleSystem({
+        duration: 0.45, looping: false,
+        startLife: new IntervalValue(0.18, 0.55),
+        startSpeed: new IntervalValue(2.8, 8.5),
+        startSize: new IntervalValue(0.08, 0.28),
+        startColor: new ConstantColor(new Vector4(1.0, 0.72, 0.2, 1)),
+        worldSpace: true, maxParticle: 150,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(115), cycle: 1, interval: 0.005, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.22, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    burst.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(1.0, 0.92, 0.45, 1),
+        new Vector4(0.85, 0.16, 0.04, 0),
+    )));
+    burst.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(burst, pos, 1.3);
+
+    const embers = new ParticleSystem({
+        duration: 0.65, looping: false,
+        startLife: new IntervalValue(0.28, 0.75),
+        startSpeed: new IntervalValue(1.2, 4.2),
+        startSize: new IntervalValue(0.03, 0.09),
+        startColor: new ConstantColor(new Vector4(1.0, 0.55, 0.12, 1)),
+        worldSpace: true, maxParticle: 70,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0.04, count: new ConstantValue(50), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.32, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    embers.addBehavior(new ColorOverLife(new ColorRange(new Vector4(1.0, 0.8, 0.25, 1), new Vector4(0.7, 0.12, 0.02, 0))));
+    embers.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(embers, pos, 1.5);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  POISON STRIKE — weapon-skill venom splatter (toxic emerald-lime)
+//  Used by Wyrmvenom Strike & Venom Flurry.
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerPoisonStrikeEffect(travelCells = 1) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const tex = createGlowTexture();
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+
+    const WORLD_PER_CELL = 2;
+    const travelDist = Math.max(0.5, travelCells * WORLD_PER_CELL);
+    const pos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, travelDist);
+
+    const splatter = new ParticleSystem({
+        duration: 0.5, looping: false,
+        startLife: new IntervalValue(0.22, 0.65),
+        startSpeed: new IntervalValue(2.0, 6.8),
+        startSize: new IntervalValue(0.07, 0.24),
+        startColor: new ConstantColor(new Vector4(0.35, 0.95, 0.35, 1)),
+        worldSpace: true, maxParticle: 130,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(95), cycle: 1, interval: 0.005, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.24, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    splatter.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(0.65, 1.0, 0.32, 1),
+        new Vector4(0.12, 0.52, 0.14, 0),
+    )));
+    splatter.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(splatter, pos, 1.4);
+
+    const mist = new ParticleSystem({
+        duration: 0.75, looping: false,
+        startLife: new IntervalValue(0.35, 0.85),
+        startSpeed: new IntervalValue(0.6, 2.2),
+        startSize: new IntervalValue(0.10, 0.28),
+        startColor: new ConstantColor(new Vector4(0.28, 0.82, 0.26, 0.8)),
+        worldSpace: true, maxParticle: 55,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0.05, count: new ConstantValue(40), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.38, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    mist.addBehavior(new ColorOverLife(new ColorRange(new Vector4(0.38, 0.9, 0.3, 0.75), new Vector4(0.08, 0.32, 0.1, 0))));
+    mist.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(mist, pos, 1.6);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  BLOOD DRAIN — weapon-skill crimson siphon (Vampiric Dagger)
+//  Burst at the target + crimson life motes streaming back toward the player.
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerBloodDrainEffect(travelCells = 1) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const tex = createGlowTexture();
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+
+    const WORLD_PER_CELL = 2;
+    const travelDist = Math.max(0.5, travelCells * WORLD_PER_CELL);
+    const pos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, travelDist);
+
+    const burst = new ParticleSystem({
+        duration: 0.45, looping: false,
+        startLife: new IntervalValue(0.18, 0.55),
+        startSpeed: new IntervalValue(2.4, 7.2),
+        startSize: new IntervalValue(0.07, 0.24),
+        startColor: new ConstantColor(new Vector4(0.95, 0.18, 0.26, 1)),
+        worldSpace: true, maxParticle: 120,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(90), cycle: 1, interval: 0.005, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.22, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    burst.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(1.0, 0.38, 0.44, 1),
+        new Vector4(0.45, 0.04, 0.1, 0),
+    )));
+    burst.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(burst, pos, 1.3);
+
+    // Siphon stream pulled from target back toward the party camera
+    const siphon = new ParticleSystem({
+        duration: 0.65, looping: false,
+        startLife: new IntervalValue(0.32, 0.62),
+        startSpeed: new IntervalValue(3.4, 6.0),
+        startSize: new IntervalValue(0.05, 0.15),
+        startColor: new ConstantColor(new Vector4(1.0, 0.22, 0.32, 1)),
+        worldSpace: true, maxParticle: 70,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0.03, count: new ConstantValue(52), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new ConeEmitter({ radius: 0.18, angle: 0.26, thickness: 1 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    siphon.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(1.0, 0.48, 0.56, 1),
+        new Vector4(0.55, 0.06, 0.14, 0),
+    )));
+    siphon.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(siphon, pos, 1.5);
+    siphon.emitter.lookAt(cameraRef.position);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  PHYSICAL BURST — bright steel-gold shockwave ring + impact sparks
+//  Used by physical weapon skills (Twin Slash, Double Smash, Sundering Rend,
+//  Piercing Bolt, Hail of Thorns, Goring Charge, etc.).
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerPhysicalBurstEffect(travelCells = 1) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const tex = createGlowTexture();
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+
+    const WORLD_PER_CELL = 2;
+    const travelDist = Math.max(0.5, travelCells * WORLD_PER_CELL);
+    const pos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, travelDist);
+
+    const ring = new ParticleSystem({
+        duration: 0.38, looping: false,
+        startLife: new IntervalValue(0.16, 0.42),
+        startSpeed: new IntervalValue(3.2, 7.6),
+        startSize: new IntervalValue(0.05, 0.18),
+        startColor: new ConstantColor(new Vector4(1.0, 0.88, 0.52, 1)),
+        worldSpace: true, maxParticle: 110,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(85), cycle: 1, interval: 0.005, probability: 1 }],
+        shape: new CircleEmitter({ radius: 0.16, arc: Math.PI * 2, thickness: 0.15 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    ring.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(1.0, 0.98, 0.82, 1),
+        new Vector4(0.95, 0.65, 0.18, 0),
+    )));
+    ring.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(ring, pos, 1.1);
+    ring.emitter.lookAt(cameraRef.position);
+
+    const sparks = new ParticleSystem({
+        duration: 0.45, looping: false,
+        startLife: new IntervalValue(0.14, 0.45),
+        startSpeed: new IntervalValue(2.5, 8.5),
+        startSize: new IntervalValue(0.03, 0.08),
+        startColor: new ConstantColor(new Vector4(1.0, 0.92, 0.68, 1)),
+        worldSpace: true, maxParticle: 60,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0.02, count: new ConstantValue(45), cycle: 1, interval: 0.005, probability: 1 }],
+        shape: new SphereEmitter({ radius: 0.18, thickness: 1, arc: Math.PI * 2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    sparks.addBehavior(new ColorOverLife(new ColorRange(new Vector4(1.0, 1.0, 0.9, 1), new Vector4(0.9, 0.58, 0.16, 0))));
+    sparks.addBehavior(new SizeOverLife(FADE_OUT));
+    _spawn(sparks, pos, 1.1);
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+//  ROOTS SNARE — earthy green-gold rising thorn burst (Entangling Roots)
+// ══════════════════════════════════════════════════════════════════════════
+export function triggerRootsSnareEffect(travelCells = 1) {
+    if (!batchRenderer || !sceneRef || !cameraRef) return;
+    const tex = createGlowTexture();
+    const dir = new THREE.Vector3();
+    cameraRef.getWorldDirection(dir);
+
+    const WORLD_PER_CELL = 2;
+    const travelDist = Math.max(0.5, travelCells * WORLD_PER_CELL);
+    const pos = new THREE.Vector3().copy(cameraRef.position).addScaledVector(dir, travelDist);
+    pos.y -= 0.45;
+
+    const snare = new ParticleSystem({
+        duration: 0.6, looping: false,
+        startLife: new IntervalValue(0.3, 0.8),
+        startSpeed: new IntervalValue(2.0, 4.8),
+        startSize: new IntervalValue(0.06, 0.2),
+        startColor: new ConstantColor(new Vector4(0.45, 0.82, 0.28, 1)),
+        worldSpace: true, maxParticle: 110,
+        emissionOverTime: new ConstantValue(0),
+        emissionBursts: [{ time: 0, count: new ConstantValue(85), cycle: 1, interval: 0.01, probability: 1 }],
+        shape: new ConeEmitter({ radius: 0.35, angle: 0.35, thickness: 0.2 }),
+        material: _mat(tex),
+        startTileIndex: new ConstantValue(0), uTileCount: 1, vTileCount: 1,
+        renderMode: RenderMode.BillBoard, renderOrder: 2,
+    });
+    snare.addBehavior(new ColorOverLife(new ColorRange(
+        new Vector4(0.75, 0.92, 0.38, 1),
+        new Vector4(0.18, 0.48, 0.14, 0),
+    )));
+    snare.addBehavior(new SizeOverLife(GROW_FADE));
+    _spawn(snare, pos, 1.5);
+    snare.emitter.rotation.x = -Math.PI / 2;
+}
+
+// ══════════════════════════════════════════════════════════════════════════
 //  HOLYBOLT — radiant divine lance (holy element, warm gold/white palette)
 // ══════════════════════════════════════════════════════════════════════════
 export function triggerHolyboltEffect(travelCells = 2, options = {}) {

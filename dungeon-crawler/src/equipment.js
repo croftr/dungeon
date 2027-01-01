@@ -2,7 +2,8 @@ import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPor
 import { ELEMENTS, ELEMENT_IDS, getPrimaryAttackElement } from './elements.js';
 import { showInlineHelp } from './help.js';
 import { getItemDef, canUseItemByJob, normalizeJob, isJewelry } from './items.js';
-import { getWeaponSkillTheme, formatWeaponSkillEffects } from './weapon-skill-meta.js';
+import { getWeaponSkillTheme, formatWeaponSkillEffects, resolveWeaponSkillVfxId, getWeaponSkillColorHex } from './weapon-skill-meta.js';
+import { showWeaponSkillCallout } from './dramatic-banner.js';
 import { getHqDefenceBonus, getHqWeaponDamageBonus, scaleHqPotionEffect, getHqEffectBonus, hqDisplayName } from './crafting.js';
 import { computeItemComparison } from './item-compare.js';
 import { SPELLS } from './spells.js';
@@ -49,6 +50,11 @@ import {
   triggerLightningStrikeEffect,
   triggerHolyStrikeEffect,
   triggerWaterStrikeEffect,
+  triggerFireStrikeEffect,
+  triggerPoisonStrikeEffect,
+  triggerBloodDrainEffect,
+  triggerPhysicalBurstEffect,
+  triggerRootsSnareEffect,
   triggerHolyboltEffect,
   triggerDarkboltEffect,
   triggerRegenerationEffect,
@@ -176,13 +182,15 @@ function _dispatchSpellVFX(attackType, target = null) {
   }
 }
 
-// Maps a weaponSkill.vfx id → the 3D particle effect played on the hit.
-// Add new entries here as new weapon skills are introduced in item JSON.
-function _dispatchWeaponSkillVFX(vfxId, target = null) {
+// Maps a weaponSkill.vfx id (or archetype fallback) → the 3D particle effect
+// played on the hit. Add new entries here as new weapon skills are introduced.
+function _dispatchWeaponSkillVFX(vfxId, target = null, itemDef = null) {
+  const resolved = vfxId ?? resolveWeaponSkillVfxId(itemDef);
+  if (!resolved) return;
   const dist = target
     ? Math.abs(target.gridRow - player.gridRow) + Math.abs(target.gridCol - player.gridCol)
     : 1;
-  switch (vfxId) {
+  switch (resolved) {
     case 'lightning-strike':
       triggerLightningStrikeEffect(dist);
       break;
@@ -200,6 +208,21 @@ function _dispatchWeaponSkillVFX(vfxId, target = null) {
       break;
     case 'fire-line':
       triggerIncinerateEffect();
+      break;
+    case 'fire-strike':
+      triggerFireStrikeEffect(dist);
+      break;
+    case 'poison-strike':
+      triggerPoisonStrikeEffect(dist);
+      break;
+    case 'blood-drain':
+      triggerBloodDrainEffect(dist);
+      break;
+    case 'physical-burst':
+      triggerPhysicalBurstEffect(dist);
+      break;
+    case 'roots-snare':
+      triggerRootsSnareEffect(dist);
       break;
     default:
       break;
@@ -5679,6 +5702,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      showWeaponSkillCallout(m.name, def);
       playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executePartySpell(m, memberIndex, hand, skillDef);
       return;
@@ -5688,6 +5712,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      showWeaponSkillCallout(m.name, def);
       playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _enterPartyTargetMode(m, memberIndex, hand, skillDef);
       return;
@@ -5697,6 +5722,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      showWeaponSkillCallout(m.name, def);
       playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executeAoEDebuffSpell(m, memberIndex, hand, skillDef);
       return;
@@ -5706,6 +5732,7 @@ export function useWeaponSkill(memberIndex, hand) {
       lastAttackTimes[cdKey] = now;
       refreshPartyCards();
       breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
+      showWeaponSkillCallout(m.name, def);
       playWeaponSkillSound(def, { hitIndex: 0, totalHits: 1, isSpell: true });
       _executeLineSpell(m, memberIndex, hand, skillDef);
       return;
@@ -5725,6 +5752,7 @@ export function useWeaponSkill(memberIndex, hand) {
   // Start the cooldown immediately and refresh the HUD so the indicator flips.
   lastAttackTimes[cdKey] = now;
   refreshPartyCards();
+  showWeaponSkillCallout(m.name, def);
 
   breakPartyUnseen(`${m.name} unleashes ${ws.name} — the cloak of shadow disperses!`);
 
@@ -5795,17 +5823,23 @@ export function useWeaponSkill(memberIndex, hand) {
 
   // Rider-style skills fire one augmented swing per hit. `ws.hits` > 1 staggers
   // additional swings (greataxe triple-attack, dagger flurry); each plays its
-  // own swing animation + sound + VFX and retargets if the current foe dies.
+  // own empowered swing animation + sound + VFX and retargets if the current foe dies.
   const hits = Math.max(1, ws.hits ?? 1);
+  const wsAccentColorHex = getWeaponSkillColorHex(def);
   const performStrike = (strikeTarget, hitIndex) => {
     // `hideAttackAnim` lets a skill replace the weapon's normal swing with its
     // own VFX (e.g. a fire line instead of an arrow).
     if (!ws.hideAttackAnim) {
-      playAction(attackType, hand, memberIndex, swipeElement, def);
+      playAction(attackType, hand, memberIndex, swipeElement, def, {
+        isWeaponSkill: true,
+        hitIndex,
+        totalHits: hits,
+        accentColorHex: wsAccentColorHex,
+      });
       if (attackType === ACTIONS.SHOOT) _dispatchShootVFX(strikeTarget, def, ammoDef, memberIndex, swipeElement);
     }
     playWeaponSkillSound(def, { hitIndex, totalHits: hits, isSpell: false });
-    _dispatchWeaponSkillVFX(ws.vfx, strikeTarget);
+    _dispatchWeaponSkillVFX(ws.vfx, strikeTarget, def);
     if (!strikeTarget) {
       if (!tryHitFrozenMonsterInFront(isRanged ? 4 : 1, attackType)) {
         trySmashPropInFront(isRanged ? 4 : 1);

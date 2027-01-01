@@ -259,3 +259,64 @@ export function formatWeaponSkillEffects(ws, itemDef = null) {
 
   return rows;
 }
+
+/**
+ * Valid weapon-skill VFX ids handled by `_dispatchWeaponSkillVFX`.
+ */
+export const WEAPON_SKILL_VFX_IDS = Object.freeze([
+  'lightning-strike',
+  'holy-strike',
+  'water-strike',
+  'ice-strike',
+  'dark-strike',
+  'fire-line',
+  'fire-strike',
+  'poison-strike',
+  'blood-drain',
+  'physical-burst',
+  'roots-snare',
+]);
+
+const CATEGORY_DEFAULT_VFX = {
+  fire:      'fire-strike',
+  ice:       'ice-strike',
+  lightning: 'lightning-strike',
+  water:     'water-strike',
+  holy:      'holy-strike',
+  dark:      'dark-strike',
+  poison:    'poison-strike',
+  drain:     'blood-drain',
+  stun:      'physical-burst',
+  flurry:    'physical-burst',
+  precision: 'physical-burst',
+  physical:  'physical-burst',
+};
+
+/**
+ * Resolve the 3D particle VFX id for a non-spell weapon skill.
+ * Explicit `ws.vfx` wins; otherwise derives a tailored archetype VFX so no
+ * weapon skill ever fires silently without impact visuals.
+ *
+ * @param {object|null} itemDef
+ * @returns {string|null}
+ */
+export function resolveWeaponSkillVfxId(itemDef) {
+  const ws = itemDef?.weaponSkill;
+  if (!ws || ws.spell) return null;
+  if (ws.vfx) return ws.vfx;
+  if (/root|thorn|vine/i.test(ws.name ?? '') && ws.guaranteedStun) {
+    return 'roots-snare';
+  }
+  const theme = getWeaponSkillTheme(itemDef);
+  return CATEGORY_DEFAULT_VFX[theme?.category ?? 'physical'] ?? 'physical-burst';
+}
+
+/**
+ * Convert a theme's hex color string (`"#ff6430"`) into a Three.js integer hex.
+ */
+export function getWeaponSkillColorHex(itemDef) {
+  const theme = getWeaponSkillTheme(itemDef);
+  if (!theme?.color) return null;
+  const n = parseInt(theme.color.replace('#', ''), 16);
+  return Number.isFinite(n) ? n : null;
+}

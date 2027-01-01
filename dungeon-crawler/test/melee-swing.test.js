@@ -63,4 +63,36 @@ describe('melee weapon archetype resolution and 3D swing lifecycle', () => {
     const visibleChildren = camera.children.filter((c) => c.visible);
     expect(visibleChildren.length).toBe(0);
   });
+
+  it('plays empowered multi-hit weapon-skill swings and shields cleanly and hides on completion', () => {
+    const camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 100);
+    initSwordSwing(camera);
+
+    const gs = WEAPONS.find((w) => w.name === 'Greatsword');
+    let now = performance.now();
+    playSwordSwing('left', 0, null, 'swipe', gs, {
+      isWeaponSkill: true,
+      hitIndex: 0,
+      totalHits: 2,
+      accentColorHex: 0xf0c860,
+    });
+    playSwordSwing('left', 0, null, 'swipe', gs, {
+      isWeaponSkill: true,
+      hitIndex: 1,
+      totalHits: 2,
+      accentColorHex: 0xf0c860,
+    });
+    playShieldBash('right', 1, {
+      isWeaponSkill: true,
+      hitIndex: 0,
+      totalHits: 1,
+      accentColorHex: 0xffe074,
+    });
+
+    now += 800;
+    tweenGroup.update(now);
+
+    const visibleChildren = camera.children.filter((c) => c.visible);
+    expect(visibleChildren.length).toBe(0);
+  });
 });

@@ -1,6 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { ITEMS, getItemDef } from '../src/items.js';
-import { getWeaponSkillTheme, formatWeaponSkillEffects } from '../src/weapon-skill-meta.js';
+import {
+  getWeaponSkillTheme,
+  formatWeaponSkillEffects,
+  resolveWeaponSkillVfxId,
+  getWeaponSkillColorHex,
+  WEAPON_SKILL_VFX_IDS,
+} from '../src/weapon-skill-meta.js';
+import { showWeaponSkillCallout } from '../src/dramatic-banner.js';
 import { freshImport } from './helpers/fresh-modules.js';
 
 describe('weapon-skill-meta: theme & effect formatting', () => {
@@ -71,6 +78,49 @@ describe('weapon-skill-meta: theme & effect formatting', () => {
   it('returns null theme for non-skill items', () => {
     expect(getWeaponSkillTheme(null)).toBeNull();
     expect(getWeaponSkillTheme({ name: 'Plain Stick' })).toBeNull();
+  });
+
+  it('resolves every non-spell weapon-skill item to a known VFX id and hex color', () => {
+    const validSet = new Set(WEAPON_SKILL_VFX_IDS);
+    for (const def of skillItems) {
+      expect(typeof getWeaponSkillColorHex(def)).toBe('number');
+      const vfxId = resolveWeaponSkillVfxId(def);
+      if (def.weaponSkill.spell) {
+        expect(vfxId).toBeNull();
+      } else {
+        expect(validSet.has(vfxId), `unknown/missing VFX "${vfxId}" for ${def.name}`).toBe(true);
+      }
+    }
+
+    expect(resolveWeaponSkillVfxId(getItemDef('Vampiric Dagger'))).toBe('blood-drain');
+    expect(resolveWeaponSkillVfxId(getItemDef('Poison Dagger'))).toBe('poison-strike');
+    expect(resolveWeaponSkillVfxId(getItemDef('Coldblood Kris'))).toBe('poison-strike');
+    expect(resolveWeaponSkillVfxId(getItemDef('Flame Dagger'))).toBe('fire-strike');
+    expect(resolveWeaponSkillVfxId(getItemDef('Flame Greataxe'))).toBe('fire-strike');
+    expect(resolveWeaponSkillVfxId(getItemDef('Longbow'))).toBe('fire-line');
+    expect(resolveWeaponSkillVfxId(getItemDef('Bramblewood Buckler'))).toBe('roots-snare');
+    expect(resolveWeaponSkillVfxId(getItemDef('Greatsword'))).toBe('physical-burst');
+    expect(resolveWeaponSkillVfxId(getItemDef('Dwarven Axe'))).toBe('physical-burst');
+    expect(resolveWeaponSkillVfxId(getItemDef('Sylvan Elderwood Bow'))).toBe('physical-burst');
+    expect(resolveWeaponSkillVfxId(getItemDef('Ice Greataxe'))).toBe('ice-strike');
+  });
+
+  it('renders floating weapon-skill callout and impact flash, capped at 2 concurrent pills', () => {
+    document.body.innerHTML = '';
+    showWeaponSkillCallout('Alaric', getItemDef('Mace'));
+    showWeaponSkillCallout('Elrond', getItemDef('Elven Dagger'));
+    showWeaponSkillCallout('Korg', getItemDef('Flame Greataxe'));
+
+    const stack = document.getElementById('wskill-callout-stack');
+    const flash = document.getElementById('wskill-impact-flash');
+    expect(stack).not.toBeNull();
+    expect(flash).not.toBeNull();
+    expect(flash.classList.contains('is-flashing')).toBe(true);
+    expect(stack.children.length).toBe(2);
+    expect(stack.lastElementChild.textContent).toContain('Flaming Rampage');
+    expect(stack.lastElementChild.textContent).toContain('Korg');
+    expect(stack.lastElementChild.querySelector('svg')).not.toBeNull();
+    document.body.innerHTML = '';
   });
 });
 

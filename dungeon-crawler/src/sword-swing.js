@@ -797,9 +797,11 @@ function _samplePose(keys, t, side, outPos, outRot) {
  * Play the 3D knight shield bash slam animation.
  * @param {'left'|'right'} hand
  * @param {number} memberIndex
+ * @param {object} [opts] — optional weapon-skill empowerment options
  */
-export function playShieldBash(hand = 'left', memberIndex = 0) {
-  playSwordSwing(hand, memberIndex, null, 'shield', { name: 'Shield', weaponType: 'shield' });
+export function playShieldBash(hand = 'left', memberIndex = 0, opts = null) {
+  const colorHex = opts?.accentColorHex ?? null;
+  playSwordSwing(hand, memberIndex, colorHex, 'shield', { name: 'Shield', weaponType: 'shield' }, opts);
 }
 
 /**
@@ -807,8 +809,9 @@ export function playShieldBash(hand = 'left', memberIndex = 0) {
  * @param {'left'|'right'} hand
  * @param {number} memberIndex
  * @param {number|null} colorHex — optional element tint (e.g. 0xe84a1f for fire)
- * @param {string} attackType — 'swipe' | 'bash' | 'punch'
+ * @param {string} attackType — 'swipe' | 'bash' | 'punch' | 'shield'
  * @param {object|null} weaponDef — item definition from weapons.json
+ * @param {object|null} [opts] — optional `{ isWeaponSkill, hitIndex, totalHits, accentColorHex }`
  */
 export function playSwordSwing(
   hand = 'left',
@@ -816,6 +819,7 @@ export function playSwordSwing(
   colorHex = null,
   attackType = 'swipe',
   weaponDef = null,
+  opts = null,
 ) {
   if (!_pool.length) return;
   const slot = _pool.find((s) => !s.animating) ?? _pool[0];
@@ -825,6 +829,10 @@ export function playSwordSwing(
   }
   slot.animating = true;
 
+  const isWeaponSkill = !!opts?.isWeaponSkill;
+  const hitIndex = opts?.hitIndex ?? 0;
+  const effectiveColorHex = colorHex ?? (isWeaponSkill ? (opts?.accentColorHex ?? 0xffd24a) : null);
+
   const { archetype, twoHanded } = attackType === 'shield'
     ? { archetype: 'shield', twoHanded: false }
     : resolveMeleeArchetype(weaponDef, attackType);
@@ -832,13 +840,16 @@ export function playSwordSwing(
 
   // Left hand always swings from the left (-1 → right); right hand always
   // swings from the right (+1 → left). Skill-slot swings fall back to column.
-  const side = hand === 'right'
+  // Multi-hit weapon skills alternate swing direction on odd hits for a crisp X cross-slash!
+  const baseSide = hand === 'right'
     ? 1
     : hand === 'left'
       ? -1
       : (memberIndex % 2 === 1 ? 1 : -1);
+  const side = (isWeaponSkill && (hitIndex % 2 === 1)) ? -baseSide : baseSide;
 
   const { root, models, mats, allMaterials, smear } = slot;
+  const wsScaleBoost = isWeaponSkill ? 1.09 : 1.0;
 
   // Show only the matching 3D weapon model (none for unarmed punch)
   for (const m of Object.values(models)) m.visible = false;
@@ -851,21 +862,33 @@ export function playSwordSwing(
       models[activeModelKey].visible = true;
       // Mirror single-bit axe head when swung from the left so the cutting edge leads!
       const xScale = (archetype === 'axe' && !twoHanded && side < 0) ? -1 : 1;
-      const s = twoHanded ? cfg.twoHandScale : 1.0;
+      const s = (twoHanded ? cfg.twoHandScale : 1.0) * wsScaleBoost;
       models[activeModelKey].scale.set(xScale * s, s, s);
     }
   }
 
-  // Element tinting on steel sheen, staff crystal, and motion smear
-  if (colorHex != null) {
-    mats.steelMat.emissive.setHex(colorHex);
+  // Element / weapon-skill tinting on steel sheen, bronze trim, staff crystal, and motion smear
+  if (isWeaponSkill && effectiveColorHex != null) {
+    mats.steelMat.emissive.setHex(effectiveColorHex);
+    mats.steelMat.emissiveIntensity = 1.35;
+    mats.bronzeMat.emissive.setHex(effectiveColorHex);
+    mats.bronzeMat.emissiveIntensity = 0.72;
+    mats.crystalMat.emissive.setHex(effectiveColorHex);
+    mats.crystalMat.emissiveIntensity = 2.0;
+    smear.material.color.setHex(effectiveColorHex);
+  } else if (effectiveColorHex != null) {
+    mats.steelMat.emissive.setHex(effectiveColorHex);
     mats.steelMat.emissiveIntensity = 0.55;
-    mats.crystalMat.emissive.setHex(colorHex);
+    mats.bronzeMat.emissive.setHex(0x2a1f0e);
+    mats.bronzeMat.emissiveIntensity = 0.55;
+    mats.crystalMat.emissive.setHex(effectiveColorHex);
     mats.crystalMat.emissiveIntensity = 1.4;
-    smear.material.color.setHex(colorHex);
+    smear.material.color.setHex(effectiveColorHex);
   } else {
     mats.steelMat.emissive.setHex(0x263240);
     mats.steelMat.emissiveIntensity = 0.75;
+    mats.bronzeMat.emissive.setHex(0x2a1f0e);
+    mats.bronzeMat.emissiveIntensity = 0.55;
     mats.crystalMat.emissive.setHex(0xffb84d);
     mats.crystalMat.emissiveIntensity = 1.15;
     smear.material.color.setHex(cfg.defaultSmearColor);
@@ -874,9 +897,12 @@ export function playSwordSwing(
   root.visible = !cfg.noMesh;
   smear.visible = true;
 
-  const scaleFactor = twoHanded ? cfg.twoHandScale : 1.0;
-  const baseLocal = new THREE.Vector3(0, cfg.smearBaseY * scaleFactor, 0);
-  const tipLocal = new THREE.Vector3(0, cfg.smearTipY * scaleFactor, 0);
+  const scaleFactor = (twoHanded ? cfg.twoHandScale : 1.0) * wsScaleBoost;
+  const smearBaseY = isWeaponSkill ? cfg.smearBaseY - 0.065 : cfg.smearBaseY;
+  const smearTipY = isWeaponSkill ? cfg.smearTipY + 0.075 : cfg.smearTipY;
+  const smearWindow = isWeaponSkill ? cfg.smearWindow + 0.10 : cfg.smearWindow;
+  const baseLocal = new THREE.Vector3(0, smearBaseY * scaleFactor, 0);
+  const tipLocal = new THREE.Vector3(0, smearTipY * scaleFactor, 0);
   const posAttr = smear.geometry.getAttribute('position');
   const tmpPos = new THREE.Vector3();
   const tmpRot = new THREE.Euler();
@@ -884,7 +910,10 @@ export function playSwordSwing(
   const sampleBase = new THREE.Vector3();
   const sampleTip = new THREE.Vector3();
 
-  const duration = twoHanded ? cfg.twoHandDuration : cfg.duration;
+  const baseDuration = twoHanded ? cfg.twoHandDuration : cfg.duration;
+  const duration = isWeaponSkill
+    ? Math.round(baseDuration * ((opts?.totalHits ?? 1) > 1 ? 0.96 : 1.12))
+    : baseDuration;
   const state = { t: 0 };
 
   slot.tween = new Tween(state, tweenGroup)
@@ -909,9 +938,10 @@ export function playSwordSwing(
         smear.visible = false;
       } else {
         smear.visible = true;
-        smear.material.opacity = (colorHex != null ? 0.85 : 0.68) * smearStrength;
+        const peakOpacity = isWeaponSkill ? 1.0 : (effectiveColorHex != null ? 0.85 : 0.68);
+        smear.material.opacity = peakOpacity * smearStrength;
 
-        const tStart = Math.max(cfg.smearFadeIn[0] * 0.9, progress - cfg.smearWindow);
+        const tStart = Math.max(cfg.smearFadeIn[0] * 0.9, progress - smearWindow);
         const tEnd = Math.min(cfg.smearFadeOut[1], progress);
         for (let i = 0; i < TRAIL_SAMPLES; i++) {
           const frac = i / (TRAIL_SAMPLES - 1);
