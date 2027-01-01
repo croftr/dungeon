@@ -1518,6 +1518,50 @@ export function showMemberSpHeal(memberIndex, amount) {
   setTimeout(() => popup.remove(), 1800);
 }
 
+/** Float a custom spell status tag (e.g. "Cured!", "+Regen") above a member's portrait. */
+export function showMemberSpellPopup(memberIndex, text, color = '#7cf5a4') {
+  const memberTop = document.querySelector(`#member-${memberIndex} .member-main`);
+  if (!memberTop) return;
+  const popup = document.createElement('span');
+  popup.className = 'damage-popup damage-popup--spell-status damage-popup--incoming';
+  popup.style.color = color;
+  popup.textContent = text;
+  memberTop.appendChild(popup);
+  setTimeout(() => popup.remove(), 1900);
+}
+
+/**
+ * Trigger a luminous expanding ring + sparkle burst on a party member's portrait
+ * when a beneficial spell lands on them.
+ */
+export function flashPortraitSpellCast(memberIndex, color = '#4ef08a', glow = '#22c55e') {
+  const portrait = document.querySelector(`#member-${memberIndex} .portrait`);
+  if (!portrait) return;
+
+  portrait.style.setProperty('--spell-impact-color', color);
+  portrait.style.setProperty('--spell-impact-glow', glow);
+  portrait.classList.remove('portrait--spell-impact');
+  void portrait.offsetWidth;
+  portrait.classList.add('portrait--spell-impact');
+  setTimeout(() => portrait.classList.remove('portrait--spell-impact'), 680);
+
+  portrait.querySelector('.portrait-spell-burst')?.remove();
+  const burst = document.createElement('div');
+  burst.className = 'portrait-spell-burst';
+  burst.innerHTML = `
+    <span class="psb-ring"></span>
+    <span class="psb-ring psb-ring--delayed"></span>
+    <span class="psb-spark psb-spark--1"></span>
+    <span class="psb-spark psb-spark--2"></span>
+    <span class="psb-spark psb-spark--3"></span>
+    <span class="psb-spark psb-spark--4"></span>
+    <span class="psb-spark psb-spark--5"></span>
+    <span class="psb-spark psb-spark--6"></span>
+  `;
+  portrait.appendChild(burst);
+  setTimeout(() => burst.remove(), 700);
+}
+
 export function setMp(index, value) {
   const m = party[index];
   if (!m) return;

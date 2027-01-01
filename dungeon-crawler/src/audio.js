@@ -519,6 +519,90 @@ export function playMissSound(volume = 0.18) {
   } catch (_) {}
 }
 
+/** Soft crystalline two-note chime when entering party-member spell targeting mode. */
+export function playSpellTargetReadySound(volume = 0.14) {
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const notes = [659.25, 987.77]; // E5 -> B5 airy fifth
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      const overtone = ctx.createOscillator();
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(freq * 2, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(volume * (i === 0 ? 0.75 : 1.0), t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+
+      const ovGain = ctx.createGain();
+      ovGain.gain.setValueAtTime(0.22, t);
+
+      osc.connect(gain);
+      overtone.connect(ovGain);
+      ovGain.connect(gain);
+      gain.connect(_getSfxBus());
+
+      osc.start(t);
+      overtone.start(t);
+      osc.stop(t + 0.26);
+      overtone.stop(t + 0.26);
+    });
+  } catch (_) {}
+}
+
+/** Quiet glassy tick when hovering a valid party card in targeting mode. */
+export function playSpellTargetHoverSound(volume = 0.065) {
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1180, now);
+    osc.frequency.exponentialRampToValueAtTime(1420, now + 0.055);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+
+    osc.connect(gain);
+    gain.connect(_getSfxBus());
+    osc.start(now);
+    osc.stop(now + 0.07);
+  } catch (_) {}
+}
+
+/** Soft descending fizzle when cancelling party-member spell targeting mode. */
+export function playSpellTargetCancelSound(volume = 0.1) {
+  try {
+    const ctx = getCtx();
+    if (ctx.state === 'suspended') ctx.resume();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(460, now);
+    osc.frequency.exponentialRampToValueAtTime(220, now + 0.13);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(_getSfxBus());
+    osc.start(now);
+    osc.stop(now + 0.15);
+  } catch (_) {}
+}
+
 const _SHIELD_BLOCK_SOUNDS = [
   '/sounds/actions/shield-block.mp3',
 ];

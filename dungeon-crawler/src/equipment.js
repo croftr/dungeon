@@ -1,4 +1,4 @@
-import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPortrait, applyStatusEffect, addGold, getActionDelayMultiplier, getPartyStaminaDrainScale, hasEffectFlag, breakPartyUnseen, showMemberHeal, showMemberSpHeal, getEffectiveStats, getEffectiveElementalResistances } from './party.js';
+import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPortrait, applyStatusEffect, addGold, getActionDelayMultiplier, getPartyStaminaDrainScale, hasEffectFlag, breakPartyUnseen, showMemberHeal, showMemberSpHeal, showMemberSpellPopup, flashPortraitSpellCast, getEffectiveStats, getEffectiveElementalResistances } from './party.js';
 import { ELEMENTS, ELEMENT_IDS, getPrimaryAttackElement } from './elements.js';
 import { showInlineHelp } from './help.js';
 import { getItemDef, canUseItemByJob, normalizeJob, isJewelry } from './items.js';
@@ -26,7 +26,7 @@ import { isAlchemyModalOpen, addItemToAlchemy, placeTrap, trySmashPropInFront } 
 import { canMelee, resolveSkillMagnitude, resolveSpellMagnitude, calcOnHitChance, calcControlSpellLandChance, CRIT_CHANCE, CRIT_MULTIPLIER, getDexCritChanceBonus, getSpellCritChanceBonus, getPlayerDodgeChance } from './combat-rules.js';
 import { showStanceMenu, getAvailableStances, getEligibleStances, getSpellCooldownMultiplier, getStanceCureHealBonus, hasStanceDoubleAttack, getStanceDef, setStance, getCritChanceBonus } from './stance.js';
 import { playStanceVideo, RECRUITS } from './recruits.js';
-import { playCritSound, playSkillSound, playItemSound, playLevelUpConfirmSound, playInventorySortSound, playActionSound, playSoundByUrl, playRelicSound, playWeaponSkillSound } from './audio.js';
+import { playCritSound, playSkillSound, playItemSound, playLevelUpConfirmSound, playInventorySortSound, playActionSound, playSoundByUrl, playRelicSound, playWeaponSkillSound, playSpellTargetReadySound, playSpellTargetHoverSound, playSpellTargetCancelSound } from './audio.js';
 import { addLogEntry } from './battle-log.js';
 import { skillsState } from './skills-state.js';
 import { getNextLevelXP, getCurrentLevelThreshold, hydrateSkill } from './leveling.js';
@@ -4685,36 +4685,176 @@ document.getElementById('spell-sel-close').addEventListener('click', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 //  PARTY-MEMBER CLICK-TO-TARGET MODE
 //  When a spell with target:'party-member' is activated the game enters a
-//  lightweight targeting mode instead of opening a modal:
-//    • The cursor becomes the spell's icon (32 × 32)
-//    • All party portrait cards glow, inviting a click
-//    • Clicking a live portrait fires the spell on that member
-//    • Any other input (click elsewhere, key press, right-click) cancels
+//  rich, unmistakable targeting mode:
+//    • Viewport subtly dims to spotlight the party cards
+//    • Floating prompt banner shows the armed spell, [1-4] hotkeys, self-cast
+//      double-click hint, and right-click/Esc cancel
+//    • Spell-themed sparkle cursor + floating cursor badge
+//    • Glowing curved SVG tether from caster's slot to cursor (snaps to portrait)
+//    • Whole-card hover lift, projected HP/SP heal-preview bar, contextual
+//      priority glow (injured / fatigued / poisoned)
+//    • Keys 1–4 pick a living party member; double-clicking the active slot
+//      self-casts; any other click/key/right-click cancels with audio feedback
 // ─────────────────────────────────────────────────────────────────────────────
 
-let _partyTargetPending  = null;   // { caster, casterIndex, hand, spellDef }
+let _partyTargetPending  = null;   // { caster, casterIndex, hand, spellDef, theme, activeSlotEl }
 let _ptmMousedownRef     = null;   // saved listener refs for clean removal
 let _ptmKeydownRef       = null;
 let _ptmContextmenuRef   = null;
+let _ptmMousemoveRef     = null;
+let _ptmHoveredIdx       = null;   // currently hovered living party member index
+let _ptmLastPointer      = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
+// Lightweight passive pointer tracker so tether & cursor badge appear right at
+// the cursor on the very first frame of targeting mode.
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointermove', (e) => {
+    _ptmLastPointer.x = e.clientX;
+    _ptmLastPointer.y = e.clientY;
+  }, { passive: true });
+}
+
+/** Resolve the DOM element for a party member's hand or skill slot. */
+function _ptmGetSlotEl(memberIndex, hand) {
+  if (hand === 'left') return document.getElementById(`slot-lh-${memberIndex}`);
+  if (hand === 'right') return document.getElementById(`slot-rh-${memberIndex}`);
+  if (typeof hand === 'string' && hand.startsWith('skill')) {
+    const suffix = hand === 'skill' ? '' : hand.replace('skill', '');
+    return document.getElementById(`slot-sk${suffix}-${memberIndex}`);
+  }
+  return null;
+}
+
+/** Pick visual theme colors and preview behaviour for a party-member spell. */
+function _getSpellTargetTheme(spellDef) {
+  const at = spellDef?.attackType;
+  if (at === ACTIONS.HEAL) {
+    return {
+      color: '#5ef59b',
+      glow: '#22c55e',
+      soft: 'rgba(78, 240, 138, 0.28)',
+      core: '#d8ffe8',
+      barType: 'hp',
+    };
+  }
+  if (at === ACTIONS.REGENERATE) {
+    return {
+      color: '#86f7b4',
+      glow: '#10b981',
+      soft: 'rgba(134, 247, 180, 0.28)',
+      core: '#e2ffef',
+      barType: 'regen',
+    };
+  }
+  if (at === ACTIONS.CURE_POISON) {
+    return {
+      color: '#42f5d1',
+      glow: '#14b8a6',
+      soft: 'rgba(66, 245, 209, 0.30)',
+      core: '#dcfff8',
+      barType: 'poison',
+    };
+  }
+  if (at === ACTIONS.REJUVENATE) {
+    return {
+      color: '#ffd85c',
+      glow: '#f59e0b',
+      soft: 'rgba(255, 216, 92, 0.30)',
+      core: '#fff5cf',
+      barType: 'sp',
+    };
+  }
+  return {
+    color: '#d49bff',
+    glow: '#a855f7',
+    soft: 'rgba(200, 150, 255, 0.28)',
+    core: '#f2e4ff',
+    barType: 'generic',
+  };
+}
+
+/** Check if a party member currently has an active poison debuff. */
+function _ptmHasActivePoison(member) {
+  return !!member?.activeDebuffs?.some(
+    d => d.effectId === 'poison' && performance.now() < d.expiresAt
+  );
+}
+
+/** Compute projected heal/SP/effect summary for hovering a target member. */
+function _ptmGetTargetPreview(caster, spellDef, target) {
+  const at = spellDef?.attackType;
+  const isSelf = caster && target && caster.id === target.id;
+  const who = isSelf ? 'Self' : (target?.name ?? 'Ally');
+
+  if (at === ACTIONS.HEAL) {
+    const raw = Math.floor(resolveSpellMagnitude('Heal', spellDef, caster));
+    const missing = Math.max(0, (target.hpMax ?? 0) - (target.hp ?? 0));
+    const gain = Math.min(raw, missing);
+    return {
+      barType: 'hp',
+      gain,
+      raw,
+      tag: gain > 0 ? `Cast on ${who} (+${gain} HP)` : `Cast on ${who} (Full HP)`,
+      badge: gain > 0 ? `${who} · +${gain} HP` : `${who} · Full HP`,
+    };
+  }
+  if (at === ACTIONS.REJUVENATE) {
+    const raw = Math.floor(resolveSpellMagnitude('Rejuvenate', spellDef, caster));
+    const spMax = target.spMax ?? 100;
+    const missing = Math.max(0, spMax - (target.sp ?? 0));
+    const gain = Math.min(raw, missing);
+    return {
+      barType: 'sp',
+      gain,
+      raw,
+      tag: gain > 0 ? `Cast on ${who} (+${gain} SP)` : `Cast on ${who} (Full SP)`,
+      badge: gain > 0 ? `${who} · +${gain} SP` : `${who} · Full SP`,
+    };
+  }
+  if (at === ACTIONS.CURE_POISON) {
+    const poisoned = _ptmHasActivePoison(target);
+    return {
+      barType: 'poison',
+      gain: 0,
+      raw: 0,
+      tag: poisoned ? `Purge Poison · ${who}` : `Cast on ${who} (Not poisoned)`,
+      badge: poisoned ? `${who} · Purge Poison` : `${who}`,
+    };
+  }
+  if (at === ACTIONS.REGENERATE) {
+    const tick = Math.max(1, Math.round(resolveSpellMagnitude('Regeneration', spellDef, caster)));
+    return {
+      barType: 'regen',
+      gain: 0,
+      raw: tick,
+      tag: `Cast on ${who} (+${tick} HP/2s)`,
+      badge: `${who} · +${tick}/2s`,
+    };
+  }
+  return {
+    barType: 'generic',
+    gain: 0,
+    raw: 0,
+    tag: `Cast on ${who}`,
+    badge: who,
+  };
+}
 
 /**
- * Build a generic magical-sparkle cursor for party-member targeting.
- * Returns a CSS cursor data-URL string — always the same regardless of spell.
- * The cursor is a 40×40 canvas with:
- *   • A large central 4-pointed star (the "wand tip") in bright white/purple
- *   • Four smaller corner sparkles for a magical feel
- *   • A soft purple outer glow
- * Hotspot is at the centre (20,20).
+ * Build a spell-themed magical-sparkle cursor for party-member targeting.
+ * Returns a CSS cursor data-URL string tinted to the spell's theme.
  */
-function _buildSpellCursor() {
+function _buildSpellCursor(theme) {
   const SIZE = 40;
-  const CX = 20, CY = 20;      // centre / hotspot
+  const CX = 20, CY = 20;
   const c = document.createElement('canvas');
   c.width = SIZE; c.height = SIZE;
   const ctx = c.getContext('2d');
+  const glowColor = theme?.glow ?? '#c080ff';
+  const coreColor = theme?.core ?? '#e8d0ff';
+  const mainColor = theme?.color ?? '#ffffff';
 
-  // ── helper: draw a 4-pointed diamond star ────────────────────────────────
-  function star(x, y, r, a, color = '#ffffff', glow = '#c080ff', blur = 8) {
+  function star(x, y, r, a, color = '#ffffff', glow = glowColor, blur = 8) {
     ctx.save();
     ctx.globalAlpha = a;
     ctx.translate(x, y);
@@ -4734,81 +4874,410 @@ function _buildSpellCursor() {
     ctx.restore();
   }
 
-  // ── outer purple halo ─────────────────────────────────────────────────────
+  // Outer themed halo
   ctx.save();
-  const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, 16);
-  grad.addColorStop(0,   'rgba(200,150,255,0.28)');
-  grad.addColorStop(0.6, 'rgba(140, 80,220,0.12)');
-  grad.addColorStop(1,   'rgba(100, 40,180,0)');
+  const grad = ctx.createRadialGradient(CX, CY, 2, CX, CY, 17);
+  grad.addColorStop(0,   theme?.soft ?? 'rgba(200,150,255,0.28)');
+  grad.addColorStop(0.6, 'rgba(255,255,255,0.08)');
+  grad.addColorStop(1,   'rgba(0,0,0,0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(CX, CY, 16, 0, Math.PI * 2);
+  ctx.arc(CX, CY, 17, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // ── central big star ──────────────────────────────────────────────────────
-  star(CX, CY, 13, 1.00, '#ffffff', '#bf80ff', 10);
-  // inner bright core (slightly smaller, fully opaque)
-  star(CX, CY,  8, 0.95, '#e8d0ff', '#9050e0',  6);
+  // Central big star
+  star(CX, CY, 13, 1.00, '#ffffff', glowColor, 10);
+  star(CX, CY,  8, 0.95, coreColor, mainColor,  6);
 
-  // ── four corner sparkles ──────────────────────────────────────────────────
-  star( 5,  5, 4.5, 0.88, '#ffffff', '#c090ff', 7);
-  star(35,  5, 3.5, 0.78, '#ffffff', '#c090ff', 6);
-  star( 5, 35, 3.5, 0.75, '#ffffff', '#c090ff', 6);
-  star(35, 35, 4.0, 0.82, '#ffffff', '#c090ff', 7);
+  // Four corner sparkles
+  star( 5,  5, 4.5, 0.88, '#ffffff', glowColor, 7);
+  star(35,  5, 3.5, 0.78, coreColor, glowColor, 6);
+  star( 5, 35, 3.5, 0.75, coreColor, glowColor, 6);
+  star(35, 35, 4.0, 0.82, '#ffffff', glowColor, 7);
 
-  // Hotspot at centre
   return `url('${c.toDataURL()}') 20 20, crosshair`;
 }
 
-function _enterPartyTargetMode(caster, casterIndex, hand, spellDef) {
-  _partyTargetPending = { caster, casterIndex, hand, spellDef };
-  document.body.classList.add('party-targeting-mode');
+/** Create or update the SVG tether, backdrop, banner, and cursor badge. */
+function _ptmCreateOverlays(caster, casterIndex, hand, spellDef, theme) {
+  _ptmRemoveOverlays();
 
-  // Generic sparkle cursor — same for every party-member spell
-  document.body.style.cursor = _buildSpellCursor();
+  // 1. Subtle viewport dim spotlight behind #party-panel
+  const backdrop = document.createElement('div');
+  backdrop.id = 'ptm-backdrop';
+  document.body.appendChild(backdrop);
+
+  // 2. Floating prompt banner
+  const banner = document.createElement('div');
+  banner.id = 'ptm-banner';
+  const iconHtml = spellDef?.icon
+    ? `<img class="ptm-banner-icon" src="${asset(spellDef.icon)}" alt="" />`
+    : '';
+  banner.innerHTML = `
+    ${iconHtml}
+    <div class="ptm-banner-text">
+      <div class="ptm-banner-title">
+        <span class="ptm-banner-spell">${spellDef?.name ?? 'Spell'}</span>
+        <span class="ptm-banner-sep">—</span>
+        <span>Choose a party member</span>
+      </div>
+      <div class="ptm-banner-hint">
+        Click portrait or press <kbd>1</kbd>–<kbd>4</kbd> · Click slot again for Self · <kbd>Right-Click</kbd> / <kbd>Esc</kbd> to cancel
+      </div>
+    </div>
+  `;
+  document.body.appendChild(banner);
+
+  // 3. Curved glowing SVG magic tether
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNS, 'svg');
+  svg.id = 'ptm-tether-svg';
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <defs>
+      <filter id="ptm-glow-filter" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="4.5" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+    <path id="ptm-tether-glow" fill="none" stroke="${theme.glow}" stroke-width="6" stroke-linecap="round" opacity="0.45" filter="url(#ptm-glow-filter)" />
+    <path id="ptm-tether-core" fill="none" stroke="${theme.color}" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="7 7" opacity="0.95" />
+    <circle id="ptm-tether-origin" r="4.5" fill="${theme.core}" stroke="${theme.glow}" stroke-width="2" />
+    <circle id="ptm-tether-tip" r="5.5" fill="${theme.core}" stroke="${theme.glow}" stroke-width="2.5" opacity="0.9" />
+  `;
+  document.body.appendChild(svg);
+
+  // 4. Floating cursor spell badge
+  const badge = document.createElement('div');
+  badge.id = 'ptm-cursor-badge';
+  badge.innerHTML = `
+    ${spellDef?.icon ? `<img class="ptm-cursor-badge-icon" src="${asset(spellDef.icon)}" alt="" />` : ''}
+    <span class="ptm-cursor-badge-label">${spellDef?.name ?? 'Cast'}</span>
+  `;
+  document.body.appendChild(badge);
+}
+
+function _ptmRemoveOverlays() {
+  document.getElementById('ptm-backdrop')?.remove();
+  document.getElementById('ptm-banner')?.remove();
+  document.getElementById('ptm-tether-svg')?.remove();
+  document.getElementById('ptm-cursor-badge')?.remove();
+}
+
+/** Annotate party cards with [1-4] hotkey badges, contextual priority, and active slot glow. */
+function _ptmAnnotateCards(caster, casterIndex, hand, spellDef) {
+  const at = spellDef?.attackType;
+
+  party.forEach((m, i) => {
+    const card = document.getElementById(`member-${i}`);
+    if (!card || m.isEmpty || m.isDead) return;
+
+    // Hotkey pill badge [1]..[4] on portrait
+    const portrait = card.querySelector('.portrait');
+    if (portrait) {
+      portrait.querySelector('.ptm-key-badge')?.remove();
+      const keyBadge = document.createElement('span');
+      keyBadge.className = 'ptm-key-badge';
+      keyBadge.textContent = String(i + 1);
+      portrait.appendChild(keyBadge);
+    }
+
+    // Contextual priority highlight
+    let isPriority = false;
+    let isLowPriority = false;
+    let priorityLabel = null;
+
+    if (at === ACTIONS.CURE_POISON) {
+      if (_ptmHasActivePoison(m)) {
+        isPriority = true;
+        priorityLabel = 'POISONED';
+      } else {
+        isLowPriority = true;
+      }
+    } else if (at === ACTIONS.HEAL) {
+      if ((m.hp ?? 0) < (m.hpMax ?? 0)) {
+        isPriority = true;
+      } else {
+        isLowPriority = true;
+      }
+    } else if (at === ACTIONS.REJUVENATE) {
+      if ((m.sp ?? 0) < (m.spMax ?? 100)) {
+        isPriority = true;
+      } else {
+        isLowPriority = true;
+      }
+    }
+
+    if (isPriority) card.classList.add('ptm-card--priority');
+    if (isLowPriority) card.classList.add('ptm-card--low-priority');
+
+    if (priorityLabel && portrait) {
+      portrait.querySelector('.ptm-priority-pill')?.remove();
+      const pill = document.createElement('span');
+      pill.className = 'ptm-priority-pill';
+      pill.textContent = priorityLabel;
+      portrait.appendChild(pill);
+    }
+  });
+
+  // Highlight the caster's clicked spell slot
+  const activeSlotEl = _ptmGetSlotEl(casterIndex, hand);
+  if (activeSlotEl) activeSlotEl.classList.add('ptm-active-slot');
+  return activeSlotEl;
+}
+
+function _ptmClearCardAnnotations() {
+  document.querySelectorAll('.ptm-key-badge, .ptm-priority-pill, .ptm-hover-tag, .ptm-bar-preview').forEach(el => el.remove());
+  document.querySelectorAll('.member-card').forEach(card => {
+    card.classList.remove('ptm-card--priority', 'ptm-card--low-priority', 'ptm-card--hovered');
+  });
+  document.querySelectorAll('.ptm-active-slot').forEach(el => el.classList.remove('ptm-active-slot'));
+}
+
+/** Clear hover preview bars & tags across all cards. */
+function _ptmClearHoverPreview() {
+  document.querySelectorAll('.ptm-hover-tag, .ptm-bar-preview').forEach(el => el.remove());
+  document.querySelectorAll('.member-card.ptm-card--hovered').forEach(c => c.classList.remove('ptm-card--hovered'));
+}
+
+/** Render hover lift, tag, and projected HP/SP bar preview on the hovered living card. */
+function _ptmSetHoveredMember(idx) {
+  if (_ptmHoveredIdx === idx) return;
+  _ptmHoveredIdx = idx;
+  _ptmClearHoverPreview();
+
+  const badgeLabel = document.querySelector('#ptm-cursor-badge .ptm-cursor-badge-label');
+  if (!_partyTargetPending) return;
+  const { caster, spellDef } = _partyTargetPending;
+
+  if (idx === null || idx === undefined) {
+    if (badgeLabel) badgeLabel.textContent = spellDef?.name ?? 'Cast';
+    return;
+  }
+
+  const target = party[idx];
+  const card = document.getElementById(`member-${idx}`);
+  if (!target || target.isEmpty || target.isDead || !card) {
+    if (badgeLabel) badgeLabel.textContent = spellDef?.name ?? 'Cast';
+    return;
+  }
+
+  playSpellTargetHoverSound();
+  card.classList.add('ptm-card--hovered');
+
+  const preview = _ptmGetTargetPreview(caster, spellDef, target);
+  if (badgeLabel) badgeLabel.textContent = preview.badge;
+
+  // Floating "Cast on <Name> (+X HP)" tag on the hovered card
+  const tag = document.createElement('div');
+  tag.className = 'ptm-hover-tag';
+  tag.textContent = preview.tag;
+  card.appendChild(tag);
+
+  // Projected HP / SP bar preview segment
+  if (preview.barType === 'hp' && preview.gain > 0 && target.hpMax > 0) {
+    const barEl = document.getElementById(`bar-hp-${idx}`);
+    const track = barEl?.parentElement;
+    if (track) {
+      const startPct = Math.max(0, Math.min(100, (target.hp / target.hpMax) * 100));
+      const gainPct  = Math.max(0, Math.min(100 - startPct, (preview.gain / target.hpMax) * 100));
+      const seg = document.createElement('div');
+      seg.className = 'ptm-bar-preview ptm-bar-preview--hp';
+      seg.style.left = `${startPct}%`;
+      seg.style.width = `${gainPct}%`;
+      track.insertBefore(seg, barEl.nextSibling);
+    }
+  } else if (preview.barType === 'sp' && preview.gain > 0) {
+    const spMax = target.spMax ?? 100;
+    const barEl = document.getElementById(`bar-sp-${idx}`);
+    const track = barEl?.parentElement;
+    if (track && spMax > 0) {
+      const startPct = Math.max(0, Math.min(100, ((target.sp ?? 0) / spMax) * 100));
+      const gainPct  = Math.max(0, Math.min(100 - startPct, (preview.gain / spMax) * 100));
+      const seg = document.createElement('div');
+      seg.className = 'ptm-bar-preview ptm-bar-preview--sp';
+      seg.style.left = `${startPct}%`;
+      seg.style.width = `${gainPct}%`;
+      track.insertBefore(seg, barEl.nextSibling);
+    }
+  }
+}
+
+/** Update tether SVG path and floating cursor badge position. */
+function _ptmUpdateVisuals(clientX, clientY) {
+  if (!_partyTargetPending) return;
+  const { casterIndex, activeSlotEl } = _partyTargetPending;
+
+  // Position floating cursor badge near pointer (keep within viewport)
+  const badge = document.getElementById('ptm-cursor-badge');
+  if (badge) {
+    const bx = Math.min(window.innerWidth - 180, clientX + 20);
+    const by = Math.min(window.innerHeight - 36, clientY + 18);
+    badge.style.transform = `translate3d(${bx}px, ${by}px, 0)`;
+  }
+
+  // Compute tether origin (active slot center, fallback to caster portrait center)
+  const originEl = activeSlotEl || document.querySelector(`#member-${casterIndex} .portrait`);
+  if (!originEl) return;
+  const oRect = originEl.getBoundingClientRect();
+  const x1 = oRect.left + oRect.width / 2;
+  const y1 = oRect.top + oRect.height / 2;
+
+  // Compute tether end — snap to hovered living portrait center if hovering a card
+  let x2 = clientX;
+  let y2 = clientY;
+  let snapped = false;
+  if (_ptmHoveredIdx !== null) {
+    const pEl = document.querySelector(`#member-${_ptmHoveredIdx} .portrait`);
+    if (pEl) {
+      const pRect = pEl.getBoundingClientRect();
+      x2 = pRect.left + pRect.width / 2;
+      y2 = pRect.top + pRect.height / 2;
+      snapped = true;
+    }
+  }
+
+  // Graceful upward quadratic arc
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  const lift = Math.min(110, Math.max(26, dist * 0.22));
+  const cx = (x1 + x2) / 2;
+  const cy = Math.min(y1, y2) - lift;
+  const d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+
+  const glowPath = document.getElementById('ptm-tether-glow');
+  const corePath = document.getElementById('ptm-tether-core');
+  const originDot = document.getElementById('ptm-tether-origin');
+  const tipDot = document.getElementById('ptm-tether-tip');
+  if (glowPath) {
+    glowPath.setAttribute('d', d);
+    glowPath.setAttribute('stroke-width', snapped ? '8' : '5.5');
+    glowPath.setAttribute('opacity', snapped ? '0.68' : '0.42');
+  }
+  if (corePath) {
+    corePath.setAttribute('d', d);
+    corePath.setAttribute('stroke-width', snapped ? '2.8' : '2.0');
+  }
+  if (originDot) {
+    originDot.setAttribute('cx', x1.toFixed(1));
+    originDot.setAttribute('cy', y1.toFixed(1));
+  }
+  if (tipDot) {
+    tipDot.setAttribute('cx', x2.toFixed(1));
+    tipDot.setAttribute('cy', y2.toFixed(1));
+    tipDot.setAttribute('r', snapped ? '7' : '4.5');
+  }
+}
+
+function _ptmOnMousemove(e) {
+  _ptmLastPointer.x = e.clientX;
+  _ptmLastPointer.y = e.clientY;
+
+  const card = e.target?.closest?.('.member-card');
+  const isEquipSlot = e.target?.closest?.('.equip-slot');
+  let hoveredIdx = null;
+  if (card && !isEquipSlot) {
+    const idx = parseInt(card.id.split('-')[1], 10);
+    const m = party[idx];
+    if (m && !m.isDead && !m.isEmpty) hoveredIdx = idx;
+  } else if (isEquipSlot && _partyTargetPending?.activeSlotEl === isEquipSlot) {
+    // Hovering the active spell slot itself previews self-cast
+    hoveredIdx = _partyTargetPending.casterIndex;
+  }
+
+  _ptmSetHoveredMember(hoveredIdx);
+  _ptmUpdateVisuals(e.clientX, e.clientY);
+}
+
+function _enterPartyTargetMode(caster, casterIndex, hand, spellDef) {
+  // Clean up any stale targeting session first
+  if (_partyTargetPending) _exitPartyTargetMode(true);
+
+  const theme = _getSpellTargetTheme(spellDef);
+  document.body.style.setProperty('--ptm-color', theme.color);
+  document.body.style.setProperty('--ptm-glow', theme.glow);
+  document.body.style.setProperty('--ptm-soft', theme.soft);
+  document.body.classList.add('party-targeting-mode');
+  document.body.style.cursor = _buildSpellCursor(theme);
+
+  const activeSlotEl = _ptmAnnotateCards(caster, casterIndex, hand, spellDef);
+  _partyTargetPending = { caster, casterIndex, hand, spellDef, theme, activeSlotEl };
+  _ptmHoveredIdx = null;
+
+  _ptmCreateOverlays(caster, casterIndex, hand, spellDef, theme);
+  _ptmUpdateVisuals(_ptmLastPointer.x, _ptmLastPointer.y);
+  playSpellTargetReadySound();
 
   _ptmMousedownRef    = _ptmOnMousedown;
   _ptmKeydownRef      = _ptmOnKeydown;
   _ptmContextmenuRef  = _ptmOnContextmenu;
+  _ptmMousemoveRef    = _ptmOnMousemove;
   document.addEventListener('mousedown',   _ptmMousedownRef,   { capture: true });
   document.addEventListener('keydown',     _ptmKeydownRef,     { capture: true });
   document.addEventListener('contextmenu', _ptmContextmenuRef, { capture: true });
+  document.addEventListener('mousemove',   _ptmMousemoveRef,   { capture: true });
 }
 
-function _exitPartyTargetMode() {
+function _exitPartyTargetMode(silent = false) {
+  if (!silent && _partyTargetPending) {
+    playSpellTargetCancelSound();
+  }
   _partyTargetPending = null;
+  _ptmHoveredIdx = null;
   document.body.style.cursor = '';
+  document.body.style.removeProperty('--ptm-color');
+  document.body.style.removeProperty('--ptm-glow');
+  document.body.style.removeProperty('--ptm-soft');
   document.body.classList.remove('party-targeting-mode');
-  document.removeEventListener('mousedown',   _ptmMousedownRef,   { capture: true });
-  document.removeEventListener('keydown',     _ptmKeydownRef,     { capture: true });
-  document.removeEventListener('contextmenu', _ptmContextmenuRef, { capture: true });
+  _ptmClearCardAnnotations();
+  _ptmRemoveOverlays();
+  if (_ptmMousedownRef)   document.removeEventListener('mousedown',   _ptmMousedownRef,   { capture: true });
+  if (_ptmKeydownRef)     document.removeEventListener('keydown',     _ptmKeydownRef,     { capture: true });
+  if (_ptmContextmenuRef) document.removeEventListener('contextmenu', _ptmContextmenuRef, { capture: true });
+  if (_ptmMousemoveRef)   document.removeEventListener('mousemove',   _ptmMousemoveRef,   { capture: true });
+}
+
+function _ptmCastOnTarget(target) {
+  if (!_partyTargetPending || !target || target.isDead || target.isEmpty) {
+    _exitPartyTargetMode();
+    return;
+  }
+  const { caster, casterIndex, hand, spellDef } = _partyTargetPending;
+  _exitPartyTargetMode(true); // silent exit (cast sound will play)
+  _executePartyMemberSpell(caster, casterIndex, hand, spellDef, target);
 }
 
 function _ptmOnMousedown(e) {
   if (e.button !== 0) return; // right-click handled by contextmenu
 
-  // Walk up from the click target to find a party card.
-  // Any area of the card is valid except clickable action/equip slots.
-  const card       = e.target.closest('.member-card');
+  const card        = e.target.closest('.member-card');
   const isEquipSlot = e.target.closest('.equip-slot');
+
+  // Double-clicking / re-clicking the same active spell slot quick-casts on Self!
+  if (isEquipSlot && _partyTargetPending?.activeSlotEl === isEquipSlot) {
+    e.preventDefault();
+    e.stopPropagation();
+    document.addEventListener('click', _ptmSwallowClick, { capture: true, once: true });
+    _ptmCastOnTarget(_partyTargetPending.caster);
+    return;
+  }
 
   if (card && !isEquipSlot) {
     e.preventDefault();
     e.stopPropagation();
-    // The portrait has a 'click' listener that opens inventory.
-    // mousedown stopping propagation doesn't prevent 'click' from firing,
-    // so swallow the click that will follow this mousedown/mouseup pair.
+    // Swallow the click that follows this mousedown/mouseup so inventory doesn't open
     document.addEventListener('click', _ptmSwallowClick, { capture: true, once: true });
     const idx    = parseInt(card.id.split('-')[1], 10);
     const target = party[idx];
     if (target && !target.isDead && !target.isEmpty) {
-      const { caster, casterIndex, hand, spellDef } = _partyTargetPending;
-      _exitPartyTargetMode();
-      _executePartyMemberSpell(caster, casterIndex, hand, spellDef, target);
+      _ptmCastOnTarget(target);
     } else {
       _exitPartyTargetMode();
-      // fallen member — silently ignore click
     }
     return;
   }
@@ -4828,6 +5297,19 @@ function _ptmSwallowClick(e) {
 function _ptmOnKeydown(e) {
   e.preventDefault();
   e.stopPropagation();
+
+  // Number keys 1–4 immediately cast on that living party slot
+  if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+    const idx = parseInt(e.key, 10) - 1;
+    const target = party[idx];
+    if (target && !target.isDead && !target.isEmpty) {
+      _ptmCastOnTarget(target);
+    } else {
+      playSpellTargetCancelSound();
+    }
+    return;
+  }
+
   _exitPartyTargetMode();
 }
 
@@ -5119,6 +5601,13 @@ function _executePartyMemberSpell(caster, casterIndex, hand, spellDef, target) {
   playAction(spellDef.attackType, hand, casterIndex);
   _dispatchSpellVFX(spellDef.attackType);
 
+  // Trigger luminous portrait impact ripple on the targeted party member
+  const targetIdx = party.indexOf(target);
+  if (targetIdx >= 0) {
+    const theme = _getSpellTargetTheme(spellDef);
+    flashPortraitSpellCast(targetIdx, theme.color, theme.glow);
+  }
+
   if (spellDef.attackType === ACTIONS.CURE_POISON) {
     _executeCurePoison(caster, target);
   } else if (spellDef.attackType === ACTIONS.HEAL) {
@@ -5135,8 +5624,13 @@ function _executeRejuvenate(caster, spellDef, target) {
   const oldSp = target.sp;
   setSp(target.id, target.sp + amount);
   const actualHeal = target.sp - oldSp;
+  const targetIdx = party.indexOf(target);
 
-  if (actualHeal > 0) showMemberSpHeal(party.indexOf(target), actualHeal);
+  if (actualHeal > 0) {
+    showMemberSpHeal(targetIdx, actualHeal);
+  } else if (targetIdx >= 0) {
+    showMemberSpellPopup(targetIdx, 'Full SP', '#ffd85c');
+  }
 
   addLogEntry({
     time: Date.now(),
@@ -5154,6 +5648,9 @@ function _executeRegenerate(caster, spellDef, target) {
   const amount = resolveSpellMagnitude('Regeneration', spellDef, caster);
 
   applyStatusEffect(target.id, 'regeneration', -amount); // negative for healing
+
+  const targetIdx = party.indexOf(target);
+  if (targetIdx >= 0) showMemberSpellPopup(targetIdx, '+Regen', '#86f7b4');
 
   showMessage(`${caster.name} casts <b>Regeneration</b> on ${target.name}!`, 2500);
 
@@ -5173,8 +5670,13 @@ function _executeHeal(caster, spellDef, target) {
   const oldHp = target.hp;
   setHp(target.id, target.hp + amount);
   const actualHeal = target.hp - oldHp;
+  const targetIdx = party.indexOf(target);
 
-  if (actualHeal > 0) showMemberHeal(party.indexOf(target), actualHeal);
+  if (actualHeal > 0) {
+    showMemberHeal(targetIdx, actualHeal);
+  } else if (targetIdx >= 0) {
+    showMemberSpellPopup(targetIdx, 'Full HP', '#5ef59b');
+  }
 
   addLogEntry({
     time: Date.now(),
@@ -5206,13 +5708,27 @@ function _executeCurePoison(caster, target) {
 
   amount += getStanceCureHealBonus(caster);
 
+  const oldHp = target.hp;
   if (amount > 0) {
     setHp(target.id, target.hp + amount);
   }
+  const actualHeal = target.hp - oldHp;
 
   // Strip all poison stacks from the target
   if (target.activeDebuffs) {
     target.activeDebuffs = target.activeDebuffs.filter(d => d.effectId !== 'poison');
+  }
+
+  const targetIdx = party.indexOf(target);
+  if (targetIdx >= 0) {
+    if (hadPoison) {
+      showMemberSpellPopup(targetIdx, 'Cured!', '#42f5d1');
+    } else if (actualHeal <= 0) {
+      showMemberSpellPopup(targetIdx, 'Purified', '#42f5d1');
+    }
+    if (actualHeal > 0) {
+      showMemberHeal(targetIdx, actualHeal);
+    }
   }
 
   let msg = hadPoison
