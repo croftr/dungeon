@@ -68,6 +68,7 @@ const CATEGORY_FRAMING = {
   key: 'Clean 45-degree diagonal view of the ornate dungeon key from bottom-left (bow) to top-right (bit).',
   relic: 'Centered slight 3/4 hero view of the ancient relic/artifact.',
   tomes: 'Slight 3/4 front view of the thick leather-bound grimoire tilted to show cover relief and aged page edges.',
+  spell: 'Bold, iconic, immediately readable dark-fantasy magical spell effect or arcane emblem floating freely in mid-air — NO circular medallion frame, NO rune border ring, NO square box, NO background glow haze bleeding to the edges. Crisp painterly silhouette.',
   default: 'Centered slight 3/4 hero view of the RPG item, floating freely with no stand or surface.',
 };
 
@@ -93,6 +94,7 @@ function parseArgs(argv) {
     saveRaw: false,
     inPlace: false,
     skipTransparent: false,
+    noSubjectRef: false,
     fromJsons: [],
     model: null,
   };
@@ -102,6 +104,7 @@ function parseArgs(argv) {
     else if (k === '--save-raw') args.saveRaw = true;
     else if (k === '--in-place') args.inPlace = true;
     else if (k === '--skip-transparent') args.skipTransparent = true;
+    else if (k === '--no-subject-ref') args.noSubjectRef = true;
     else if (k === '--from-json') {
       const val = argv[++i];
       for (const p of val.split(',').map((s) => s.trim()).filter(Boolean)) {
@@ -751,8 +754,8 @@ async function main() {
         allSpecs.push({
           name: item.name,
           category: resolvedCategory,
-          description: item.description || '',
-          subjectRef: fs.existsSync(existingPath) ? existingPath : null,
+          description: item.artPrompt || item.description || '',
+          subjectRef: (!args.noSubjectRef && fs.existsSync(existingPath)) ? existingPath : null,
           outPath,
         });
       }

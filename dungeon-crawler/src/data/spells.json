@@ -12,7 +12,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 10,
-        "icon": "/icons/spells/fireball.svg",
+        "icon": "/icons/spells/fireball.webp",
         "description": "A blazing orb of magical fire. Cast to roast your enemies.",
         "value": 0,
         "weight": 0
@@ -30,7 +30,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 11,
-        "icon": "/icons/spells/frostbolt.svg",
+        "icon": "/icons/spells/frostbolt.webp",
         "description": "A shard of concentrated magical ice. Cast to freeze and shatter your enemies.",
         "value": 0,
         "weight": 0
@@ -48,7 +48,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 11,
-        "icon": "/icons/spells/waterbolt.svg",
+        "icon": "/icons/spells/waterbolt.webp",
         "description": "A torrent of concentrated magical water. Cast to drench and blast your enemies.",
         "value": 0,
         "weight": 0
@@ -66,7 +66,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 12,
-        "icon": "/icons/spells/lightningbolt.svg",
+        "icon": "/icons/spells/lightningbolt.webp",
         "description": "A crackling bolt of pure electrical energy. Cast to shock and stun your enemies.",
         "value": 0,
         "weight": 0
@@ -84,7 +84,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 11,
-        "icon": "/icons/spells/holybolt.svg",
+        "icon": "/icons/spells/holybolt.webp",
         "description": "A concentrated orb of divine light. Particularly devastating against the Undead.",
         "value": 0,
         "weight": 0
@@ -102,7 +102,7 @@
         "magnitudeBonusMode": "flat",
         "delay": 4,
         "mpCost": 11,
-        "icon": "/icons/spells/darkbolt.svg",
+        "icon": "/icons/spells/darkbolt.webp",
         "description": "A bolt of pure void energy torn from the darkness. Particularly effective against holy creatures.",
         "value": 0,
         "weight": 0
