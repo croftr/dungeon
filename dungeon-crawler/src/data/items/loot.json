@@ -22,7 +22,7 @@
     {
         "name": "Life Berry",
         "slot": "loot",
-        "icon": "/icons/ingredients/life_berry.svg",
+        "icon": "/icons/ingredients/life_berry.webp",
         "description": "A magical berry that pulses with natural life energy. Rare and valuable.",
         "value": 40,
         "weight": 0.1,
@@ -32,7 +32,7 @@
     {
         "name": "Mana Berry",
         "slot": "loot",
-        "icon": "/icons/ingredients/mana_berry.svg",
+        "icon": "/icons/ingredients/mana_berry.webp",
         "description": "A vibrant blue berry infused with arcane essence. Used in many magical concoctions.",
         "value": 40,
         "weight": 0.1,
@@ -42,7 +42,7 @@
     {
         "name": "Fermented Sugar",
         "slot": "loot",
-        "icon": "/icons/ingredients/fermented_sugar.svg",
+        "icon": "/icons/ingredients/fermented_sugar.webp",
         "description": "A sticky, golden substance with a pungent sweet aroma. A volatile alchemical base.",
         "value": 40,
         "weight": 0.2,
@@ -61,7 +61,7 @@
     {
         "name": "Verdant Alembic Core",
         "slot": "loot",
-        "icon": "/icons/ingredients/verdant_alembic_core.png",
+        "icon": "/icons/ingredients/verdant_alembic_core.webp",
         "description": "An intact emerald-green alchemical distiller core coiled in brass. The Apothecary needs this to restore the Alchemy Workshop.",
         "value": 0,
         "weight": 0.5,
@@ -70,7 +70,7 @@
     {
         "name": "Runed Forge Bellows",
         "slot": "loot",
-        "icon": "/icons/ingredients/runed_forge_bellows.png",
+        "icon": "/icons/ingredients/runed_forge_bellows.webp",
         "description": "Heavy dwarven bellows etched with ember runes. Barnaby needs these to rekindle the Blacksmith's Forge.",
         "value": 0,
         "weight": 1.0,
@@ -97,7 +97,7 @@
     {
         "name": "Schematic Key",
         "slot": "loot",
-        "icon": "/icons/key/schematic_key.svg",
+        "icon": "/icons/key/schematic_key.webp",
         "description": "A gilded key etched with blueprint runes. Opens one trial gate in the Schematic Sanctum — and only one.",
         "value": 0,
         "weight": 0.2,
@@ -233,7 +233,7 @@
     {
         "name": "Ancient Tree Sap",
         "slot": "loot",
-        "icon": "/icons/key/ancient_tree_sap.svg",
+        "icon": "/icons/key/ancient_tree_sap.webp",
         "description": "A glob of amber sap weeping from the heartwood of an ancient tree. Thick, golden and unnaturally warm, it thrums faintly with primordial forest energy. Some old mechanisms hunger for its essence.",
         "value": 250,
         "weight": 0.5,
@@ -242,7 +242,7 @@
     {
         "name": "Ancient Bog Core",
         "slot": "loot",
-        "icon": "/icons/key/ancient_bog_core.svg",
+        "icon": "/icons/key/ancient_bog_core.webp",
         "description": "A dense, dripping nodule dredged from the heart of a primordial bog. Cold, dark green and slick with peat, it pulses with a slow swamp-born sorcery. Some old mechanisms hunger for its essence.",
         "value": 250,
         "weight": 0.5,
@@ -251,7 +251,7 @@
     {
         "name": "Ancient Demon Blood",
         "slot": "loot",
-        "icon": "/icons/key/ancient_demon_blood.svg",
+        "icon": "/icons/key/ancient_demon_blood.webp",
         "description": "A clot of black-crimson ichor drawn from the heart of an ancient demon. Hot, thick and reeking of sulfur, it seethes with an infernal hunger that never cools. Some old mechanisms hunger for its essence.",
         "value": 250,
         "weight": 0.5,

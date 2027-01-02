@@ -1,7 +1,7 @@
 [
     {
         "name": "Cure Poison Potion",
-        "icon": "/icons/potions/cure_poison_potion.svg",
+        "icon": "/icons/potions/cure_poison_potion.webp",
         "description": "A bitter-tasting brew that neutralizes toxins and cures poison.",
         "type": "potion",
         "effect": {
@@ -22,7 +22,7 @@
     },
     {
         "name": "Mana Potion",
-        "icon": "/icons/potions/mana_potion.svg",
+        "icon": "/icons/potions/mana_potion.webp",
         "description": "A crystalline blue liquid that restores 30 mana points.",
         "type": "potion",
         "ingredients": [
@@ -44,7 +44,7 @@
     },
     {
         "name": "Minor Mana Potion",
-        "icon": "/icons/potions/minor_mana_potion.svg",
+        "icon": "/icons/potions/minor_mana_potion.webp",
         "description": "A crystalline blue liquid that restores 15 mana points.",
         "type": "potion",
         "ingredients": [
@@ -66,7 +66,7 @@
     },
     {
         "name": "Minor Healing Potion",
-        "icon": "/icons/potions/minor_healing_potion.svg",
+        "icon": "/icons/potions/minor_healing_potion.webp",
         "description": "A soothing elixir that restores 25 hit points.",
         "type": "potion",
         "effect": {
@@ -88,7 +88,7 @@
     },
     {
         "name": "Healing Potion",
-        "icon": "/icons/potions/healing_potion.svg",
+        "icon": "/icons/potions/healing_potion.webp",
         "description": "A soothing elixir that restores 50 hit points.",
         "type": "potion",
         "effect": {
@@ -110,7 +110,7 @@
     },
     {
         "name": "Rejuvenate Potion",
-        "icon": "/icons/potions/rejuvenate_potion.svg",
+        "icon": "/icons/potions/rejuvenate_potion.webp",
         "description": "A glowing yellow elixir that restores 100 stamina points.",
         "type": "potion",
         "effect": {
@@ -132,7 +132,7 @@
     },
     {
         "name": "Minor Rejuvenate Potion",
-        "icon": "/icons/potions/minor_rejuvenate_potion.svg",
+        "icon": "/icons/potions/minor_rejuvenate_potion.webp",
         "description": "A glowing yellow elixir that restores 25 stamina points.",
         "type": "potion",
         "effect": {
@@ -154,7 +154,7 @@
     },
     {
         "name": "Vigor Potion",
-        "icon": "/icons/potions/vigor_potion.svg",
+        "icon": "/icons/potions/vigor_potion.webp",
         "description": "A glowing orange elixir that restores 50 stamina and 50 health points.",
         "type": "potion",
         "effect": {
@@ -184,7 +184,7 @@
     },
     {
         "name": "Potion of Enlightenment",
-        "icon": "/icons/potions/enlightenment_potion.svg",
+        "icon": "/icons/potions/enlightenment_potion.webp",
         "description": "A shimmering dark green brew that restores 25 health and 25 mana points.",
         "type": "potion",
         "effect": {
@@ -260,7 +260,7 @@
     },
     {
         "name": "Elixir of Rage",
-        "icon": "/icons/potions/elixir_of_rage.svg",
+        "icon": "/icons/potions/elixir_of_rage.webp",
         "description": "A swirling red brew that smells of blood and sweat. For 60 seconds, STR and DEX are increased by 5.",
         "type": "potion",
         "effect": {
@@ -290,7 +290,7 @@
     },
     {
         "name": "Elixir of Enlightenment",
-        "icon": "/icons/potions/elixir_of_enlightenment.svg",
+        "icon": "/icons/potions/elixir_of_enlightenment.webp",
         "description": "A swirling blue brew that smells of ozone. For 60 seconds, INT and RES are increased by 5.",
         "type": "potion",
         "effect": {
@@ -320,7 +320,7 @@
     },
     {
         "name": "Elixir of Foritude",
-        "icon": "/icons/potions/elixir_of_foritude.svg",
+        "icon": "/icons/potions/elixir_of_foritude.webp",
         "description": "A swirling yellow brew that smells of damp earth and iron. For 60 seconds, VIT and RES are increased by 5.",
         "type": "potion",
         "effect": {
