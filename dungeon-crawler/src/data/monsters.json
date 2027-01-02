@@ -212,6 +212,59 @@
       }
     ]
   },
+  "crypt_mummy": {
+    "name": "Crypt Mummy",
+    "family": "undead",
+    "description": "A towering, hunched horror bound tightly in yellowed, fraying burial linen, with two glowing amber-red pinpricks peering from behind the cloth. Its cursed touch rots flesh to blackened ruin.",
+    "specialAttacks": [
+      {
+        "name": "mummyPlagueSlam",
+        "displayName": "Plague Slam",
+        "description": "Drives both bandaged fists downward in a crushing tomb slam, unleashing a choking burst of ancient plague.",
+        "aoe": false,
+        "damageMultiplier": 1.15,
+        "hits": 1
+      }
+    ],
+    "hp": 120,
+    "defence": 7,
+    "xp": 110,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/crypt-mummy/getting-hit.mp3",
+    "deathSound": "/monsters/crypt-mummy/death.mp3",
+    "aggroSound": "/monsters/crypt-mummy/aggro.mp3",
+    "stats": {
+      "strength": 14,
+      "dexterity": 13,
+      "vitality": 10,
+      "intelligence": 5,
+      "resilience": 6
+    },
+    "onHitEffects": [
+      {
+        "effectId": "poison",
+        "chance": 0.3
+      }
+    ],
+    "drops": [
+      {
+        "item": "Poison Vial",
+        "chance": 0.4
+      },
+      {
+        "item": "Travelling Cloak",
+        "chance": 0.05
+      },
+      {
+        "item": "Mana Berry",
+        "chance": 0.1
+      },
+      {
+        "item": "Life Berry",
+        "chance": 0.1
+      }
+    ]
+  },
   "crocodile_warrior": {
     "name": "Crocodile Warrior",
     "family": "aquatic",

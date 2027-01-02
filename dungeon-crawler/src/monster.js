@@ -1294,6 +1294,36 @@ _applyMultiAttacks('Goblin Warrior', [
   },
 ]);
 
+_applyMultiAttacks('Crypt Mummy', [
+  {
+    name: 'mummySlam',
+    glb: asset('/monsters/crypt-mummy/slam-attack.glb'),
+    sound: asset('/monsters/crypt-mummy/slam-attack.mp3'),
+    soundTimings: [0.32],
+    damageTimings: [0.40],
+    weight: 5,
+  },
+  {
+    name: 'mummyDoubleStrike',
+    glb: asset('/monsters/crypt-mummy/double-strike.glb'),
+    sound: asset('/monsters/crypt-mummy/double-strike.mp3'),
+    soundTimings: [0.20, 0.44],
+    damageTimings: [0.27, 0.51],
+    weight: 3,
+  },
+  {
+    name: 'mummyPlagueSlam',
+    glb: asset('/monsters/crypt-mummy/plague-slam.glb'),
+    sound: asset('/monsters/crypt-mummy/plague-slam.mp3'),
+    soundTimings: [0.43],
+    damageTimings: [0.55],
+    weight: 2,
+    damageMultiplier: 1.15,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'poison', chance: 0.65 }],
+  },
+]);
+
 _applyMultiAttacks('Goblin Cutthroat', [
   {
     name: 'cutthroatThrust',
