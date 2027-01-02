@@ -95,12 +95,15 @@ export const level1Monsters = [
     asset('/monsters/goblin-cutthroat/combat-idle.glb')),
 
   // Grand southern corridor (ice tile at row 46, col 15)
-  inst(D.iceman, 5, 46, 15,
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
-    asset('/monsters/iceMan-animation/iceman-attack.mp3'), 0.6, 0, 0, 1, null,
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+  inst(D.ice_troll, 5, 46, 15,
+    asset('/monsters/ice-troll/idle.glb'),
+    asset('/monsters/ice-troll/frost-smash.glb'),
+    asset('/monsters/ice-troll/frost-smash.mp3'), 0.68, 0, 0, 1, null,
+    asset('/monsters/ice-troll/dead.glb'),
+    asset('/monsters/ice-troll/getting-hit.glb'),
+    asset('/monsters/ice-troll/walking.glb'),
+    null,
+    asset('/monsters/ice-troll/combat-idle.glb')),
 
   // Two-Headed Ogre boss in the north-west room (rows 3–7, cols 3–7) — on patrol
   inst(D.two_headed_ogre, 21, 5, 5,

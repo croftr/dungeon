@@ -907,6 +907,36 @@ _applyMultiAttacks('IceMan', [
   },
 ]);
 
+_applyMultiAttacks('Ice Troll', [
+  {
+    name: 'frostSmash',
+    glb: asset('/monsters/ice-troll/frost-smash.glb'),
+    sound: asset('/monsters/ice-troll/frost-smash.mp3'),
+    soundTimings: [0.32],
+    damageTimings: [0.42],
+    weight: 4,
+  },
+  {
+    name: 'doubleFrostCombo',
+    glb: asset('/monsters/ice-troll/double-combo.glb'),
+    sound: asset('/monsters/ice-troll/double-combo.mp3'),
+    soundTimings: [0.18, 0.40],
+    damageTimings: [0.25, 0.47],
+    weight: 3,
+  },
+  {
+    name: 'glacierSlam',
+    glb: asset('/monsters/ice-troll/glacier-slam.glb'),
+    sound: asset('/monsters/ice-troll/glacier-slam.mp3'),
+    soundTimings: [0.44],
+    damageTimings: [0.55],
+    weight: 2,
+    specialAttack: true,       // hits all party members
+    damageType: 'ice',         // whole-hit ice — full damage routes through party ice resistance
+    specialOnHitEffects: [{ effectId: 'frozen', chance: 0.25 }],
+  },
+]);
+
 _applyMultiAttacks('TreeKin', [
   {
     name: 'swing',

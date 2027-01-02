@@ -54,22 +54,28 @@ export const level2Monsters = [
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
 
-  // Room B (rows 7-9, cols 19-24) — 2 Iceman (shifted from cols 9-14 to cols 19-24)
-  inst(D.iceman, 202, 8, 20,
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
-    asset('/monsters/iceMan-animation/iceman-attack.mp3'), 0.6, 0, 0, 2,
+  // Room B (rows 7-9, cols 19-24) — 2 Ice Trolls (shifted from cols 9-14 to cols 19-24)
+  inst(D.ice_troll, 202, 8, 20,
+    asset('/monsters/ice-troll/idle.glb'),
+    asset('/monsters/ice-troll/frost-smash.glb'),
+    asset('/monsters/ice-troll/frost-smash.mp3'), 0.68, 0, 0, 2,
     { bounds: { minRow: 7, maxRow: 9, minCol: 19, maxCol: 24 }, speed: 0.5, waitTime: 2.0 },
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+    asset('/monsters/ice-troll/dead.glb'),
+    asset('/monsters/ice-troll/getting-hit.glb'),
+    asset('/monsters/ice-troll/walking.glb'),
+    null,
+    asset('/monsters/ice-troll/combat-idle.glb')),
 
-  inst(D.iceman, 203, 8, 23,
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Double_Combo_Attack_withSkin.glb'),
-    asset('/monsters/iceMan-animation/iceman-attack.mp3'), 0.6, 0, 0, 2,
+  inst(D.ice_troll, 203, 8, 23,
+    asset('/monsters/ice-troll/idle.glb'),
+    asset('/monsters/ice-troll/frost-smash.glb'),
+    asset('/monsters/ice-troll/frost-smash.mp3'), 0.68, 0, 0, 2,
     { bounds: { minRow: 7, maxRow: 9, minCol: 19, maxCol: 24 }, speed: 0.5, waitTime: 2.0 },
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/iceMan-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+    asset('/monsters/ice-troll/dead.glb'),
+    asset('/monsters/ice-troll/getting-hit.glb'),
+    asset('/monsters/ice-troll/walking.glb'),
+    null,
+    asset('/monsters/ice-troll/combat-idle.glb')),
 
   // Crow Wizard + Summoned Crows now live in the on-demand Crow Realm
   // (src/levels/crow-realm/), entered via the mist portal. They are no longer

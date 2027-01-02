@@ -35,6 +35,7 @@ describe('corpse-types', () => {
         expect(resolveCorpseType(MONSTERS.demon_ogre)).toBe('demon');
 
         expect(resolveCorpseType(MONSTERS.iceman)).toBe('ice');
+        expect(resolveCorpseType(MONSTERS.ice_troll)).toBe('ice');
         expect(resolveCorpseType(MONSTERS.flame_spawn)).toBe('fire');
         expect(resolveCorpseType(MONSTERS.inferno_warlord)).toBe('fire');
         expect(resolveCorpseType(MONSTERS.iron_warden)).toBe('iron');

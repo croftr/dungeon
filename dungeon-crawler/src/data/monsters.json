@@ -447,6 +447,79 @@
       }
     ]
   },
+  "ice_troll": {
+    "name": "Ice Troll",
+    "family": "elemental",
+    "description": "A hulking elemental brute of living glacier and jagged permafrost, the Ice Troll stalks frozen halls swinging a shard of ancient ice. Its shattering frost slams send waves of killing cold across an entire party.",
+    "specialAttacks": [
+      {
+        "name": "glacierSlam",
+        "displayName": "Glacial Shatter",
+        "description": "Slams its glacial greatclub into the floor, unleashing an ice shockwave that damages and can freeze all party members.",
+        "aoe": true,
+        "damageType": "ice",
+        "hits": 1
+      }
+    ],
+    "handWeapon": {
+      "glb": "/monsters/ice-troll/ice-club.glb",
+      "bone": "RightHand",
+      "scale": 68,
+      "gripOffsetY": 0.62,
+      "position": [-4.5, 13.0, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
+    "hp": 200,
+    "defence": 8,
+    "damageReduction": 0.08,
+    "xp": 265,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/ice-troll/getting-hit.mp3",
+    "deathSound": "/monsters/ice-troll/death.mp3",
+    "aggroSound": "/monsters/ice-troll/aggro.mp3",
+    "stats": {
+      "strength": 10,
+      "dexterity": 8,
+      "vitality": 12,
+      "intelligence": 10,
+      "resilience": 10
+    },
+    "elementalDamage": {
+      "ice": 5
+    },
+    "elementalResistances": {
+      "ice": 150,
+      "fire": -50
+    },
+    "onHitEffects": [
+      {
+        "effectId": "frozen",
+        "chance": 0.4
+      }
+    ],
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 0.5
+      },
+      {
+        "item": "Mana Berry",
+        "chance": 0.15
+      },
+      {
+        "item": "Fermented Sugar",
+        "chance": 0.5
+      },
+      {
+        "item": "Iron Ore",
+        "chance": 0.3
+      },
+      {
+        "item": "Ice Staff",
+        "chance": 0.01
+      }
+    ]
+  },
   "treekin": {
     "name": "TreeKin",
     "family": "ancient",

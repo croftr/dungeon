@@ -140,6 +140,7 @@ export const CORPSE_TYPES = {
 const NAME_CORPSE_OVERRIDES = {
     'swamp monster': 'slime',
     'iceman': 'ice',
+    'ice troll': 'ice',
     'flame spawn': 'fire',
     'inferno warlord': 'fire',
     'iron warden': 'iron',
