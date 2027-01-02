@@ -1386,6 +1386,25 @@ _applyMultiAttacks('Puffball', [
   },
 ]);
 
+_applyMultiAttacks('Frost Puffball', [
+  {
+    name: 'frostPuff',
+    displayName: 'Frost Puff',
+    sound: asset('/monsters/frost-puffball/frost-puff.mp3'),
+    weight: 4,
+  },
+  {
+    name: 'iceCloud',
+    displayName: 'Frost Burst',
+    sound: asset('/monsters/frost-puffball/frost-burst.mp3'),
+    weight: 2,
+    damageMultiplier: 0.5,
+    specialAttack: true,
+    damageType: 'ice',
+    specialOnHitEffects: [{ effectId: 'frozen', chance: 0.25 }],
+  },
+]);
+
 _applyMultiAttacks('Ice Mushroom', [
   {
     name: 'sporeAttack',
@@ -2522,12 +2541,14 @@ function _loadMonster(m, scene) {
             const minY = (gBox && Number.isFinite(gBox.min.y)) ? gBox.min.y : 0;
             const height = Math.max(0.2, ((gBox && Number.isFinite(gBox.max.y)) ? gBox.max.y : 1.0) - minY);
             if (!m._puffballUniforms) {
+              const isIcePuff = m.puffballElement === 'ice';
               m._puffballUniforms = {
                 uPuffTime: { value: 0 },
                 uSwell: { value: 0 },
                 uHitFlinch: { value: 0 },
                 uMinY: { value: minY },
                 uHeight: { value: height },
+                uGlowColor: { value: isIcePuff ? new THREE.Color(0.18, 0.78, 1.0) : new THREE.Color(0.42, 0.74, 0.06) },
               };
             } else {
               const prevMax = m._puffballUniforms.uMinY.value + m._puffballUniforms.uHeight.value;
@@ -2545,6 +2566,7 @@ function _loadMonster(m, scene) {
                 shader.uniforms.uHitFlinch = uniforms.uHitFlinch;
                 shader.uniforms.uMinY = uniforms.uMinY;
                 shader.uniforms.uHeight = uniforms.uHeight;
+                shader.uniforms.uGlowColor = uniforms.uGlowColor;
                 shader.vertexShader = shader.vertexShader
                   .replace(
                     '#include <common>',
@@ -2594,15 +2616,16 @@ function _loadMonster(m, scene) {
                     '#include <common>',
                     `#include <common>
                     uniform float uSwell;
+                    uniform vec3 uGlowColor;
                     varying float vPuffCapMask;`
                   )
                   .replace(
                     '#include <emissivemap_fragment>',
                     `#include <emissivemap_fragment>
-                    totalEmissiveRadiance += vec3(0.42, 0.74, 0.06) * max(uSwell, 0.0) * vPuffCapMask * 0.70;`
+                    totalEmissiveRadiance += uGlowColor * max(uSwell, 0.0) * vPuffCapMask * 0.70;`
                   );
               };
-              mat.customProgramCacheKey = () => 'puffball-sporepod-v1';
+              mat.customProgramCacheKey = () => 'puffball-sporepod-v2';
               mat.needsUpdate = true;
             });
           }
@@ -5799,7 +5822,9 @@ export function triggerMonsterAttack(monsterId) {
       if (r <= 0) { chosen = a; break; }
     }
 
-    const isSporeBurst = chosen.name === 'poisonCloud';
+    const isIcePuff = m.puffballElement === 'ice';
+    const isSporeBurst = chosen.name === 'poisonCloud' || chosen.name === 'iceCloud';
+    const emitCloud = isIcePuff ? createIceCloud : createPoisonCloud;
 
     if (m.mesh) {
       m._procAttacking = true;
@@ -5853,11 +5878,16 @@ export function triggerMonsterAttack(monsterId) {
                 audio.playbackRate = 0.92 + Math.random() * 0.16;
                 audio.play().catch(e => console.warn('Audio play prevented:', e));
               }
-              // Emit toxic spore cloud right on burst
-              createPoisonCloud(m.mesh.position);
+              // Emit spore/frost cloud right on burst
+              emitCloud(m.mesh.position);
               if (isSporeBurst) {
-                createPoisonCloud(new THREE.Vector3(m.mesh.position.x, m.mesh.position.y + 0.35, m.mesh.position.z));
-                showMessage(`<b>${m.name}</b> swells and bursts a toxic cloud of spores!`, 2200);
+                emitCloud(new THREE.Vector3(m.mesh.position.x, m.mesh.position.y + 0.35, m.mesh.position.z));
+                showMessage(
+                  isIcePuff
+                    ? `<b>${m.name}</b> swells and bursts a freezing cloud of frost spores!`
+                    : `<b>${m.name}</b> swells and bursts a toxic cloud of spores!`,
+                  2200,
+                );
               }
             })
             .onUpdate(() => {
@@ -6861,7 +6891,9 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   } else if (!m.name.includes('Skeleton')) {
     const splatterScale = isCrit ? 0.72 : 0.45;
-    if (m.name.includes('Mushroom') || m.family === 'fungal') {
+    if (m.puffballElement === 'ice') {
+      createHitSpark(mesh.position);
+    } else if (m.name.includes('Mushroom') || m.family === 'fungal') {
       createGreenBloodSplatter(mesh.position, 0.45, splatterScale);
     } else {
       let yOffset;
@@ -6947,7 +6979,8 @@ function _playDeathAnimation(m) {
       m._puffballUniforms.uSwell.value = -0.35;
       m._puffballUniforms.uHitFlinch.value = 1.0;
     }
-    createPoisonCloud(mesh.position);
+    if (m.puffballElement === 'ice') createIceCloud(mesh.position);
+    else createPoisonCloud(mesh.position);
     const baseScale = m.scale ?? 0.58;
     const startY = mesh.position.y;
     const endY = Math.max(0.12, startY * 0.24);

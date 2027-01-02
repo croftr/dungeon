@@ -1324,6 +1324,69 @@
       }
     ]
   },
+  "frost_puffball": {
+    "name": "Frost Puffball",
+    "family": "fungal",
+    "corpseType": "ice_fungal",
+    "proceduralAnim": "puffball",
+    "puffballElement": "ice",
+    "description": "A plump, frost-rimed glacial spore-pod bobbing gently on a thick frozen stalk. It telegraphs a creaking inhale—swelling its icicle-fringed cap with crystalline pressure—before bursting a freezing cloud of frost spores across the party.",
+    "specialAttacks": [
+      {
+        "name": "iceCloud",
+        "displayName": "Frost Burst",
+        "description": "Telegraphs a deep inhale before bursting a freezing cloud of frost spores across the entire party, with a chance to freeze each member solid.",
+        "aoe": true,
+        "damageMultiplier": 0.5,
+        "hits": 1,
+        "onHitEffects": [
+          {
+            "effectId": "frozen",
+            "chance": 0.25
+          }
+        ]
+      }
+    ],
+    "hp": 240,
+    "defence": 4,
+    "xp": 140,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/frost-puffball/getting-hit.mp3",
+    "deathSound": "/monsters/frost-puffball/death.mp3",
+    "aggroSound": "/monsters/frost-puffball/aggro.mp3",
+    "stats": {
+      "strength": 10,
+      "dexterity": 15,
+      "vitality": 13,
+      "intelligence": 7,
+      "resilience": 8
+    },
+    "elementalDamage": {
+      "ice": 4
+    },
+    "elementalResistances": {
+      "fire": -50,
+      "ice": 150,
+      "lightning": 50,
+      "water": 50,
+      "holy": 50,
+      "dark": 50
+    },
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 0.6
+      },
+      {
+        "item": "Poison Vial",
+        "chance": 0.5
+      },
+      {
+        "item": "Ice Cap",
+        "chance": 0.2
+      }
+    ]
+  },
   "giant": {
     "name": "Giant",
     "family": "giant",

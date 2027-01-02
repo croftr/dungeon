@@ -81,39 +81,24 @@ export const level2Monsters = [
   // (src/levels/crow-realm/), entered via the mist portal. They are no longer
   // part of Level 2 so their assets aren't loaded until the party warps in.
 
-  // Ice Mushroom room — west of Room B, accessed via corridor through row 8 (cols 12-14, rows 7-9)
+  // Frost Puffball room — west of Room B, accessed via corridor through row 8 (cols 12-14, rows 7-9)
   // Shifted from col 3 to col 13
-  inst(D.ice_mushroom, 500, 7, 13,
-    asset('/monsters/ice-mushroom/idle.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.mp3'), 0.45, 0, 0, 2, null,
-    asset('/monsters/ice-mushroom/dead.glb'),
+  Object.assign(inst(D.frost_puffball, 500, 7, 13,
+    asset('/monsters/frost-puffball/idle.glb'),
     null,
-    asset('/monsters/ice-mushroom/walk.glb'),
-    null,
-    asset('/monsters/ice-mushroom/combat-idle.glb')),
+    asset('/monsters/frost-puffball/frost-puff.mp3'), 0.58, 0, 0, 2), { offsetY: 0.55 }),
 
-  inst(D.ice_mushroom, 501, 9, 13,
-    asset('/monsters/ice-mushroom/idle.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.mp3'), 0.45, 0, 0, 2, null,
-    asset('/monsters/ice-mushroom/dead.glb'),
+  Object.assign(inst(D.frost_puffball, 501, 9, 13,
+    asset('/monsters/frost-puffball/idle.glb'),
     null,
-    asset('/monsters/ice-mushroom/walk.glb'),
-    null,
-    asset('/monsters/ice-mushroom/combat-idle.glb')),
+    asset('/monsters/frost-puffball/frost-puff.mp3'), 0.58, 0, 0, 2), { offsetY: 0.55 }),
 
-  // Ice gauntlet reward room (cols 12-14, row 14) — guardian mushroom after crossing ice floor
+  // Ice gauntlet reward room (cols 12-14, row 14) — guardian Frost Puffball after crossing ice floor
   // Shifted from col 4 to col 14
-  inst(D.ice_mushroom, 502, 14, 14,
-    asset('/monsters/ice-mushroom/idle.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.glb'),
-    asset('/monsters/ice-mushroom/standard-attack.mp3'), 0.45, 0, 0, 2, null,
-    asset('/monsters/ice-mushroom/dead.glb'),
+  Object.assign(inst(D.frost_puffball, 502, 14, 14,
+    asset('/monsters/frost-puffball/idle.glb'),
     null,
-    asset('/monsters/ice-mushroom/walk.glb'),
-    null,
-    asset('/monsters/ice-mushroom/combat-idle.glb')),
+    asset('/monsters/frost-puffball/frost-puff.mp3'), 0.58, 0, 0, 2), { offsetY: 0.55 }),
 
   // Room C (rows 11-13, cols 15-21) — 2 Orc Warriors (shifted from cols 5-11 to cols 15-21)
   inst(D.orc_warrior, 204, 12, 16,
