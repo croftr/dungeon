@@ -7,6 +7,7 @@ import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, 
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
 import { registerMinimapMarker, clearMinimapMarkers } from './minimap-markers.js';
 import { showNpcSubtitle, showNpcSubtitleForAudio } from './npc-subtitle.js';
+import { showDramaticUnlock } from './dramatic-banner.js';
 import { getItemDef, ITEMS } from './items.js';
 import { party, drawPortrait, resurrectAll, partyGold, removeGold, addGold, refreshPartyCards, setHp, applyStatusEffect, showMemberDamage, flashPortraitHit, openTacticsModal } from './party.js';
 import { addLogEntry } from './battle-log.js';
@@ -23,7 +24,7 @@ import BARNABY_DATA from './data/barnaby.json';
 import WEAPONS_DATA from './data/items/weapons.json';
 import SHIELDS_DATA from './data/items/shields.json';
 import AMMO_DATA from './data/items/ammo.json';
-import { triggerMummyAmbush, monsters, hitMonster, healMonster, recordLightningFloorSpawn, isBossKilled } from './monster.js';
+import { triggerMummyAmbush, monsters, hitMonster, healMonster, recordLightningFloorSpawn, isBossKilled, isMonsterSlain } from './monster.js';
 import {
     clearBossGateEffects,
     registerBossGateLight,
@@ -56,7 +57,7 @@ import { populateLevelWallDressing } from './wall-dressing.js';
 import { populateLevelSurfaceDressing } from './surface-dressing.js';
 import { FLAME_ZONE_ARRIVAL } from './levels/flame-zone/map.js';
 import { ICE_ZONE_ARRIVAL } from './levels/ice-zone/map.js';
-import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel, setQuestStageHooks, isQuestModalOpen } from './quest.js';
+import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel, setQuestStageHooks, isQuestModalOpen, isQuestCompleted } from './quest.js';
 import { saveToAutoSlot } from './save.js';
 import { clearObjectAmbientFx, registerCauldronSmoke } from './ambient-fx.js';
 
@@ -583,6 +584,57 @@ export function triggerNpcGesture(npcId) {
     return fn ? !!fn() : false;
 }
 
+// Ephemeral visual handles for Level 0 crafting stations (restored via quests).
+let _alchemyStation = null;
+let _forgeStation = null;
+
+function _captureStationMaterials(model, origMap) {
+    model.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach(mat => {
+            if (!origMap.has(mat)) {
+                origMap.set(mat, {
+                    color: mat.color ? mat.color.clone() : null,
+                    emissiveIntensity: typeof mat.emissiveIntensity === 'number' ? mat.emissiveIntensity : null,
+                });
+            }
+        });
+    });
+}
+
+function _applyStationVisualState(station, unlocked) {
+    if (!station) return;
+    if (station.light) {
+        station.light.intensity = unlocked ? station.baseLightIntensity : 0;
+    }
+    if (station.action) {
+        station.action.paused = !unlocked;
+    }
+    for (const [mat, orig] of station.origMaterials.entries()) {
+        if (mat.color && orig.color) {
+            if (unlocked) {
+                mat.color.copy(orig.color);
+            } else {
+                mat.color.copy(orig.color).multiplyScalar(0.36);
+            }
+        }
+        if (typeof orig.emissiveIntensity === 'number') {
+            mat.emissiveIntensity = unlocked ? orig.emissiveIntensity : 0;
+        }
+    }
+}
+
+export function onQuestStationUnlocked(stationType) {
+    if (stationType === 'alchemy') {
+        _applyStationVisualState(_alchemyStation, true);
+        showDramaticUnlock('Alchemy Workshop Restored', 'The alembic glows with verdant energy. You may now brew potions.');
+    } else if (stationType === 'forge') {
+        _applyStationVisualState(_forgeStation, true);
+        showDramaticUnlock("Blacksmith's Forge Restored", 'The hearth roars back to life. You may now forge weapons and armour.');
+    }
+}
+
 let _spawnGeneration = 0;
 
 export function clearObjects(scene) {
@@ -607,6 +659,8 @@ export function clearObjects(scene) {
     }
     _shopGridCells.clear();
     _npcGestureTriggers.clear();
+    _alchemyStation = null;
+    _forgeStation = null;
     _statueGridCells.clear();
     _cobwebGridCells.clear();
     _chestCameraOffsets.clear();
@@ -1175,7 +1229,12 @@ function _hideTeleportMenu() {
 export function initObjects(scene, camera) {
     _camera = camera;
     scene.add(objectsGroup);
-    setQuestStageHooks({ setPlayerFrozen, triggerNpcGesture });
+    setQuestStageHooks({
+        setPlayerFrozen,
+        triggerNpcGesture,
+        isMonsterSlain,
+        onStationUnlocked: onQuestStationUnlocked,
+    });
 
     spawnObjectsForLevel();
 
@@ -1840,7 +1899,11 @@ export function initObjects(scene, camera) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
                 if (distRow <= 1 && distCol <= 1) {
-                    openAlchemyModal();
+                    if (!isQuestCompleted('alchemy-workshop-repair')) {
+                        showMessage("The Alchemy Workshop is cracked and cold. Speak to The Apothecary about restoring it.");
+                    } else {
+                        openAlchemyModal();
+                    }
                 } else {
                     showMessage("Stand by the workshop to use it.");
                 }
@@ -1950,7 +2013,11 @@ export function initObjects(scene, camera) {
                 const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
                 const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
                 if (distRow <= 1 && distCol <= 1) {
-                    openAnvilModal();
+                    if (!isQuestCompleted('blacksmith-forge-repair')) {
+                        showMessage("The Blacksmith's Forge is cold and lifeless. Speak to Barnaby about restoring it.");
+                    } else {
+                        openAnvilModal();
+                    }
                 } else {
                     showMessage("Stand by the forge to use it.");
                 }
@@ -5684,10 +5751,19 @@ function addEtherealEgg(scene, loader, col, row, rotY = 0, isActive = false, tar
 
 function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, interactive = true) {
     if (interactive) registerMinimapMarker({ type: 'alchemy', row, col });
+    const unlockedInitially = !interactive || isQuestCompleted('alchemy-workshop-repair');
     // Add alchemical glow synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(0x44ff44, 3, 4);
+    const light = new THREE.PointLight(0x44ff44, unlockedInitially ? 3 : 0, 4);
     light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
     scene.add(light);
+
+    const station = interactive ? {
+        light,
+        action: null,
+        baseLightIntensity: 3,
+        origMaterials: new Map(),
+    } : null;
+    if (station) _alchemyStation = station;
 
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/Alchemy_Workshop.glb'), (gltf) => {
@@ -5725,8 +5801,15 @@ function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offs
 
         if (gltf.animations && gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(model);
-            mixer.clipAction(gltf.animations[0]).play();
+            const action = mixer.clipAction(gltf.animations[0]);
+            action.play();
+            if (station) station.action = action;
             _mixers.push(mixer);
+        }
+
+        if (station) {
+            _captureStationMaterials(model, station.origMaterials);
+            _applyStationVisualState(station, isQuestCompleted('alchemy-workshop-repair'));
         }
 
         const _alchBlob = createBlobShadow(0.7);
@@ -6003,9 +6086,18 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
     registerMinimapMarker({ type: 'anvil', row, col });
 
     // Subtle warm forge ember glow — added synchronously to avoid mid-level shader recompiles
-    const forgeLight = new THREE.PointLight(0xff7722, 2.2, 4.5, 1.6);
+    const forgeUnlocked = isQuestCompleted('blacksmith-forge-repair');
+    const forgeLight = new THREE.PointLight(0xff7722, forgeUnlocked ? 2.2 : 0, 4.5, 1.6);
     forgeLight.position.set(col * CELL + offsetX, 1.15, row * CELL + offsetZ);
     scene.add(forgeLight);
+
+    const forgeStation = {
+        light: forgeLight,
+        action: null,
+        baseLightIntensity: 2.2,
+        origMaterials: new Map(),
+    };
+    _forgeStation = forgeStation;
 
     const _spawnGen = _spawnGeneration;
     loader.load(asset('/items/forge.glb'), (gltf) => {
@@ -6040,6 +6132,9 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
                 }
             }
         });
+
+        _captureStationMaterials(model, forgeStation.origMaterials);
+        _applyStationVisualState(forgeStation, isQuestCompleted('blacksmith-forge-repair'));
 
         const _anvilBlob = createBlobShadow(0.65);
         _anvilBlob.position.set(model.position.x, 0.015, model.position.z);

@@ -62,9 +62,10 @@ export function spawnLevel2Objects(ctx) {
         'Three Eyed Familiar',
     ], asset('/items/containers/dark-red-chest.glb'), true, -0.7);
 
-    // Room C (col 19, row 13)
+    // Room C (col 19, row 13) — early Level 2 Blacksmith's Forge repair item
     addChest(group, loader, 19, 13, Math.PI, 0.7, [
         'Life Orb',
+        'Runed Forge Bellows',
     ]);
 
     // Ice gauntlet reward chest (col 13, row 14)

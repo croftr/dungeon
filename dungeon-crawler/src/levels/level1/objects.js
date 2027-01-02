@@ -203,9 +203,10 @@ export function spawnLevel1Objects(ctx) {
         'Leather Belt', "Adventurer's Belt",
     ]);
 
-    // 6. West corridor side chamber (col 7, row 14)
+    // 6. West corridor side chamber (col 7, row 14) — pre-Ogre Alchemy Workshop repair item
     addChest(group, loader, 7, 14, 0, -0.7, [
         "Trapper's Manual",
+        'Verdant Alembic Core',
     ]);
 
     // 7. Central-South Big Room (Goblin Hideout/Den) — moved from West-mid chamber (col 7, row 27)

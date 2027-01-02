@@ -93,61 +93,51 @@
     ]
   },
   {
-    "id": "elixir-of-rage",
-    "name": "A Vial of Rage",
+    "id": "alchemy-workshop-repair",
+    "name": "Reignite the Alembic",
     "giver": "potion-merchant",
-    "text": "I'm clean out of Elixir of Rage — that swirling red brew that smells of blood and sweat. Bring me a single vial and there's thirty gold in it for you. Keep the elixir; it's the gesture I'm paying for.",
-    "audio": "/npcs/potion-merchant/elixir-of-rage-quest.mp3",
+    "text": "If you mean to survive that brute of an Ogre down in the first level, you'll need proper brews — not whatever dregs I have left on the shelf. The Alchemy Workshop in the east room has been dead since its distiller core cracked. Search the western chambers of Level 1 for a Verdant Alembic Core and bring it to me. Once it's fitted, the bench will be yours to brew upon.",
     "requiredItems": [
-      "Elixir of Rage"
+      "Verdant Alembic Core"
     ],
-    "keepRequiredItems": true,
-    "completionText": "Ah — that lovely red shimmer. You're a darling. Here's the thirty gold I promised. Hold onto the vial; you'll want it before I will.",
-    "completionAudio": "/npcs/potion-merchant/elixir-of-rage-complete.mp3",
+    "keepRequiredItems": false,
+    "unlockStation": "alchemy",
+    "completionText": "Still glowing... and not a hairline fracture on it. Stand back a moment while I seat the core. There — feel that warmth? The Alchemy Workshop is alive again. Brew wisely, seeker; the depths are unforgiving.",
     "completionRewards": [
       {
         "name": "Gold Coins",
         "quantity": 50
       },
-      "Life Berry"
-    ]
-  },
-  {
-    "id": "elixir-of-enlightenment",
-    "name": "A Vial of Enlightenment",
-    "giver": "potion-merchant",
-    "text": "Could you spare an Elixir of Enlightenment? The blue one — smells faintly of ozone. A customer paid in advance and I've nothing on the shelf. Thirty gold for the favour, and you keep the vial.",
-    "audio": "/npcs/potion-merchant/elixir-of-enlightenment-quest.mp3",
-    "requiredItems": [
-      "Elixir of Enlightenment"
-    ],
-    "keepRequiredItems": true,
-    "completionText": "Beautiful. That's the one. Thirty gold, as agreed — and the vial stays with you. You've saved me a very awkward conversation.",
-    "completionAudio": "/npcs/potion-merchant/elixir-of-enlightenment-complete.mp3",
-    "completionRewards": [
-      {
-        "name": "Gold Coins",
-        "quantity": 50
-      },
+      "Life Berry",
       "Mana Berry"
     ]
   },
   {
-    "id": "elixir-of-foritude",
-    "name": "A Vial of Foritude",
+    "id": "level1-critter-hunt",
+    "name": "The Burrowing Plague",
     "giver": "potion-merchant",
-    "text": "My last bottle of Elixir of Foritude — that swirling yellow brew — was taken by a clumsy oaf who knocked it right off the shelf. If you can bring me one, I'll see you right with fifty gold. You keep the elixir; I just need to know the stock is there.",
-    "requiredItems": [
-      "Elixir of Foritude"
+    "prerequisiteQuests": [
+      "alchemy-workshop-repair"
     ],
-    "keepRequiredItems": true,
-    "completionText": "That earthy, iron smell — yes, that's the one. Here's your fifty gold, as promised. Keep hold of it; your bones will thank you long before mine will.",
+    "text": "Once the Ogre falls, the vermin he kept at bay will spill out across the halls of Level 1 — eight distinct breeds of dungeon critters, all skittering after my rare herbs and roots. Hunt down all eight species before they ruin the floor's stores. If any slip down a burrow, return to Level 1 and flush them out again. Clear them all, and I'll know I can trust you with something far rarer.",
+    "requiredKills": [
+      { "id": 198, "level": 1, "name": "Rat", "image": "/monster-images/critters/rat.png" },
+      { "id": 197, "level": 1, "name": "Crypt Scarab", "image": "/monster-images/critters/crypt-scarab.png" },
+      { "id": 196, "level": 1, "name": "Cave Toad", "image": "/monster-images/critters/cave-toad.png" },
+      { "id": 195, "level": 1, "name": "Spiderling", "image": "/monster-images/critters/spiderling.png" },
+      { "id": 194, "level": 1, "name": "Cinder Salamander", "image": "/monster-images/critters/cinder-salamander.png" },
+      { "id": 193, "level": 1, "name": "Frost Mite", "image": "/monster-images/critters/frost-mite.png" },
+      { "id": 192, "level": 1, "name": "Dungeon Bat", "image": "/monster-images/critters/dungeon-bat.png" },
+      { "id": 191, "level": 1, "name": "Mushroom Sprite", "image": "/monster-images/critters/mushroom-sprite.png" }
+    ],
+    "completionText": "Every last one of them? Impressive — most adventurers can't even catch a Cinder Salamander before it dives into the stone. My herb stores are safe, and you've earned my trust. Take this coin and these berries; when you're ready for a real prize, ask me about the Oracle's Marrow.",
     "completionRewards": [
       {
         "name": "Gold Coins",
-        "quantity": 50
+        "quantity": 150
       },
-      "Congealed Slime"
+      "Life Berry",
+      "Mana Berry"
     ]
   },
   {
@@ -155,11 +145,9 @@
     "name": "The Oracle's Marrow",
     "giver": "potion-merchant",
     "prerequisiteQuests": [
-      "elixir-of-rage",
-      "elixir-of-enlightenment",
-      "elixir-of-foritude"
+      "level1-critter-hunt"
     ],
-    "text": "Bring me a single vial of Starlight Nectar. It is liquid radiance, gathered only on the solstice and rarer than a dragon’s heart-blood. I know its resting place, but my bones are too brittle for the climb.Take this key; it will recognize the lock and part the stone for you. But heed my warning: the Vault is the private larder of Kargen the Cloud-Walker. He is a giant of the ancient peaks, and he has a short temper for thieves.",
+    "text": "Bring me a single vial of Starlight Nectar. It is liquid radiance, gathered only on the solstice and rarer than a dragon’s heart-blood. I know its resting place, but my bones are too brittle for the climb. Take this key; it will recognize the lock and part the stone for you. But heed my warning: the Vault is the private larder of Kargen the Cloud-Walker. He is a giant of the ancient peaks, and he has a short temper for thieves.",
     "audio": "/npcs/potion-merchant/necter-quest.mp3",
     "video": true,
     "rewardItems": [
@@ -176,18 +164,23 @@
     ]
   },
   {
-    "id": "life-essence",
-    "name": "Life Essents",
+    "id": "blacksmith-forge-repair",
+    "name": "Kindle the Forge",
     "giver": "monster-npc",
-    "text": "See that glow in your pack? That’s Life Essence. When you slay the monsters down there, their vital energy crystallizes. It’s the most versatile material in the world if you know how to handle it. Bring it to my forge, and I can weave it into your gear to make it stronger, sharper, and tougher.In here, essence is the only currency that truly matters",
-    "audio": "/npcs/monster-npc/quest-start.mp3",
+    "text": "My Essentiary tracks every beast you fell, and my parchments hold the blueprints to weave their essence into steel — problem is, the Blacksmith's Forge in the east room is stone cold. Its hearth won't hold a flame without proper dwarven draft. Venture into the upper chambers of Level 2 and bring me a set of Runed Forge Bellows. Get those to me, and we'll have that anvil singing again.",
     "requiredItems": [
-      "All essence"
+      "Runed Forge Bellows"
     ],
-    "keepRequiredItems": true,
-    "completionAudio": "/npcs/monster-npc/thank-you.mp3",
+    "keepRequiredItems": false,
+    "unlockStation": "forge",
+    "completionText": "Ha! Dwarven iron and intact ember runes — you've outdone yourself! Let me strap these onto the hearth... there she roars! The Blacksmith's Forge is yours to use whenever you're ready to turn monster essence into masterwork gear.",
     "completionRewards": [
-      "Unknown"
+      {
+        "name": "Gold Coins",
+        "quantity": 100
+      },
+      "Life Essence",
+      "Life Essence"
     ]
   }
 ]

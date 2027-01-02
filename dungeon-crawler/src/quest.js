@@ -48,9 +48,17 @@ function _getNpcProfile(npcId, quest = null) {
 // Ephemeral hooks registered by objects.js at init time (avoids circular ESM imports)
 let _npcGestureTrigger = null;
 let _setPlayerFrozenHook = null;
-export function setQuestStageHooks({ triggerNpcGesture, setPlayerFrozen } = {}) {
+let _isMonsterSlainHook = null;
+let _onStationUnlockedHook = null;
+export function setQuestStageHooks({ triggerNpcGesture, setPlayerFrozen, isMonsterSlain, onStationUnlocked } = {}) {
     if (typeof triggerNpcGesture === 'function') _npcGestureTrigger = triggerNpcGesture;
     if (typeof setPlayerFrozen === 'function') _setPlayerFrozenHook = setPlayerFrozen;
+    if (typeof isMonsterSlain === 'function') _isMonsterSlainHook = isMonsterSlain;
+    if (typeof onStationUnlocked === 'function') _onStationUnlockedHook = onStationUnlocked;
+}
+
+export function isQuestCompleted(questId) {
+    return _questLog[questId] === 'completed';
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -110,11 +118,36 @@ function _isQuestLocked(quest) {
 }
 
 function _checkQuestRequirements(quest) {
-    if (!quest.requiredItems || quest.requiredItems.length === 0) return true;
-    for (const reqItemName of quest.requiredItems) {
-        if (_countPartyItem(reqItemName) < 1) return false;
+    if (quest.requiredItems?.length) {
+        for (const reqItemName of quest.requiredItems) {
+            if (_countPartyItem(reqItemName) < 1) return false;
+        }
+    }
+    if (quest.requiredKills?.length) {
+        for (const target of quest.requiredKills) {
+            if (!_isMonsterSlainHook?.(target.level ?? 1, target.id)) return false;
+        }
     }
     return true;
+}
+
+export function onMonsterSlainForQuests(monster) {
+    if (!monster) return;
+    const mLevel = monster.level ?? 1;
+    for (const q of QUESTS) {
+        if (_questLog[q.id] !== 'accepted' || !q.requiredKills?.length) continue;
+        const matches = q.requiredKills.some(t => t.id === monster.id && (t.level ?? 1) === mLevel);
+        if (!matches) continue;
+
+        const slainCount = q.requiredKills.filter(t => _isMonsterSlainHook?.(t.level ?? 1, t.id)).length;
+        const total = q.requiredKills.length;
+        const profile = _getNpcProfile(q.giver, q);
+        if (slainCount >= total) {
+            showMessage(`${q.name}: All ${total}/${total} cleared! Return to ${profile.name}.`);
+        } else {
+            showMessage(`${q.name}: ${monster.name} slain (${slainCount}/${total}).`);
+        }
+    }
 }
 
 // ── Reward items ─────────────────────────────────────────────────────────────
@@ -360,18 +393,69 @@ function _startStageTypewriter(fullText, msPerChar = 28) {
 
 function _buildObjectiveChips(quest) {
     const frag = document.createDocumentFragment();
-    if (!quest.requiredItems?.length) return frag;
-
-    for (const reqItemName of quest.requiredItems) {
-        const have = _countPartyItem(reqItemName);
-        const met = have >= 1;
+    if (quest.requiredItems?.length) {
+        for (const reqItemName of quest.requiredItems) {
+            const have = _countPartyItem(reqItemName);
+            const met = have >= 1;
+            const chip = document.createElement('span');
+            chip.className = 'quest-obj-chip' + (met ? ' is-met' : '');
+            const keptTag = quest.keepRequiredItems ? ' (kept)' : '';
+            chip.textContent = `${met ? '✓' : '○'} ${reqItemName} (${Math.min(have, 1)}/1)${keptTag}`;
+            frag.appendChild(chip);
+        }
+    }
+    if (quest.requiredKills?.length) {
+        const slainCount = quest.requiredKills.filter(t => _isMonsterSlainHook?.(t.level ?? 1, t.id)).length;
+        const total = quest.requiredKills.length;
+        const met = slainCount >= total;
         const chip = document.createElement('span');
         chip.className = 'quest-obj-chip' + (met ? ' is-met' : '');
-        const keptTag = quest.keepRequiredItems ? ' (kept)' : '';
-        chip.textContent = `${met ? '✓' : '○'} ${reqItemName} (${Math.min(have, 1)}/1)${keptTag}`;
+        chip.textContent = `${met ? '✓' : '○'} Critters Slain (${slainCount}/${total})`;
         frag.appendChild(chip);
     }
     return frag;
+}
+
+function _buildKillChecklistGrid(quest, { compact = false } = {}) {
+    if (!quest.requiredKills?.length) return null;
+    const grid = document.createElement('div');
+    grid.className = compact ? 'quest-kill-grid quest-kill-grid-compact' : 'quest-kill-grid';
+
+    for (const target of quest.requiredKills) {
+        const slain = !!_isMonsterSlainHook?.(target.level ?? 1, target.id);
+        const card = document.createElement('div');
+        card.className = 'quest-kill-card' + (slain ? ' is-slain' : ' is-alive');
+        card.title = `${target.name} — ${slain ? 'Slain' : 'Still Alive'}`;
+
+        const thumbWrap = document.createElement('div');
+        thumbWrap.className = 'quest-kill-thumb';
+        if (target.image) {
+            const img = document.createElement('img');
+            img.src = asset(target.image);
+            img.alt = target.name;
+            thumbWrap.appendChild(img);
+        }
+        const badge = document.createElement('span');
+        badge.className = 'quest-kill-badge';
+        badge.textContent = slain ? '✓' : '•';
+        thumbWrap.appendChild(badge);
+        card.appendChild(thumbWrap);
+
+        const info = document.createElement('div');
+        info.className = 'quest-kill-info';
+        const nameEl = document.createElement('span');
+        nameEl.className = 'quest-kill-name';
+        nameEl.textContent = target.name;
+        const stateEl = document.createElement('span');
+        stateEl.className = 'quest-kill-state';
+        stateEl.textContent = slain ? 'Slain' : 'Alive';
+        info.appendChild(nameEl);
+        info.appendChild(stateEl);
+        card.appendChild(info);
+
+        grid.appendChild(card);
+    }
+    return grid;
 }
 
 function _buildRewardChips(rewardsList) {
@@ -556,7 +640,7 @@ export function openQuestStage(quest, {
 
     if (objContainer) {
         objContainer.innerHTML = '';
-        if (quest.requiredItems?.length || quest.objectiveText) {
+        if (quest.requiredItems?.length || quest.requiredKills?.length || quest.objectiveText) {
             const sec = document.createElement('div');
             sec.className = 'quest-meta-section';
             const lbl = document.createElement('div');
@@ -574,6 +658,11 @@ export function openQuestStage(quest, {
             }
             listWrap.appendChild(_buildObjectiveChips(quest));
             sec.appendChild(listWrap);
+
+            if (quest.requiredKills?.length) {
+                const killGrid = _buildKillChecklistGrid(quest, { compact: true });
+                if (killGrid) sec.appendChild(killGrid);
+            }
             objContainer.appendChild(sec);
         }
     }
@@ -682,8 +771,11 @@ function _completeQuest(quest, returnCtx = null) {
         }
     }
 
-    // 2. Set status
+    // 2. Set status & unlock any tied hub crafting station
     _questLog[quest.id] = 'completed';
+    if (quest.unlockStation) {
+        _onStationUnlockedHook?.(quest.unlockStation);
+    }
 
     // 3. Close legacy quest dialog if open
     _closeQuestDialog();
@@ -823,11 +915,16 @@ export function openQuestLogModal() {
                 }
                 entry.appendChild(head);
 
-                if (q.requiredItems?.length) {
+                if (q.requiredItems?.length || q.requiredKills?.length) {
                     const objWrap = document.createElement('div');
                     objWrap.className = 'quest-log-entry-objectives';
                     objWrap.appendChild(_buildObjectiveChips(q));
                     entry.appendChild(objWrap);
+                }
+
+                if (q.requiredKills?.length) {
+                    const killGrid = _buildKillChecklistGrid(q, { compact: false });
+                    if (killGrid) entry.appendChild(killGrid);
                 }
 
                 const text = document.createElement('div');

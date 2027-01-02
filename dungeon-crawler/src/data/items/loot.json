@@ -59,6 +59,24 @@
         "sellable": true
     },
     {
+        "name": "Verdant Alembic Core",
+        "slot": "loot",
+        "icon": "/icons/ingredients/verdant_alembic_core.png",
+        "description": "An intact emerald-green alchemical distiller core coiled in brass. The Apothecary needs this to restore the Alchemy Workshop.",
+        "value": 0,
+        "weight": 0.5,
+        "sellable": false
+    },
+    {
+        "name": "Runed Forge Bellows",
+        "slot": "loot",
+        "icon": "/icons/ingredients/runed_forge_bellows.png",
+        "description": "Heavy dwarven bellows etched with ember runes. Barnaby needs these to rekindle the Blacksmith's Forge.",
+        "value": 0,
+        "weight": 1.0,
+        "sellable": false
+    },
+    {
         "name": "Bronze Key",
         "slot": "loot",
         "icon": "/icons/key/bronze_key.webp",

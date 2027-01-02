@@ -29,6 +29,7 @@ import { getItemDef } from './items.js';
 import RINGS_DATA from './data/items/rings.json';
 import NECK_DATA from './data/items/neck.json';
 import { spawnDroppedItem, isShopAt, isStatueAt, isCobwebAt, spawnCorpse, spawnCritterCorpse, checkTrapForMonster, onBossKilled } from './objects.js';
+import { onMonsterSlainForQuests } from './quest.js';
 import { resolveCorpseType } from './corpse-types.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
 import { dungeonMap } from './map.js';
@@ -170,6 +171,11 @@ function _bossKey(m) {
 
 export function isBossKilled(level, id) {
   return _collections.killedBosses.has(`${level}:${id}`);
+}
+
+export function isMonsterSlain(level, id) {
+  const m = monsters.find(mon => mon.id === id && (mon.level ?? 1) === level);
+  return !!m && !m.alive && !m.escaped;
 }
 
 /** Returns the id of the monster currently targeted by Hunter's Eye, or null. */
@@ -2783,6 +2789,16 @@ export function loadMonstersForLevel(scene, level) {
   monsters.forEach((m) => {
     if ((m.level ?? 1) !== level) return;
     if (!isCritterUnlocked(m)) return;
+    // Allow critters that escaped down a burrow to re-emerge when re-entering the level
+    // so critter-hunting quests can never softlock.
+    if (m.behavior === 'critter' && m.escaped) {
+      m.escaped = false;
+      m._escaping = false;
+      m.alive = true;
+      m.hp = m.hpMax;
+      m._escapeTimer = null;
+      m._fleeing = false;
+    }
     // Re-spawn corpse meshes for dead monsters that still hold loot. The
     // contents array is shared by reference, so any later loot/deposit edits
     // the same data the monster will be saved with.
@@ -4659,6 +4675,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
         spawnCritterCorpse(m.gridCol, m.gridRow, m.name, m.glbIdle, (m.scale ?? 0.22) * 0.9, () => {
           m.critterCorpse = false;
         });
+        onMonsterSlainForQuests(m);
         return;
       }
       if (isTreasureGoblinHit) {
