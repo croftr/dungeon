@@ -16,7 +16,13 @@ import {
   addDemonZoneAtmosphere,
   updateAmbientFx,
 } from './ambient-fx.js';
-import ELEMENT_FLOORS from './data/element-floors.json';
+import {
+  isElementFloorCell,
+  elementFloorCellId as _elementFloorCellId,
+  buildElementalFloors,
+  addRuntimeElementalFloorTile,
+  updateElementalFloors,
+} from './elemental-floors.js';
 
 // ─────────────────────────────────────────────
 //  MAP DATA  (0=floor, 1=wall, 2=start, 3=exit)
@@ -1093,32 +1099,8 @@ export function addCeilingHole(scene, row, col, { offsetX = 0, offsetZ = 0 } = {
   return holeGroup;
 }
 
-// ── Element floor registry ────────────────────────────────────────────────
-// Each entry in element-floors.json maps a cell id to a tinted overlay tile
-// that ticks elemental damage. To add a new one (e.g. acid, holy) just add a
-// JSON entry — the material is built here and the damage tick in main.js
-// loops over the same registry.
-const _elementFloorMatByCell = {};
-for (const [, def] of Object.entries(ELEMENT_FLOORS)) {
-  const tex = textureLoader.load(asset(def.texture));
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 16;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
-  // Soft radial alpha fade so the tile blends into surrounding floor instead
-  // of forming a hard square. Distance is measured from tile centre in UV space.
-  mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      [
-        '#include <map_fragment>',
-        'float efR = length(vMapUv - vec2(0.5));',
-        'float efMask = 1.0 - smoothstep(0.28, 0.5, efR);',
-        'diffuseColor.a *= efMask;',
-      ].join('\n')
-    );
-  };
-  _elementFloorMatByCell[def.cell] = mat;
-}
+// Element floor materials, neighbor-aware seamless blending, per-element FX,
+// and cluster underglow lights live in ./elemental-floors.js.
 
 const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
 wallGeo.setAttribute('uv1', wallGeo.attributes.uv);
@@ -1143,7 +1125,7 @@ export function isPassable(row, col) {
   if (cell === CELL_FLOOR || cell === CELL_START || cell === CELL_EXIT || cell === CELL_HOLE || cell === CELL_STAIRS_UP) return true;
   // Bridge is walkable; chasm is walkable too so the party can step off and fall.
   if (cell === CELL_BRIDGE || cell === CELL_CHASM) return true;
-  return _elementFloorMatByCell[cell] !== undefined;
+  return isElementFloorCell(cell);
 }
 
 export function cellToWorld(row, col) {
@@ -1159,10 +1141,7 @@ let currentMapMeshes = [];
  * registry's internal key.
  */
 export function elementFloorCellId(elementName) {
-  for (const [, def] of Object.entries(ELEMENT_FLOORS)) {
-    if (def.element === elementName) return def.cell;
-  }
-  return null;
+  return _elementFloorCellId(elementName);
 }
 
 /**
@@ -1186,14 +1165,10 @@ export function spawnElementFloorAt(scene, row, col, cellId) {
   if (existing === cellId) return true; // already mutated this session
   // Only convert ordinary floor tiles (avoid stomping start/exit/holes/walls)
   if (existing !== CELL_FLOOR) return false;
-  const mat = _elementFloorMatByCell[cellId];
-  if (!mat) return false;
+  if (!isElementFloorCell(cellId)) return false;
   dungeonMap[row][col] = cellId;
-  const tile = new THREE.Mesh(tileGeo, mat);
-  tile.rotation.set(-Math.PI / 2, 0, 0);
-  tile.position.set(col * CELL, 0.012, row * CELL);
-  scene.add(tile);
-  currentMapMeshes.push(tile);
+  const tile = addRuntimeElementalFloorTile(scene, dungeonMap, ROWS, COLS, row, col, cellId);
+  if (tile) currentMapMeshes.push(tile);
   return true;
 }
 
@@ -1336,13 +1311,6 @@ export function buildLevel(scene) {
           holeGroup.position.set(wx, 0, wz);
           scene.add(holeGroup); currentMapMeshes.push(holeGroup);
         }
-        const elemMat = _elementFloorMatByCell[cell];
-        if (elemMat) {
-          const tile = new THREE.Mesh(tileGeo, elemMat);
-          tile.rotation.set(-Math.PI / 2, 0, 0);
-          tile.position.set(wx, 0.012, wz);
-          scene.add(tile); currentMapMeshes.push(tile);
-        }
       }
     }
   }
@@ -1383,6 +1351,10 @@ export function buildLevel(scene) {
   scene.add(floorIM); currentMapMeshes.push(floorIM);
   scene.add(ceilIM); currentMapMeshes.push(ceilIM);
   _currentCeilIM = ceilIM;
+
+  // Seamless neighbor-blended elemental floors, per-element FX, and cluster underglow lights
+  const elemMeshes = buildElementalFloors(scene, dungeonMap, ROWS, COLS);
+  for (const m of elemMeshes) currentMapMeshes.push(m);
 
   // Sparse zone atmosphere for native map cells (lava embers & chasm bridge abyssal wisps)
   const lavaCells = [];
@@ -1714,6 +1686,7 @@ const WATER_DRIP_SOUND_MAX_DIST = CELL * 3.5;
 
 export function updateMapEffects(dt, camera = null) {
   updateAmbientFx(dt, camera);
+  updateElementalFloors(dt, camera);
   if (_ceilingSlimeDrips.length === 0) return;
   const step = Math.min(dt, 0.1);
 
