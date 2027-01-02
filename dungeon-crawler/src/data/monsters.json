@@ -395,6 +395,57 @@
       }
     ]
   },
+  "plague_zombie": {
+    "name": "Plague Zombie",
+    "family": "undead",
+    "description": "A bloated, rot-ridden corpse animated by dark necromancy. Swollen with glowing blight pustules and draped in grave-rags, it shambles forward with outstretched blackened claws, spreading virulent rot with every tearing swipe.",
+    "specialAttacks": [
+      {
+        "name": "putridSlam",
+        "displayName": "Putrid Slam",
+        "description": "Heaves both clawed fists overhead and brings them crashing down in a heavy necrotic slam guaranteed to inflict Rot.",
+        "aoe": false,
+        "damageMultiplier": 1.15,
+        "hits": 1,
+        "onHitEffects": [
+          {
+            "effectId": "rot",
+            "chance": 1
+          }
+        ]
+      }
+    ],
+    "hp": 200,
+    "defence": 1,
+    "xp": 120,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/plague-zombie/getting-hit.mp3",
+    "deathSound": "/monsters/plague-zombie/death.mp3",
+    "aggroSound": "/monsters/plague-zombie/aggro.mp3",
+    "stats": {
+      "strength": 14,
+      "dexterity": 4,
+      "vitality": 10,
+      "intelligence": 2,
+      "resilience": 8
+    },
+    "onHitEffects": [
+      {
+        "effectId": "rot",
+        "chance": 0.9
+      }
+    ],
+    "drops": [
+      {
+        "item": "Shawl",
+        "chance": 0.1
+      },
+      {
+        "item": "Fermented Sugar",
+        "chance": 0.2
+      }
+    ]
+  },
   "iceman": {
     "name": "IceMan",
     "family": "elemental",

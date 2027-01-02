@@ -1316,6 +1316,36 @@ _applyMultiAttacks('Goblin Cutthroat', [
   },
 ]);
 
+_applyMultiAttacks('Plague Zombie', [
+  {
+    name: 'plagueClawSwipe',
+    glb: asset('/monsters/plague-zombie/claw-swipe.glb'),
+    sound: asset('/monsters/plague-zombie/claw-swipe.mp3'),
+    soundTimings: [0.35],
+    damageTimings: [0.44],
+    weight: 5,
+  },
+  {
+    name: 'plagueDoubleCombo',
+    glb: asset('/monsters/plague-zombie/double-combo.glb'),
+    sound: asset('/monsters/plague-zombie/double-combo.mp3'),
+    soundTimings: [0.17, 0.41],
+    damageTimings: [0.25, 0.49],
+    weight: 3,
+  },
+  {
+    name: 'putridSlam',
+    glb: asset('/monsters/plague-zombie/putrid-slam.glb'),
+    sound: asset('/monsters/plague-zombie/putrid-slam.mp3'),
+    soundTimings: [0.36],
+    damageTimings: [0.55],
+    weight: 2,
+    damageMultiplier: 1.15,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'rot', chance: 1.0 }],
+  },
+]);
+
 _applyMultiAttacks('Mushroom', [
   {
     name: 'sporeAttack',
