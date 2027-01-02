@@ -3782,6 +3782,12 @@ label.mm-setting-label {
     0 0 10px rgba(175, 115, 28, 0.28);
 }
 
+/* Subtle grounding shadow so transparent item cutouts sit cleanly inside slots */
+.inv-cell img,
+.pd-slot .pd-item img {
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
+}
+
 /* Stack count badge — sits in the bottom-right of an inventory cell */
 
 .inv-count-badge {
