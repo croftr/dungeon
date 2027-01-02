@@ -16,12 +16,15 @@ const _puffball = (id, row, col) => Object.assign(
 
 export const level1Monsters = [
   // North passage (behind the portcullis at row 13, col 21)
-  inst(D.treekin, 0, 8, 21,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 1, null,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+  inst(D.briar_sprite, 0, 8, 21,
+    asset('/monsters/briar-sprite/idle.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.mp3'), 0.48, 0, 0, 1, null,
+    asset('/monsters/briar-sprite/dead.glb'),
+    asset('/monsters/briar-sprite/getting-hit.glb'),
+    asset('/monsters/briar-sprite/walking.glb'),
+    null,
+    asset('/monsters/briar-sprite/combat-idle.glb')),
 
   // West-north loop corridor
   inst(D.goblin_warrior, 1, 20, 12,
@@ -121,13 +124,16 @@ export const level1Monsters = [
     null,
     asset('/monsters/goblin-cutthroat/combat-idle.glb')),
 
-  // Treekin along the long north corridor toward the Sarcophagus chamber
-  inst(D.treekin, 61, 3, 28,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 1, null,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+  // Briar Sprite along the long north corridor toward the Sarcophagus chamber
+  inst(D.briar_sprite, 61, 3, 28,
+    asset('/monsters/briar-sprite/idle.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.mp3'), 0.48, 0, 0, 1, null,
+    asset('/monsters/briar-sprite/dead.glb'),
+    asset('/monsters/briar-sprite/getting-hit.glb'),
+    asset('/monsters/briar-sprite/walking.glb'),
+    null,
+    asset('/monsters/briar-sprite/combat-idle.glb')),
 
   // Two independent mummies wandering the small chest room south of the Sarcophagus
   // chamber (portcullis at (8, 37), chest at (10, 37)).

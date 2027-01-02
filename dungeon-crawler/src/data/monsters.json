@@ -571,15 +571,36 @@
       }
     ]
   },
-  "treekin": {
-    "name": "TreeKin",
+  "briar_sprite": {
+    "name": "Briar Sprite",
     "family": "ancient",
-    "description": "Ancient forest spirits drawn into bark and briar by centuries of corruption, TreeKin hurl nature's wrath at those who would defile their sacred groves. They speak only in creaking fury.",
+    "description": "A tiny, winged woodland horror woven from gnarled twigs and jagged briars. Fluttering through shadowed halls with a thorn-tipped stave, it lashes intruders with stinging brambles and ensnares whole parties in creeping forest curses.",
+    "specialAttacks": [
+      {
+        "name": "briarSnare",
+        "displayName": "Briar Snare",
+        "description": "Channels a burst of creeping forest magic that lashes all party members with thorny vines, with a 30% chance to slow each target.",
+        "aoe": true,
+        "statusEffect": "slow",
+        "statusChance": 0.30
+      }
+    ],
+    "handWeapon": {
+      "glb": "/monsters/briar-sprite/briar-stave.glb",
+      "bone": "RightHand",
+      "scale": 48,
+      "gripOffsetY": 0.38,
+      "position": [-2.5, 7.5, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
     "hp": 150,
     "defence": 9,
     "damageReduction": 0.08,
     "xp": 245,
     "attackSpeed": 1,
+    "physicalHitSound": "/monsters/briar-sprite/getting-hit.mp3",
+    "deathSound": "/monsters/briar-sprite/death.mp3",
+    "aggroSound": "/monsters/briar-sprite/aggro.mp3",
     "elementalResistances": {
       "fire": -50
     },
@@ -618,12 +639,12 @@
       {
         "name": "treemanAwakening",
         "displayName": "Awakening of the Woods",
-        "description": "Triggered once when HP drops below 50%. The Treeman channels the primal fury of the forest, dealing AoE damage to all party members and summoning two TreeKin allies.",
+        "description": "Triggered once when HP drops below 50%. The Treeman channels the primal fury of the forest, dealing AoE damage to all party members and summoning two Briar Sprite allies.",
         "aoe": true,
         "triggerCondition": "half_hp",
         "summons": [
           {
-            "monsterType": "treekin",
+            "monsterType": "briar_sprite",
             "count": 2
           }
         ]

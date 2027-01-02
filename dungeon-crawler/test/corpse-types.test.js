@@ -48,7 +48,7 @@ describe('corpse-types', () => {
         expect(resolveCorpseType(MONSTERS.aqua_man)).toBe('aquatic');
         expect(resolveCorpseType(MONSTERS.lizardMan)).toBe('aquatic');
 
-        expect(resolveCorpseType(MONSTERS.treekin)).toBe('ancient');
+        expect(resolveCorpseType(MONSTERS.briar_sprite)).toBe('ancient');
         expect(resolveCorpseType(MONSTERS.treeman)).toBe('ancient');
 
         expect(resolveCorpseType(MONSTERS.mushroom)).toBe('fungal');

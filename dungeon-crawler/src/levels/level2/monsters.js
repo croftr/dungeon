@@ -37,22 +37,28 @@ export const level2Monsters = [
 
   // ── NEW PRE-TREEMAN DUNGEON ───────────────────────────────────────────────
 
-  // Room A (rows 3-5, cols 13-18) — 2 Treekin (shifted from cols 3-8 to cols 13-18)
-  inst(D.treekin, 200, 3, 15,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 2,
+  // Room A (rows 3-5, cols 13-18) — 2 Briar Sprites (shifted from cols 3-8 to cols 13-18)
+  inst(D.briar_sprite, 200, 3, 15,
+    asset('/monsters/briar-sprite/idle.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.mp3'), 0.48, 0, 0, 2,
     { bounds: { minRow: 3, maxRow: 5, minCol: 13, maxCol: 18 }, speed: 0.5, waitTime: 2.0 },
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+    asset('/monsters/briar-sprite/dead.glb'),
+    asset('/monsters/briar-sprite/getting-hit.glb'),
+    asset('/monsters/briar-sprite/walking.glb'),
+    null,
+    asset('/monsters/briar-sprite/combat-idle.glb')),
 
-  inst(D.treekin, 201, 5, 16,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0, 2,
+  inst(D.briar_sprite, 201, 5, 16,
+    asset('/monsters/briar-sprite/idle.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.mp3'), 0.48, 0, 0, 2,
     { bounds: { minRow: 3, maxRow: 5, minCol: 13, maxCol: 18 }, speed: 0.5, waitTime: 2.0 },
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
+    asset('/monsters/briar-sprite/dead.glb'),
+    asset('/monsters/briar-sprite/getting-hit.glb'),
+    asset('/monsters/briar-sprite/walking.glb'),
+    null,
+    asset('/monsters/briar-sprite/combat-idle.glb')),
 
   // Room B (rows 7-9, cols 19-24) — 2 Ice Trolls (shifted from cols 9-14 to cols 19-24)
   inst(D.ice_troll, 202, 8, 20,

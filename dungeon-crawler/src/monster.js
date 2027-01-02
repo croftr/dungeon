@@ -937,22 +937,30 @@ _applyMultiAttacks('Ice Troll', [
   },
 ]);
 
-_applyMultiAttacks('TreeKin', [
+_applyMultiAttacks('Briar Sprite', [
   {
-    name: 'swing',
-    glb: asset('/monsters/treekin-animation/attack.glb'),
-    sound: asset('/monsters/treekin-animation/wood-hit.mp3'),
-    soundTimings: [0.4],
-    damageTimings: [0.4],
-    weight: 7,
+    name: 'thornSlash',
+    glb: asset('/monsters/briar-sprite/thorn-slash.glb'),
+    sound: asset('/monsters/briar-sprite/thorn-slash.mp3'),
+    soundTimings: [0.18],
+    damageTimings: [0.26],
+    weight: 5,
   },
   {
-    name: 'natureCast',
-    glb: asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    sound: asset('/monsters/treekin-animation/treeKin-attack.mp3'),
-    soundTimings: [0.5],
-    damageTimings: [0.5],
+    name: 'briarCombo',
+    glb: asset('/monsters/briar-sprite/briar-combo.glb'),
+    sound: asset('/monsters/briar-sprite/briar-combo.mp3'),
+    soundTimings: [0.16, 0.41],
+    damageTimings: [0.24, 0.49],
     weight: 3,
+  },
+  {
+    name: 'briarSnare',
+    glb: asset('/monsters/briar-sprite/briar-cast.glb'),
+    sound: asset('/monsters/briar-sprite/briar-cast.mp3'),
+    soundTimings: [0.56],
+    damageTimings: [0.66],
+    weight: 2,
     specialAttack: true, // hits all party members
     specialOnHitEffects: [{ effectId: 'slow', chance: 0.30 }],
   },
@@ -1755,22 +1763,25 @@ function _findTreekinSpawnCell(baseRow, baseCol, dr, dc) {
 }
 
 /**
- * Dynamically spawns a treekin next to the given monster during combat.
+ * Dynamically spawns a Briar Sprite next to the given monster during combat.
  * Used by the Treeman's "Awakening of the Woods" ability.
  */
 function _spawnTreekin(parentMonster, scene, offsetRow, offsetCol) {
   const pos = _findTreekinSpawnCell(parentMonster.gridRow, parentMonster.gridCol, offsetRow, offsetCol);
-  if (!pos) return; // no valid cell nearby — skip this treekin
+  if (!pos) return; // no valid cell nearby — skip this summon
   const { row, col } = pos;
   const id = _nextSummonId++;
 
-  const m = inst(D.treekin, id, row, col, // row/col already validated passable
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-    asset('/monsters/treekin-animation/treeKin-attack.mp3'), 0.45, 0, 0,
+  const m = inst(D.briar_sprite, id, row, col, // row/col already validated passable
+    asset('/monsters/briar-sprite/idle.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.glb'),
+    asset('/monsters/briar-sprite/thorn-slash.mp3'), 0.48, 0, 0,
     parentMonster.level ?? 2, null,
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/treekin-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'));
+    asset('/monsters/briar-sprite/dead.glb'),
+    asset('/monsters/briar-sprite/getting-hit.glb'),
+    asset('/monsters/briar-sprite/walking.glb'),
+    null,
+    asset('/monsters/briar-sprite/combat-idle.glb'));
 
   m.engaged = true;   // immediately hostile
   m.noDrops = true;   // summoned mid-fight — never drops anything
@@ -1778,23 +1789,31 @@ function _spawnTreekin(parentMonster, scene, offsetRow, offsetCol) {
   monsters.push(m);
   _loadMonster(m, scene);
 
-  // Apply treekin attack variants to the summoned monster
-  _applyMultiAttacks('TreeKin', [
+  // Apply Briar Sprite attack variants to the summoned monster
+  _applyMultiAttacks('Briar Sprite', [
     {
-      name: 'swing',
-      glb: asset('/monsters/treekin-animation/attack.glb'),
-      sound: asset('/monsters/treekin-animation/wood-hit.mp3'),
-      soundTimings: [0.4],
-      damageTimings: [0.4],
-      weight: 7,
+      name: 'thornSlash',
+      glb: asset('/monsters/briar-sprite/thorn-slash.glb'),
+      sound: asset('/monsters/briar-sprite/thorn-slash.mp3'),
+      soundTimings: [0.18],
+      damageTimings: [0.26],
+      weight: 5,
     },
     {
-      name: 'natureCast',
-      glb: asset('/monsters/treekin-animation/Meshy_AI_Animation_mage_soell_cast_withSkin.glb'),
-      sound: asset('/monsters/treekin-animation/treeKin-attack.mp3'),
-      soundTimings: [0.5],
-      damageTimings: [0.5],
+      name: 'briarCombo',
+      glb: asset('/monsters/briar-sprite/briar-combo.glb'),
+      sound: asset('/monsters/briar-sprite/briar-combo.mp3'),
+      soundTimings: [0.16, 0.41],
+      damageTimings: [0.24, 0.49],
       weight: 3,
+    },
+    {
+      name: 'briarSnare',
+      glb: asset('/monsters/briar-sprite/briar-cast.glb'),
+      sound: asset('/monsters/briar-sprite/briar-cast.mp3'),
+      soundTimings: [0.56],
+      damageTimings: [0.66],
+      weight: 2,
       specialAttack: true,
       specialOnHitEffects: [{ effectId: 'slow', chance: 0.30 }],
     },
@@ -6897,9 +6916,7 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
       createGreenBloodSplatter(mesh.position, 0.45, splatterScale);
     } else {
       let yOffset;
-      if (m.name.includes('Treekin')) {
-        yOffset = 0.05;
-      } else if (['Goblin', 'Demon Spawn', 'Zombie'].some(n => m.name.includes(n))) {
+      if (['Briar Sprite', 'Goblin', 'Demon Spawn', 'Zombie'].some(n => m.name.includes(n))) {
         yOffset = 0.45;
       } else if (['Mummy', 'Orc', 'Ghoul', 'Iceman'].some(n => m.name.includes(n))) {
         yOffset = 0.65;
