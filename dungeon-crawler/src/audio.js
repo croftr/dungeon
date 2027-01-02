@@ -921,11 +921,13 @@ export async function playCorpseSound(corpseType = 'bone') {
 }
 
 let currentMusicIndex = 0;
-// Ambient playlists keyed by level number. Level 1 rotates two tracks;
-// level 2+ have their own dedicated track(s).
+const BASE_AMBIENT_TRACK = asset('/sounds/back1.mp3');
+// Ambient playlists keyed by level number. Levels 0 and 1 share the subtle
+// cavernous base drone (with quiet breathing gaps between plays); level 2+
+// have their own dedicated track(s).
 const MUSIC_TRACKS_BY_LEVEL = {
-  0: [asset('/sounds/back1.mp3')],
-  1: [asset('/sounds/back1.mp3'), asset('/sounds/back2.mp3')],
+  0: [BASE_AMBIENT_TRACK],
+  1: [BASE_AMBIENT_TRACK],
   2: [asset('/sounds/backing/level-2-start.mp3')],
   3: [asset('/sounds/backing/minotaur-level.mp3')],
   4: [asset('/sounds/backing/level4.mp3')],
@@ -933,16 +935,29 @@ const MUSIC_TRACKS_BY_LEVEL = {
 
 // Per-track volume overrides — default for all tracks is 0.3
 const TRACK_VOLUME = {
+  [BASE_AMBIENT_TRACK]: 0.075,
   [asset('/sounds/backing/minotaur-level.mp3')]: 0.6,
   [asset('/sounds/backing/battle.mp3')]: 0.15,
   [asset('/sounds/backing/arena.mp3')]: 1.3,
 };
+
+// Optional low-pass roll-off (Hz) for base ambient beds so harsher mid/high
+// sweeps sit recessed behind footsteps, voices, and procedural cave SFX.
+const TRACK_LOWPASS_HZ = {
+  [BASE_AMBIENT_TRACK]: 1400,
+};
+
+// Quiet breathing pause (seconds) between plays of the base ambient bed.
+const BASE_AMBIENT_GAP_MIN_SEC = 35;
+const BASE_AMBIENT_GAP_MAX_SEC = 60;
+
 let _ambientLevel = 0;
 const BATTLE_TRACK = asset('/sounds/backing/battle.mp3');
 const ARENA_LEVEL = 99;
 
 let musicSource = null;
 let musicGainNode = null;
+let _ambientGapTimer = null;
 let _musicBaseGain = 0.3;
 let _musicDuckFactor = 1;
 let isCombatMusicPlaying = false;
@@ -953,8 +968,15 @@ let combatTimer = 0; // seconds
 // discards itself once its buffer resolves, preventing orphaned tracks.
 let _musicGen = 0;
 
+function _clearAmbientGapTimer() {
+  if (_ambientGapTimer !== null) {
+    clearTimeout(_ambientGapTimer);
+    _ambientGapTimer = null;
+  }
+}
+
 export async function startMusic() {
-  if (musicSource) return; // already playing
+  if (musicSource || _ambientGapTimer !== null) return; // already playing or in breathing gap
   _playNextTrack();
 }
 
@@ -2009,6 +2031,7 @@ let _currentTrackDuration = 0;
 let _currentTrackIsCombat = false;
 
 function _stopCurrent(fadeSec = 0.75) {
+  _clearAmbientGapTimer();
   if (!musicSource) return;
   const oldSource = musicSource;
   const oldGain = musicGainNode;
@@ -2104,26 +2127,55 @@ async function _playTrack(url, loop, gen) {
 
   const gainNode = ctx.createGain();
   _musicBaseGain = TRACK_VOLUME[url] ?? 0.3;
+  const isBaseAmbient = url === BASE_AMBIENT_TRACK;
   const now = ctx.currentTime;
-  const fadeInSec = 0.75;
+  const fadeInSec = isBaseAmbient ? 3.0 : 0.75;
   gainNode.gain.setValueAtTime(0.001, now);
   gainNode.gain.linearRampToValueAtTime(_musicBaseGain, now + fadeInSec);
 
-  source.connect(gainNode);
+  const lowpassHz = TRACK_LOWPASS_HZ[url];
+  if (lowpassHz && typeof ctx.createBiquadFilter === 'function') {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(lowpassHz, now);
+    filter.Q.value = 0.7;
+    source.connect(filter);
+    filter.connect(gainNode);
+  } else {
+    source.connect(gainNode);
+  }
   gainNode.connect(_getMusicBus());
 
   source.onended = () => {
     // Only advance to the next track if we are still the active generation
     if (gen !== _musicGen) return;
+    if (musicSource === source) {
+      musicSource = null;
+      musicGainNode = null;
+    }
     if (!isCombatMusicPlaying && !loop) {
       _trackResumeOffsets.delete(url);
       if (_zonePlaylist) {
         _zonePlaylistIndex = (_zonePlaylistIndex + 1) % _zonePlaylist.length;
-      } else {
-        const tracks = MUSIC_TRACKS_BY_LEVEL[_ambientLevel] ?? MUSIC_TRACKS_BY_LEVEL[1];
-        currentMusicIndex = (currentMusicIndex + 1) % tracks.length;
+        _playNextTrack();
+        return;
       }
-      _playNextTrack();
+      const tracks = MUSIC_TRACKS_BY_LEVEL[_ambientLevel] ?? MUSIC_TRACKS_BY_LEVEL[1];
+      currentMusicIndex = (currentMusicIndex + 1) % tracks.length;
+      if (isBaseAmbient && !_zoneTrack && !_zoneSilence) {
+        // Leave a quiet breathing gap so procedural cave SFX carry the room
+        // before the base drone gently swells back in.
+        const gapSec = BASE_AMBIENT_GAP_MIN_SEC
+          + Math.random() * (BASE_AMBIENT_GAP_MAX_SEC - BASE_AMBIENT_GAP_MIN_SEC);
+        _clearAmbientGapTimer();
+        _ambientGapTimer = setTimeout(() => {
+          _ambientGapTimer = null;
+          if (gen !== _musicGen) return;
+          _playNextTrack();
+        }, gapSec * 1000);
+      } else {
+        _playNextTrack();
+      }
     }
   };
 
@@ -2135,6 +2187,17 @@ async function _playTrack(url, loop, gen) {
     ? _trackResumeOffsets.get(url)
     : defaultOffset;
   const safeOffset = Math.min(resumeOffset, Math.max(0, buffer.duration - 0.5));
+
+  // Gently fade out the base ambient track before entering the quiet gap
+  if (isBaseAmbient && !loop) {
+    const remainingSec = buffer.duration - safeOffset;
+    const fadeOutSec = 3.0;
+    if (remainingSec > fadeInSec + fadeOutSec + 1.0) {
+      const endAt = now + delaySec + remainingSec;
+      gainNode.gain.setValueAtTime(_musicBaseGain, endAt - fadeOutSec);
+      gainNode.gain.linearRampToValueAtTime(0.0001, endAt);
+    }
+  }
 
   _currentTrackUrl = url;
   _currentTrackStartedAt = now + delaySec;
