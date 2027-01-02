@@ -33,8 +33,8 @@ export function spawnLevel0Objects(ctx) {
     // ── Starter Stash in the starter room ─────────────────────────────────────────────
     // Always starts empty; items the player adds/removes are persisted via
     // snapshotStarterStash / _persistedStarterStashItems (see objects.js).
-    // Dev builds only: 10,000 gold for testing (remove this line to start empty in dev too).
-    const starterStashItems = import.meta.env.DEV ? [{ name: 'Gold Coins', quantity: 10000 }] : [];
+    // Starter gold for testing (set to [] to start empty).
+    const starterStashItems = [{ name: 'Gold Coins', quantity: 10000 }];
     addChest(group, loader, 13.4, 10, Math.PI / 2, -0.1, starterStashItems, asset('/items/containers/stash.glb'), true, 0, 'Stash');
 
     // ── TEMPORARY TEST WARP BUTTON — east wall right beside Starter Stash ────
@@ -140,11 +140,8 @@ export function spawnLevel0Objects(ctx) {
     addDroppedTorch(group, loader, 22, 14, Math.PI, 0, 0.8);
     addAnvil(group, loader, 19, 7, 0, 0, -0.85, ['Life Essence', 'Life Essence']);
 
-    // ── Dev/test tools — only spawned in dev mode ─────────────────────────────
-    if (import.meta.env.DEV) {
-        // Training Console — next to the training dummy at (7, 23)
-        addTrainingConsole(group, loader, 22, 7, Math.PI);
-    }
+    // ── Training Console — next to the training dummy at (7, 23) ──────────────
+    addTrainingConsole(group, loader, 22, 7, Math.PI);
 
     // ── Stance NPC + shelf — only appear after completing the level 2 dialogue
     if (stanceNpcDeparted) {

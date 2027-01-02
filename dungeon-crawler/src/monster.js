@@ -1488,18 +1488,18 @@ _applyMultiAttacks('Summoned Skeleton', [
 _applyMultiAttacks('Crow Wizard', [
   {
     name: 'crowStrike',
-    glb: asset('/monsters/crow-wizard/standard-attack.glb'),
-    sound: asset('/monsters/crow-wizard/standard-attack.mp3'),
-    soundTimings: [0.4],
-    damageTimings: [0.4],
+    glb: asset('/monsters/corvid-wizard/standard-attack.glb'),
+    sound: asset('/monsters/corvid-wizard/standard-attack.mp3'),
+    soundTimings: [0.29],
+    damageTimings: [0.37],
     weight: 6,
   },
   {
     name: 'crowFireAoe',
-    glb: asset('/monsters/crow-wizard/aoe-spell.glb'),
-    sound: asset('/monsters/crow-wizard/special-attack.mp3'),
-    soundTimings: [0.5],
-    damageTimings: [0.5],
+    glb: asset('/monsters/corvid-wizard/aoe-spell.glb'),
+    sound: asset('/monsters/corvid-wizard/aoe-spell.mp3'),
+    soundTimings: [0.16],
+    damageTimings: [0.24],
     weight: 2,
     damageMultiplier: 0.5,
     specialAttack: true,
@@ -1507,10 +1507,10 @@ _applyMultiAttacks('Crow Wizard', [
   },
   {
     name: 'crowSpecial',
-    glb: asset('/monsters/crow-wizard/special-attack.glb'),
-    sound: asset('/monsters/crow-wizard/special-attack.mp3'),
-    soundTimings: [0.45],
-    damageTimings: [0.45],
+    glb: asset('/monsters/corvid-wizard/special-attack.glb'),
+    sound: asset('/monsters/corvid-wizard/special-attack.mp3'),
+    soundTimings: [0.16],
+    damageTimings: [0.23],
     weight: 2,
     specialAttackType: 'frontTwo',
     specialAttack: true,
@@ -1518,18 +1518,18 @@ _applyMultiAttacks('Crow Wizard', [
   },
   {
     name: 'crowCure',
-    glb: asset('/monsters/crow-wizard/cure-spell.glb'),
-    sound: asset('/monsters/crow-wizard/standard-attack.mp3'),
-    soundTimings: [0.5],
-    damageTimings: [0.5],
+    glb: asset('/monsters/corvid-wizard/cure-spell.glb'),
+    sound: asset('/monsters/corvid-wizard/standard-attack.mp3'),
+    soundTimings: [0.16],
+    damageTimings: [0.23],
     weight: 0,  // never picked randomly — pre-rolled via JSON castChance
   },
   {
     name: 'crowFlamingFloor',
-    glb: asset('/monsters/crow-wizard/flaming-floor.glb'),
-    sound: asset('/monsters/crow-wizard/special-attack.mp3'),
-    soundTimings: [0.5],
-    damageTimings: [0.5],
+    glb: asset('/monsters/corvid-wizard/flaming-floor.glb'),
+    sound: asset('/monsters/corvid-wizard/flaming-floor.mp3'),
+    soundTimings: [0.44],
+    damageTimings: [0.54],
     weight: 0,  // never picked randomly — pre-rolled via JSON castChance
     // Marked as a "special" so the damage-timing branch routes through the
     // status-attack path; with damageMultiplier 0 and no onHitEffects the
@@ -1609,40 +1609,32 @@ _applyMultiAttacks('Inferno Warlord', [
   },
 ]);
 
-// Summoned Crow — one basic attack, but it cycles through all four attack
-// animations (see the rotation special-case in triggerMonsterAttack) purely
-// for visual variety. All variants are identical plain melee hits.
+// Summoned Crow — corvid familiar that cycles through all three attack
+// animations (see the rotation special-case in triggerMonsterAttack).
 _applyMultiAttacks('Summoned Crow', [
   {
-    name: 'peck1',
-    glb: asset('/monsters/summoned-crow/attack1.glb'),
-    sound: asset('/monsters/summoned-crow/attack.mp3'),
-    soundTimings: [0.3],
-    damageTimings: [0.3],
+    name: 'familiarSlash',
+    glb: asset('/monsters/crow-familiar/attack1.glb'),
+    sound: asset('/monsters/crow-familiar/attack1.mp3'),
+    soundTimings: [0.30],
+    damageTimings: [0.38],
     weight: 1,
   },
   {
-    name: 'peck2',
-    glb: asset('/monsters/summoned-crow/attack2.glb'),
-    sound: asset('/monsters/summoned-crow/attack.mp3'),
-    soundTimings: [0.3],
-    damageTimings: [0.3],
+    name: 'familiarDoubleClaw',
+    glb: asset('/monsters/crow-familiar/attack2.glb'),
+    sound: asset('/monsters/crow-familiar/attack2.mp3'),
+    soundTimings: [0.16, 0.40],
+    damageTimings: [0.23, 0.47],
+    damageMultiplier: 0.5,
     weight: 1,
   },
   {
-    name: 'peck3',
-    glb: asset('/monsters/summoned-crow/attack3.glb'),
-    sound: asset('/monsters/summoned-crow/attack.mp3'),
-    soundTimings: [0.3],
-    damageTimings: [0.3],
-    weight: 1,
-  },
-  {
-    name: 'peck4',
-    glb: asset('/monsters/summoned-crow/attack4.glb'),
-    sound: asset('/monsters/summoned-crow/attack.mp3'),
-    soundTimings: [0.3],
-    damageTimings: [0.3],
+    name: 'familiarLunge',
+    glb: asset('/monsters/crow-familiar/attack3.glb'),
+    sound: asset('/monsters/crow-familiar/attack3.mp3'),
+    soundTimings: [0.31],
+    damageTimings: [0.40],
     weight: 1,
   },
 ]);

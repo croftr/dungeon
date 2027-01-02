@@ -48,18 +48,4 @@ const _classicOgre = inst(D.ogre, 12, 11, 21,
     asset('/monsters/ogre/Meshy_AI_Animation_Idle_03_withSkin.glb'),
     asset('/monsters/ogre/combat-idle.glb'));
 
-// Test spawn in Level 0 east room (right off the starter room) for evaluating
-// the new Crypt Mummy before replacing Level 1 mummies.
-const _cryptMummy = inst(D.crypt_mummy, 13, 10, 19,
-    asset('/monsters/crypt-mummy/idle.glb'),
-    asset('/monsters/crypt-mummy/slam-attack.glb'),
-    asset('/monsters/crypt-mummy/slam-attack.mp3'),
-    0.62, 0, 0, 0,
-    { bounds: { minRow: 9, maxRow: 12, minCol: 17, maxCol: 21 }, speed: 0.4, waitTime: 1.5 },
-    asset('/monsters/crypt-mummy/dead.glb'),
-    asset('/monsters/crypt-mummy/getting-hit.glb'),
-    asset('/monsters/crypt-mummy/walking.glb'),
-    null,
-    asset('/monsters/crypt-mummy/combat-idle.glb'));
-
-export const level0Monsters = [_dummy, _ironWarden, _classicOgre, _cryptMummy];
+export const level0Monsters = [_dummy, _ironWarden, _classicOgre];

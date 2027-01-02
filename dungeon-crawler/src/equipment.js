@@ -1097,12 +1097,14 @@ function renderModal(memberIndex) {
       const def = ELEMENTS[id];
       const value = elemResist[id] ?? 0;
       const pct = Math.round(value);
-      const row = document.createElement('div');
-      row.className = 'stat-row';
-      // Color the value when non-zero so the eye picks up active resistances/vulnerabilities.
-      const valueColor = pct > 0 ? def.color : (pct < 0 ? '#e84a1f' : '#5a4a30');
-      row.innerHTML = `<span class="stat-name" style="font-size: 0.85em; opacity: 0.85;"><span style="color:${def.color};">${def.symbol}</span> ${def.name}</span><span class="stat-value" style="font-size: 0.85em; color:${valueColor};">${pct}%</span>`;
-      elemEl.appendChild(row);
+      const chip = document.createElement('div');
+      chip.className = 'elem-res-chip'
+        + (pct > 0 ? ' elem-res-chip--pos' : (pct < 0 ? ' elem-res-chip--neg' : ''));
+      chip.title = `${def.name} Resistance: ${pct}%`;
+      const valueColor = pct > 0 ? def.color : (pct < 0 ? '#e84a1f' : '');
+      const valStyle = valueColor ? ` style="color:${valueColor};"` : '';
+      chip.innerHTML = `<span class="elem-res-label"><span class="elem-res-sym" style="color:${def.color};">${def.symbol}</span>${def.name}</span><span class="elem-res-val"${valStyle}>${pct}%</span>`;
+      elemEl.appendChild(chip);
     });
   }
 
@@ -1115,8 +1117,8 @@ function renderModal(memberIndex) {
       const def = STATUS_EFFECT_DEFS[effectId];
       const name = def?.name ?? effectId;
       const row = document.createElement('div');
-      row.className = 'stat-row';
-      row.innerHTML = `<span class="stat-name" style="font-size: 0.85em; opacity: 0.8;">Resist ${name}</span><span class="stat-value" style="font-size: 0.85em;">${Math.round(value * 100)}%</span>`;
+      row.className = 'status-res-pill';
+      row.innerHTML = `<span class="stat-name">Resist ${name}</span><span class="stat-value">${Math.round(value * 100)}%</span>`;
       resEl.appendChild(row);
     });
   }

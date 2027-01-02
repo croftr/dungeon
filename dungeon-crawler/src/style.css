@@ -3301,10 +3301,10 @@ label.mm-setting-label {
   height: 100%;
 }
 
-/* Three-column body: inventory | stats+skills | paperdoll */
+/* Three-column body: inventory | stats+vitals | paperdoll */
 #equip-body {
   display: grid;
-  grid-template-columns: 1fr 220px 1fr;
+  grid-template-columns: 1fr 240px 1fr;
   grid-template-rows: auto 1fr;
   overflow: hidden;
   flex: 1;
@@ -3651,38 +3651,66 @@ label.mm-setting-label {
 
 /* ── LEFT: Inventory ── */
 #equip-inventory {
-  border-right: 1px solid #2a2010;
+  border-right: 1px solid rgba(90, 66, 30, 0.42);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   min-height: 0;
 }
 
-/* ── MIDDLE: Stats + Skills ── */
+/* ── MIDDLE: Job Crest + Vitals + Stats + Resistances ── */
 #equip-charinfo {
-  border-right: 1px solid #2a2010;
+  border-right: 1px solid rgba(90, 66, 30, 0.42);
+  background: linear-gradient(180deg, rgba(16, 11, 6, 0.48) 0%, rgba(10, 7, 4, 0.32) 100%);
+  box-shadow: inset 1px 0 0 rgba(210, 168, 86, 0.05), inset -1px 0 0 rgba(0, 0, 0, 0.45);
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding-top: 16px;
+  padding: 10px 10px 12px;
+  gap: 8px;
 }
 
-/* Job title at top of center column */
+/* Job crest plaque at top of center column */
 #char-job-display {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   font-family: monospace;
   font-size: 13px;
-  letter-spacing: 3px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
   text-transform: uppercase;
-  color: #c8a84a;
-  padding: 4px 8px 12px;
-  text-shadow: 0 0 8px rgba(200, 168, 74, 0.35), 0 1px 2px rgba(0, 0, 0, 0.9);
-  border-bottom: 1px solid #2a2010;
-  margin-bottom: 12px;
+  color: #f0d482;
+  padding: 8px 10px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(196, 148, 60, 0.16) 0%, rgba(28, 19, 9, 0.72) 65%, rgba(12, 8, 4, 0.92) 100%);
+  border: 1px solid rgba(154, 116, 54, 0.48);
+  border-top-color: rgba(218, 174, 88, 0.55);
+  border-bottom-color: rgba(62, 44, 18, 0.85);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 145, 0.12),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.65),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 0 10px rgba(212, 168, 72, 0.4), 0 1px 2px rgba(0, 0, 0, 0.95);
   flex-shrink: 0;
+}
+
+#char-job-display::after {
+  content: '◆';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 7px;
+  line-height: 1;
+  color: #b89242;
+  background: #140e08;
+  padding: 0 5px;
+  text-shadow: 0 0 5px rgba(200, 160, 70, 0.5);
+  pointer-events: none;
 }
 
 #char-job-display:empty {
@@ -3690,12 +3718,16 @@ label.mm-setting-label {
 }
 
 .char-job-icon {
-  width: 28px;
-  height: 28px;
-  border: 1px solid #5a4520;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(200, 158, 78, 0.65);
+  outline: 1px solid rgba(0, 0, 0, 0.85);
   border-radius: 4px;
-  background: linear-gradient(145deg, #1e180c, #120e06);
-  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.6), 0 0 6px rgba(200, 168, 74, 0.2);
+  background: radial-gradient(circle at 35% 30%, #2b2010, #0e0a05);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 220, 140, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.75),
+    0 0 8px rgba(200, 160, 68, 0.25);
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -3704,14 +3736,127 @@ label.mm-setting-label {
   display: inline-block;
 }
 
+/* Recessed vitals tray (HP / MP / SP) */
+#char-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  background: rgba(6, 4, 2, 0.58);
+  border: 1px solid;
+  border-color: #090604 rgba(120, 90, 44, 0.35) rgba(120, 90, 44, 0.35) #090604;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.82),
+    0 1px 0 rgba(232, 195, 118, 0.07);
+  pointer-events: auto;
+  flex-shrink: 0;
+}
+
+#char-vitals .bar-track {
+  height: 16px;
+}
+
+
+/* Section micro-headers inside center column */
+.charinfo-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #8c7448;
+  padding: 2px 2px 1px;
+}
+
+.charinfo-subhead::before,
+.charinfo-subhead::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(160, 122, 58, 0.35), transparent);
+}
+
+.charinfo-subhead--resist {
+  margin-top: 4px;
+}
+
 #equip-charinfo>#char-stats {
   flex: 1;
   display: flex;
   flex-direction: column;
+  padding: 0;
+  gap: 5px;
 }
 
-#equip-charinfo>#char-stats>#elemental-resistances {
-  margin-top: auto;
+/* Recessed container for the 5 primary attributes */
+.char-attrs-box {
+  display: flex;
+  flex-direction: column;
+  background: rgba(6, 4, 2, 0.56);
+  border: 1px solid;
+  border-color: #090604 rgba(120, 90, 44, 0.34) rgba(120, 90, 44, 0.34) #090604;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(232, 195, 118, 0.06);
+  overflow: hidden;
+}
+
+.char-attrs-box .stat-row {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(90, 68, 34, 0.24);
+  border-radius: 0;
+  padding: 5px 9px;
+  transition: background 0.14s ease;
+}
+
+.char-attrs-box .stat-row:nth-child(even) {
+  background: rgba(255, 210, 130, 0.025);
+}
+
+.char-attrs-box .stat-row:last-child {
+  border-bottom: none;
+}
+
+.char-attrs-box .stat-row:hover {
+  background: rgba(200, 158, 78, 0.08);
+}
+
+/* Featured Defence callout bar */
+.stat-row--defence {
+  padding: 6px 9px;
+  background: linear-gradient(180deg, rgba(64, 46, 20, 0.55) 0%, rgba(24, 16, 7, 0.78) 100%);
+  border: 1px solid rgba(176, 136, 62, 0.5);
+  border-top-color: rgba(220, 178, 92, 0.55);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 145, 0.12),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.65),
+    0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.stat-row--defence .stat-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #e4c26e;
+  font-weight: 700;
+}
+
+.stat-def-icon {
+  width: 13px;
+  height: 13px;
+  color: #d8b25c;
+  flex-shrink: 0;
+}
+
+.stat-row--defence .stat-value {
+  color: #fff6dc;
+  font-size: 14px;
+  text-shadow: 0 0 8px rgba(232, 192, 100, 0.4);
 }
 
 #inventory-grid {
@@ -3886,16 +4031,101 @@ label.mm-setting-label {
   gap: 4px;
 }
 
-#elemental-resistances,
+#elemental-resistances {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 5px;
+  background: rgba(6, 4, 2, 0.56);
+  border: 1px solid;
+  border-color: #090604 rgba(120, 90, 44, 0.34) rgba(120, 90, 44, 0.34) #090604;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.82),
+    0 1px 0 rgba(232, 195, 118, 0.06);
+}
+
+.elem-res-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  background: rgba(18, 12, 7, 0.72);
+  border: 1px solid rgba(72, 54, 28, 0.38);
+  border-radius: 2px;
+  font-size: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.elem-res-chip--pos {
+  background: rgba(28, 20, 10, 0.85);
+  border-color: rgba(176, 136, 62, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 145, 0.08);
+}
+
+.elem-res-chip--neg {
+  background: rgba(46, 14, 10, 0.6);
+  border-color: rgba(210, 70, 40, 0.45);
+}
+
+.elem-res-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #8c7852;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.elem-res-sym {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.elem-res-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #5a4a30;
+  flex-shrink: 0;
+}
+
 #status-resistances {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   padding: 5px;
-  background: rgba(0, 0, 0, 0.25);
-  border: 1px solid #1e1508;
+  background: rgba(6, 4, 2, 0.52);
+  border: 1px solid;
+  border-color: #090604 rgba(120, 90, 44, 0.32) rgba(120, 90, 44, 0.32) #090604;
   border-radius: 3px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78);
+}
+
+#status-resistances:empty {
+  display: none;
+}
+
+.status-res-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 7px;
+  background: rgba(34, 24, 11, 0.65);
+  border: 1px solid rgba(154, 118, 56, 0.32);
+  border-radius: 2px;
+  font-size: 10px;
+}
+
+.status-res-pill .stat-name {
+  font-size: 10px;
+  color: #b49a68;
+}
+
+.status-res-pill .stat-value {
+  font-size: 11px;
+  color: #e6c674;
 }
 
 .stat-row {
@@ -3910,15 +4140,16 @@ label.mm-setting-label {
 
 .stat-name {
   font-size: 11px;
-  color: #8a7850;
-  letter-spacing: 1px;
+  color: #9e8a62;
+  letter-spacing: 0.9px;
   text-transform: uppercase;
 }
 
 .stat-value {
   font-size: 13px;
-  color: #c8a84a;
+  color: #e2c26c;
   font-weight: bold;
+  font-variant-numeric: tabular-nums;
   min-width: 24px;
   text-align: right;
 }
@@ -5637,10 +5868,12 @@ label.mm-setting-label {
 
 /* ── RIGHT: Paperdoll ── */
 #equip-paperdoll {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   overflow: visible;
+  background: radial-gradient(ellipse at 50% 48%, rgba(86, 62, 30, 0.14) 0%, rgba(12, 8, 4, 0) 68%);
 }
 
 #paperdoll-wrap {
@@ -5649,52 +5882,112 @@ label.mm-setting-label {
   margin: 14px auto 10px;
   /* height is driven by the SVG aspect ratio: viewBox 100×220 → 220% */
   overflow: visible;
+}
+
+/* Blend the glowing silhouette seamlessly into the dark parchment (eliminating the black box) */
+#paperdoll-wrap::before {
+  content: '';
+  position: absolute;
+  inset: -4px -10px;
   background-image: url("/images/inventory-bg.webp");
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  filter: sepia(0.32) saturate(0.85) brightness(0.95);
+  pointer-events: none;
+  z-index: 0;
 }
 
 #body-silhouette {
   display: block;
   width: 100%;
   height: auto;
-  /* Hide the inline SVG body shapes — paperdoll-wrap now uses inventory-bg.webp */
+  /* Hide the inline SVG body shapes — paperdoll-wrap::before renders inventory-bg.webp */
   fill: transparent;
   stroke: transparent;
   stroke-width: 0;
   opacity: 1;
 }
 
-/* All paperdoll slots */
+/* All paperdoll slots — recessed / indented leather-and-stone sockets */
 .pd-slot {
   position: absolute;
   width: 64px;
   height: 64px;
-  background: rgba(0, 0, 0, 0.7);
-  border: 1px solid #4a3a20;
+  background:
+    /* Subtle corner rivets inside the socket rim */
+    radial-gradient(circle 1.6px at 4px 4px, rgba(160, 114, 44, 0.42) 40%, transparent 70%),
+    radial-gradient(circle 1.6px at calc(100% - 4px) 4px, rgba(160, 114, 44, 0.42) 40%, transparent 70%),
+    radial-gradient(circle 1.6px at 4px calc(100% - 4px), rgba(160, 114, 44, 0.42) 40%, transparent 70%),
+    radial-gradient(circle 1.6px at calc(100% - 4px) calc(100% - 4px), rgba(160, 114, 44, 0.42) 40%, transparent 70%),
+    /* Deep recessed well gradient */
+    radial-gradient(ellipse at 50% 62%, rgba(28, 19, 10, 0.92) 0%, rgba(9, 6, 3, 0.97) 68%, rgba(3, 2, 1, 0.99) 100%);
+  border: 1px solid;
+  /* Dark top/left carved shadow wall, warm bottom/right catch-light lip */
+  border-color: #070402 rgba(138, 100, 46, 0.52) rgba(154, 114, 54, 0.58) #090503;
   border-radius: 3px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  box-shadow:
+    /* Deep recessed inner cast shadow from top-left rim */
+    inset 0 4px 10px rgba(0, 0, 0, 0.94),
+    inset 2px 2px 5px rgba(0, 0, 0, 0.84),
+    inset -1px -1px 0 rgba(205, 155, 74, 0.12),
+    /* Outer bottom-right bevel highlight so the slot reads as indented into the parchment */
+    0 1px 0 rgba(232, 192, 116, 0.15),
+    1px 1px 0 rgba(232, 192, 116, 0.08),
+    0 -1px 2px rgba(0, 0, 0, 0.65);
   /* Centre box on anchor point */
   transform: translate(-50%, -50%);
   cursor: default;
   user-select: none;
   overflow: hidden;
+  z-index: 1;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.pd-slot:hover {
+  border-color: #160d06 rgba(186, 140, 66, 0.72) rgba(200, 154, 74, 0.78) #1a1007;
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.88),
+    inset 0 0 8px rgba(190, 140, 56, 0.12),
+    0 1px 0 rgba(242, 206, 130, 0.22),
+    0 0 8px rgba(175, 122, 38, 0.18);
 }
 
 .pd-slot.occupied {
-  border-color: #7a5a28;
+  background:
+    radial-gradient(circle 1.8px at 4px 4px, rgba(195, 142, 54, 0.62) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at calc(100% - 4px) 4px, rgba(195, 142, 54, 0.62) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at 4px calc(100% - 4px), rgba(195, 142, 54, 0.62) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at calc(100% - 4px) calc(100% - 4px), rgba(195, 142, 54, 0.62) 40%, transparent 70%),
+    radial-gradient(ellipse at 45% 42%, rgba(56, 38, 16, 0.92) 0%, rgba(15, 10, 4, 0.97) 75%, rgba(6, 4, 2, 0.99) 100%);
+  border-color: #241609 rgba(162, 118, 52, 0.78) rgba(176, 130, 58, 0.82) #2a1a0b;
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.86),
+    inset 0 0 0 1px rgba(212, 160, 68, 0.14),
+    0 1px 0 rgba(242, 204, 126, 0.2),
+    0 0 6px rgba(145, 98, 28, 0.2);
   cursor: pointer;
 }
 
 .pd-slot.occupied:hover {
-  border-color: #b08040;
-  background: rgba(50, 35, 10, 0.75);
+  border-color: #4a3014 #c49240 #d4a24c #4a3014;
+  background:
+    radial-gradient(circle 1.8px at 4px 4px, rgba(225, 170, 72, 0.8) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at calc(100% - 4px) 4px, rgba(225, 170, 72, 0.8) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at 4px calc(100% - 4px), rgba(225, 170, 72, 0.8) 40%, transparent 70%),
+    radial-gradient(circle 1.8px at calc(100% - 4px) calc(100% - 4px), rgba(225, 170, 72, 0.8) 40%, transparent 70%),
+    radial-gradient(ellipse at 45% 42%, rgba(74, 50, 20, 0.94) 0%, rgba(20, 13, 6, 0.98) 78%);
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.78),
+    inset 0 0 0 1px rgba(235, 184, 86, 0.24),
+    0 0 12px rgba(196, 136, 40, 0.34);
 }
 
 /* ── Set-bonus glow: equipped piece is contributing to an active set ── */
@@ -5775,15 +6068,29 @@ label.mm-setting-label {
   font-style: italic;
 }
 
-/* Faint icon inside any slot that has one */
-#pd-hands .pd-hands-icon,
+/* Debossed / etched item-type emblem centered inside empty equipment slots */
 .pd-slot .pd-slot-icon {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.13;
+  top: 50%;
+  left: 50%;
+  width: 68%;
+  height: 68%;
+  transform: translate(-50%, -50%);
+  color: #c8a254;
+  opacity: 0.30;
+  filter: drop-shadow(0 1px 0 rgba(255, 224, 150, 0.12)) drop-shadow(0 -1px 1px rgba(0, 0, 0, 0.95));
   pointer-events: none;
+  transition: opacity 0.16s ease, color 0.16s ease;
+}
+
+.pd-slot:hover .pd-slot-icon {
+  opacity: 0.48;
+  color: #dfb968;
+}
+
+/* Hide the placeholder emblem once an item is equipped so it never clutters transparent item art */
+.pd-slot.occupied .pd-slot-icon {
+  opacity: 0;
 }
 
 /* Slot positions — top/left as % of paperdoll-wrap
@@ -5888,14 +6195,14 @@ label.mm-setting-label {
   top: 107%;
   left: 6%;
   transform: translate(-50%, -50%);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  border: 1px solid #7a6a3a;
-  background: rgba(40, 30, 10, 0.9);
-  color: #c8a84a;
+  border: 1px solid rgba(190, 148, 72, 0.75);
+  background: radial-gradient(circle at 35% 30%, rgba(72, 50, 20, 0.96), rgba(22, 14, 6, 0.98));
+  color: #e2be6c;
   font-family: monospace;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   padding: 0;
   cursor: pointer;
@@ -5903,6 +6210,9 @@ label.mm-setting-label {
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 224, 145, 0.18),
+    0 2px 5px rgba(0, 0, 0, 0.85);
   transition: all 0.15s ease;
 }
 

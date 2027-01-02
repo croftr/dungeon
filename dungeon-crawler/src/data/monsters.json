@@ -1828,13 +1828,24 @@
   "crow_wizard": {
     "name": "Crow Wizard",
     "family": "avian",
-    "description": "A sinister sorcerer wrapped in corvid flesh, the Crow Wizard commands fire and shadow with equal cruelty. Its cawing incantations carry the stench of old magic — and those who hear its shriek often find their courage deserting them entirely.",
+    "description": "A gaunt, towering sorcerer wrapped in a cloak of glossy indigo-black feathers, peering from behind a curved bone beak mask and gripping a crooked lantern-crowned staff. Its cawing incantations command fire and shadow with cruel precision.",
     "image": "/monster-images/crow-wizard.webp",
+    "handWeapon": {
+      "glb": "/monsters/corvid-wizard/staff.glb",
+      "bone": "RightHand",
+      "scale": 98.0,
+      "gripOffsetY": 0.12,
+      "position": [-3.0, 9.0, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
     "hp": 400,
     "defence": 16,
     "damageReduction": 0.10,
     "xp": 350,
     "attackSpeed": 2,
+    "physicalHitSound": "/monsters/corvid-wizard/getting-hit.mp3",
+    "deathSound": "/monsters/corvid-wizard/death.mp3",
+    "aggroSound": "/monsters/corvid-wizard/aggro.mp3",
     "stats": {
       "strength": 25,
       "dexterity": 25,
@@ -1923,11 +1934,14 @@
   "summoned_crow": {
     "name": "Summoned Crow",
     "family": "avian",
-    "description": "Lesser corvids conjured from shadow to harry intruders. Frail on their own, they descend in shrieking flocks — pecking and clawing until driven off. Little more than feathered fodder for their wizard masters.",
+    "description": "An impish corvid familiar conjured from shadow by the Crow Wizard. Clad in glossy indigo-black plumage and a cracked bone beak mask, it lunges with razor talons to harry intruders.",
     "hp": 100,
     "defence": 10,
     "xp": 50,
     "attackSpeed": 1,
+    "physicalHitSound": "/monsters/crow-familiar/getting-hit.mp3",
+    "deathSound": "/monsters/crow-familiar/death.mp3",
+    "aggroSound": "/monsters/crow-familiar/aggro.mp3",
     "stats": {
       "strength": 18,
       "dexterity": 20,

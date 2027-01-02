@@ -603,45 +603,12 @@
           </div>
         </section>
 
-        <!-- MIDDLE: Stats + Skills -->
+        <!-- MIDDLE: Job Crest + Vitals + Stats + Resistances -->
         <section id="equip-charinfo">
 
           <div id="char-job-display"></div>
 
-          <div id="char-stats">
-            <div class="stat-row">
-              <span class="stat-name">Strength</span>
-              <span class="stat-value" id="stat-strength"></span>
-            </div>
-            <div class="stat-row">
-              <span class="stat-name">Dexterity</span>
-              <span class="stat-value" id="stat-dexterity"></span>
-            </div>
-            <div class="stat-row">
-              <span class="stat-name">Vitality</span>
-              <span class="stat-value" id="stat-vitality"></span>
-            </div>
-            <div class="stat-row">
-              <span class="stat-name">Intelligence</span>
-              <span class="stat-value" id="stat-intelligence"></span>
-            </div>
-            <div class="stat-row">
-              <span class="stat-name">Resilience</span>
-              <span class="stat-value" id="stat-resilience"></span>
-            </div>
-            <div class="stat-row" style="margin-top: 5px; border-top: 1px solid #3a3020; padding-top: 5px;">
-              <span class="stat-name" style="color: #c8a84a;">Defence</span>
-              <span class="stat-value" id="stat-total-defence" style="color: #fff; font-weight: bold;">0</span>
-            </div>
-            <div id="elemental-resistances">
-              <!-- Re-populated dynamically by equipment.js -->
-            </div>
-            <div id="status-resistances">
-              <!-- Re-populated dynamically by equipment.js -->
-            </div>
-          </div>
-
-          <div class="bars" style="padding: 10px; border-bottom: 1px solid #2a2010; pointer-events: auto;">
+          <div id="char-vitals" class="bars">
             <div class="bar-row" id="equip-row-hp" style="cursor:help;">
               <div class="bar-track">
                 <div class="bar-fill bar-hp" id="equip-bar-hp"></div><span class="bar-value" id="equip-val-hp"></span>
@@ -659,6 +626,48 @@
             </div>
           </div>
 
+          <div id="char-stats">
+            <div class="charinfo-subhead">Attributes</div>
+            <div class="char-attrs-box">
+              <div class="stat-row">
+                <span class="stat-name">Strength</span>
+                <span class="stat-value" id="stat-strength"></span>
+              </div>
+              <div class="stat-row">
+                <span class="stat-name">Dexterity</span>
+                <span class="stat-value" id="stat-dexterity"></span>
+              </div>
+              <div class="stat-row">
+                <span class="stat-name">Vitality</span>
+                <span class="stat-value" id="stat-vitality"></span>
+              </div>
+              <div class="stat-row">
+                <span class="stat-name">Intelligence</span>
+                <span class="stat-value" id="stat-intelligence"></span>
+              </div>
+              <div class="stat-row">
+                <span class="stat-name">Resilience</span>
+                <span class="stat-value" id="stat-resilience"></span>
+              </div>
+            </div>
+            <div class="stat-row stat-row--defence">
+              <span class="stat-name">
+                <svg class="stat-def-icon" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="M8 1.5L2.5 3.6V7.7C2.5 11.1 4.9 13.7 8 14.8C11.1 13.7 13.5 11.1 13.5 7.7V3.6L8 1.5Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                  <path d="M8 3.6V12.6" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.65" />
+                </svg>
+                Defence
+              </span>
+              <span class="stat-value" id="stat-total-defence">0</span>
+            </div>
+            <div class="charinfo-subhead charinfo-subhead--resist">Resistances</div>
+            <div id="elemental-resistances">
+              <!-- Re-populated dynamically by equipment.js -->
+            </div>
+            <div id="status-resistances">
+              <!-- Re-populated dynamically by equipment.js -->
+            </div>
+          </div>
 
         </section>
 
@@ -693,202 +702,169 @@
             </svg>
 
             <!-- Equipment slot boxes overlaid on the silhouette -->
-            <div class="pd-slot" id="pd-head" data-slot="head">
-              <span class="pd-item"></span>
-            </div>
-            <!-- Left hand — below cloak, left side -->
-            <div class="pd-slot" id="pd-leftHand" data-slot="leftHand">
-              <!-- faint left-hand outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <g transform="translate(10,4)">
-                  <rect x="2" y="22" width="28" height="20" rx="4" />
-                  <rect x="5" y="6" width="6" height="18" rx="3" />
-                  <rect x="12" y="3" width="6" height="21" rx="3" />
-                  <rect x="19" y="5" width="6" height="19" rx="3" />
-                  <rect x="24" y="10" width="5" height="14" rx="2.5" />
-                  <rect x="0" y="20" width="5" height="13" rx="2.5" transform="rotate(-20 2.5 26)" />
-                </g>
+            <!-- Head — Greathelm emblem -->
+            <div class="pd-slot" id="pd-head" data-slot="head" title="Head">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M24 7C15.5 7 11 12.5 11 20.5V34.5L16.5 39H20.5V29.5H27.5V39H31.5L37 34.5V20.5C37 12.5 32.5 7 24 7Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M24 7V21.5" stroke="currentColor" stroke-width="1.3" stroke-opacity="0.7" />
+                <path d="M13 21.5H35" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                <path d="M15.5 25.5H21.5M26.5 25.5H32.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                <path d="M24 21.5V36" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <!-- Right hand — below neck, right side -->
-            <div class="pd-slot" id="pd-rightHand" data-slot="rightHand">
-              <!-- faint right-hand outline icon (mirrored) -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <g transform="translate(54,4) scale(-1,1)">
-                  <rect x="2" y="22" width="28" height="20" rx="4" />
-                  <rect x="5" y="6" width="6" height="18" rx="3" />
-                  <rect x="12" y="3" width="6" height="21" rx="3" />
-                  <rect x="19" y="5" width="6" height="19" rx="3" />
-                  <rect x="24" y="10" width="5" height="14" rx="2.5" />
-                  <rect x="0" y="20" width="5" height="13" rx="2.5" transform="rotate(-20 2.5 26)" />
-                </g>
+
+            <!-- Left hand (Primary Weapon) — Broadsword emblem -->
+            <div class="pd-slot" id="pd-leftHand" data-slot="leftHand" title="Left Hand (Primary)">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M37 9L34 16L21 29L18 26L31 13L37 9Z" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <line x1="21.5" y1="25.5" x2="32.5" y2="14.5" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.65" />
+                <path d="M14 23L25 34" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+                <path d="M18.5 29.5L12.5 35.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+                <circle cx="10.5" cy="37.5" r="2.4" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="1.5" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <!-- Cloak — top-left of silhouette -->
-            <div class="pd-slot" id="pd-cloak" data-slot="cloak">
-              <!-- faint cloak outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Hood -->
-                <path d="M24 6 Q32 2 40 6 Q38 14 32 16 Q26 14 24 6 Z" />
-                <!-- Left wing of cloak -->
-                <path d="M24 6 Q14 12 10 22 Q8 32 12 42 L28 38 Q26 28 28 20 Q30 16 32 16" />
-                <!-- Right wing of cloak -->
-                <path d="M40 6 Q50 12 54 22 Q56 32 52 42 L36 38 Q38 28 36 20 Q34 16 32 16" />
-                <!-- Clasp at neck -->
-                <circle cx="32" cy="17" r="2.5" />
+
+            <!-- Right hand (Off-Hand / Shield) — Heater Shield emblem -->
+            <div class="pd-slot" id="pd-rightHand" data-slot="rightHand" title="Right Hand (Off-Hand)">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M24 8L11 12.8V23.2C11 31.6 16.5 37.8 24 41C31.5 37.8 37 31.6 37 23.2V12.8L24 8Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M24 12.2L15 15.6V23C15 29.2 18.8 33.8 24 36.4C29.2 33.8 33 29.2 33 23V15.6L24 12.2Z" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.55" />
+                <line x1="24" y1="12.5" x2="24" y2="36" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
+                <line x1="15.5" y1="22.5" x2="32.5" y2="22.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <!-- Neck/pendant — top-right of silhouette -->
-            <div class="pd-slot" id="pd-neck" data-slot="neck">
-              <!-- faint pendant/necklace outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Chain arc across the neck -->
-                <path d="M16 10 Q32 18 48 10" />
-                <!-- Chain drops -->
-                <line x1="16" y1="10" x2="18" y2="24" />
-                <line x1="48" y1="10" x2="46" y2="24" />
-                <!-- Pendant bottom chain -->
-                <line x1="18" y1="24" x2="32" y2="32" />
-                <line x1="46" y1="24" x2="32" y2="32" />
-                <!-- Pendant gem (diamond shape) -->
-                <polygon points="32,30 37,35 32,42 27,35" />
-                <!-- Gem highlight -->
-                <line x1="32" y1="30" x2="35" y2="35" />
+
+            <!-- Cloak — Draped Hooded Mantle emblem -->
+            <div class="pd-slot" id="pd-cloak" data-slot="cloak" title="Cloak">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M18 14C18 9.8 20.7 7.5 24 7.5C27.3 7.5 30 9.8 30 14C30 16.5 27.8 18 24 18.5C20.2 18 18 16.5 18 14Z" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M18 15C13 17.5 10.5 22.5 9.5 31L12.5 39.5L19.5 37L21.5 24.5L24 20.5L26.5 24.5L28.5 37L35.5 39.5L38.5 31C37.5 22.5 35 17.5 30 15" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M16.5 21.5C15 26 14.5 31.5 15 36.5M31.5 21.5C33 26 33.5 31.5 33 36.5" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.55" stroke-linecap="round" />
+                <circle cx="24" cy="19.5" r="2.2" fill="currentColor" fill-opacity="0.35" stroke="currentColor" stroke-width="1.4" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-chest" data-slot="chest">
-              <span class="pd-item"></span>
-            </div>
-            <div class="pd-slot" id="pd-belt" data-slot="belt">
-              <!-- faint belt/buckle outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Belt strap across -->
-                <rect x="4" y="18" width="56" height="8" rx="3" />
-                <!-- Buckle frame -->
-                <rect x="24" y="14" width="16" height="16" rx="2" />
-                <!-- Buckle pin -->
-                <line x1="32" y1="14" x2="32" y2="30" />
-                <!-- Buckle bar -->
-                <line x1="24" y1="22" x2="40" y2="22" />
+
+            <!-- Neck — Ornate Gemmed Amulet emblem -->
+            <div class="pd-slot" id="pd-neck" data-slot="neck" title="Neck">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M13 11C13 20.5 18 26.5 24 26.5C30 26.5 35 20.5 35 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M16.5 11C17 18.2 20 23 24 23C28 23 31 18.2 31.5 11" stroke="currentColor" stroke-width="1" stroke-opacity="0.45" stroke-dasharray="2 2.5" stroke-linecap="round" />
+                <circle cx="24" cy="26.5" r="1.8" stroke="currentColor" stroke-width="1.4" />
+                <path d="M24 28.5L29.5 34.5L24 41L18.5 34.5L24 28.5Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M24 31L26.8 34.5L24 38.2L21.2 34.5L24 31Z" stroke="currentColor" stroke-width="1" stroke-opacity="0.6" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-hands" data-slot="hands">
-              <!-- faint two-hands outline icon -->
-              <svg class="pd-hands-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Left hand (palm facing viewer, fingers pointing up) -->
-                <g transform="translate(6,4)">
-                  <!-- palm -->
-                  <rect x="2" y="16" width="18" height="14" rx="3" />
-                  <!-- index finger -->
-                  <rect x="4" y="4" width="4" height="14" rx="2" />
-                  <!-- middle finger -->
-                  <rect x="9" y="2" width="4" height="16" rx="2" />
-                  <!-- ring finger -->
-                  <rect x="14" y="4" width="4" height="14" rx="2" />
-                  <!-- pinky -->
-                  <rect x="17" y="8" width="3" height="10" rx="1.5" />
-                  <!-- thumb -->
-                  <rect x="0" y="14" width="3" height="9" rx="1.5" transform="rotate(-18 1.5 18)" />
-                </g>
-                <!-- Right hand (mirrored) -->
-                <g transform="translate(58,4) scale(-1,1)">
-                  <!-- palm -->
-                  <rect x="2" y="16" width="18" height="14" rx="3" />
-                  <!-- index finger -->
-                  <rect x="4" y="4" width="4" height="14" rx="2" />
-                  <!-- middle finger -->
-                  <rect x="9" y="2" width="4" height="16" rx="2" />
-                  <!-- ring finger -->
-                  <rect x="14" y="4" width="4" height="14" rx="2" />
-                  <!-- pinky -->
-                  <rect x="17" y="8" width="3" height="10" rx="1.5" />
-                  <!-- thumb -->
-                  <rect x="0" y="14" width="3" height="9" rx="1.5" transform="rotate(-18 1.5 18)" />
-                </g>
+
+            <!-- Chest — Plate Cuirass emblem -->
+            <div class="pd-slot" id="pd-chest" data-slot="chest" title="Chest">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M16 10L10 13.5L12.5 21L16 19.5V35.5L24 39.5L32 35.5V19.5L35.5 21L38 13.5L32 10L28.5 12.5C26 14 22 14 19.5 12.5L16 10Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M24 14V38.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
+                <path d="M16.5 22.5C19.5 24 21.8 24.5 24 24.5C26.2 24.5 28.5 24 31.5 22.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
+                <path d="M16.5 31H31.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.6" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-ring1" data-slot="ring1">
-              <!-- faint ring outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Ring band — outer circle -->
-                <circle cx="32" cy="22" r="14" />
-                <!-- Ring band — inner circle (hole) -->
-                <circle cx="32" cy="22" r="8" />
-                <!-- Gem setting — small square on top -->
-                <rect x="27" y="5" width="10" height="8" rx="1.5" />
-                <!-- Gem facet lines -->
-                <line x1="32" y1="5" x2="32" y2="13" />
-                <line x1="27" y1="9" x2="37" y2="9" />
-                <!-- Side prongs -->
-                <line x1="27" y1="7" x2="25" y2="5" />
-                <line x1="37" y1="7" x2="39" y2="5" />
+
+            <!-- Belt — Forged War Belt emblem -->
+            <div class="pd-slot" id="pd-belt" data-slot="belt" title="Belt">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M6.5 20.5C13 18.8 35 18.8 41.5 20.5V27.5C35 29.2 13 29.2 6.5 27.5V20.5Z" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <rect x="18" y="16.5" width="12" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.7" />
+                <line x1="24" y1="17" x2="24" y2="31" stroke="currentColor" stroke-width="1.4" />
+                <line x1="24" y1="24" x2="30" y2="24" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <circle cx="12" cy="24" r="1.2" fill="currentColor" fill-opacity="0.7" />
+                <circle cx="36" cy="24" r="1.2" fill="currentColor" fill-opacity="0.7" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-ring2" data-slot="ring2">
-              <!-- faint ring outline icon -->
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Ring band — outer circle -->
-                <circle cx="32" cy="22" r="14" />
-                <!-- Ring band — inner circle (hole) -->
-                <circle cx="32" cy="22" r="8" />
-                <!-- Gem setting — small square on top -->
-                <rect x="27" y="5" width="10" height="8" rx="1.5" />
-                <!-- Gem facet lines -->
-                <line x1="32" y1="5" x2="32" y2="13" />
-                <line x1="27" y1="9" x2="37" y2="9" />
-                <!-- Side prongs -->
-                <line x1="27" y1="7" x2="25" y2="5" />
-                <line x1="37" y1="7" x2="39" y2="5" />
+
+            <!-- Hands — Articulated Armored Gauntlet emblem -->
+            <div class="pd-slot" id="pd-hands" data-slot="hands" title="Gauntlets">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M16 39L14.5 31L13.5 23.5L10.5 21C9.5 20 9.8 18.2 11.2 18C12.8 17.8 14.5 19 16 20.5V12.5C16 11.1 17.1 10 18.5 10C19.9 10 21 11.1 21 12.5V18V10.5C21 9.1 22.1 8 23.5 8C24.9 8 26 9.1 26 10.5V18V11.5C26 10.1 27.1 9 28.5 9C29.9 9 31 10.1 31 11.5V19V14.5C31 13.1 32.1 12 33.5 12C34.9 12 36 13.1 36 14.5V27.5L33 32L32 39H16Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <path d="M16.5 24.5H34.5" stroke="currentColor" stroke-width="1.3" stroke-opacity="0.7" stroke-linecap="round" />
+                <path d="M15.5 31.5H32.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.75" stroke-linecap="round" />
+                <path d="M16 35.5H32" stroke="currentColor" stroke-width="1.1" stroke-opacity="0.55" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-legs" data-slot="legs">
+
+            <!-- Ring 1 — Signet Gem Ring emblem -->
+            <div class="pd-slot" id="pd-ring1" data-slot="ring1" title="Ring">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M24 17.5C16.8 17.5 11.5 22.5 11.5 29C11.5 35.2 16.8 39.5 24 39.5C31.2 39.5 36.5 35.2 36.5 29C36.5 22.5 31.2 17.5 24 17.5ZM24 22C28.2 22 31.5 25 31.5 28.8C31.5 32.6 28.2 35.2 24 35.2C19.8 35.2 16.5 32.6 16.5 28.8C16.5 25 19.8 22 24 22Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" />
+                <polygon points="24,8.5 29.5,13 27.5,18 20.5,18 18.5,13" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <line x1="24" y1="9" x2="24" y2="17.5" stroke="currentColor" stroke-width="1" stroke-opacity="0.6" />
+              </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-feet" data-slot="feet">
+
+            <!-- Ring 2 — Signet Gem Ring emblem -->
+            <div class="pd-slot" id="pd-ring2" data-slot="ring2" title="Ring">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M24 17.5C16.8 17.5 11.5 22.5 11.5 29C11.5 35.2 16.8 39.5 24 39.5C31.2 39.5 36.5 35.2 36.5 29C36.5 22.5 31.2 17.5 24 17.5ZM24 22C28.2 22 31.5 25 31.5 28.8C31.5 32.6 28.2 35.2 24 35.2C19.8 35.2 16.5 32.6 16.5 28.8C16.5 25 19.8 22 24 22Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" />
+                <polygon points="24,8.5 29.5,13 27.5,18 20.5,18 18.5,13" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <line x1="24" y1="9" x2="24" y2="17.5" stroke="currentColor" stroke-width="1" stroke-opacity="0.6" />
+              </svg>
               <span class="pd-item"></span>
             </div>
+
+            <!-- Legs — Armored Greaves / Leggings emblem -->
+            <div class="pd-slot" id="pd-legs" data-slot="legs" title="Legs">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M13.5 9.5H34.5L36 19L33.5 39H26.5L24.5 22.5H23.5L21.5 39H14.5L12 19L13.5 9.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <line x1="13" y1="14" x2="35" y2="14" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
+                <path d="M14.5 26H21.5M26.5 26H33.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.7" stroke-linecap="round" />
+                <path d="M15.2 29.5H21M27 29.5H32.8" stroke="currentColor" stroke-width="1" stroke-opacity="0.5" stroke-linecap="round" />
+              </svg>
+              <span class="pd-item"></span>
+            </div>
+
+            <!-- Feet — Armored Boots emblem -->
+            <div class="pd-slot" id="pd-feet" data-slot="feet" title="Feet">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <path d="M16 10H26.5L25.5 27.5L35 31.5C37 32.3 38 33.8 38 35.8V38H14V34.5L16 10Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M15.7 15.5H26.2" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.65" />
+                <path d="M14.5 34.5H37.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.6" />
+                <path d="M22.5 27.5C24.5 28.5 26.5 30 28 32" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.6" stroke-linecap="round" />
+              </svg>
+              <span class="pd-item"></span>
+            </div>
+
             <button id="ammo-rotate-btn" type="button" title="Swap ammo (keys 1-4 in game)" aria-label="Rotate ammo">&#8644;</button>
+
+            <!-- Alternate Ammo — Fletched Arrow emblem -->
             <div class="pd-slot" id="pd-ammoB" data-slot="ammoB" title="Ammo (B) — press 1-4 to swap with active ammo">
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M40 8 L32 40 L24 8" />
-                <line x1="32" y1="4" x2="32" y2="40" />
-                <line x1="28" y1="4" x2="36" y2="4" />
-                <line x1="20" y1="12" x2="44" y2="12" />
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <line x1="12" y1="36" x2="35" y2="13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                <polygon points="38,10 34.5,18.5 32.5,15.5 29.5,13.5" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                <path d="M17.5 30.5L11.5 30L9.5 34.5L14 34M17.5 30.5L18 36.5L13.5 38.5L14 34" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
               </svg>
               <span class="pd-item"></span>
             </div>
-            <div class="pd-slot" id="pd-ammo" data-slot="ammo">
-              <svg class="pd-slot-icon" viewBox="0 0 64 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M40 8 L32 40 L24 8" />
-                <line x1="32" y1="4" x2="32" y2="40" />
-                <line x1="28" y1="4" x2="36" y2="4" />
-                <line x1="20" y1="12" x2="44" y2="12" />
+
+            <!-- Active Ammo — Fletched Arrow emblem -->
+            <div class="pd-slot" id="pd-ammo" data-slot="ammo" title="Ammunition">
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <line x1="12" y1="36" x2="35" y2="13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                <polygon points="38,10 34.5,18.5 32.5,15.5 29.5,13.5" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                <path d="M17.5 30.5L11.5 30L9.5 34.5L14 34M17.5 30.5L18 36.5L13.5 38.5L14 34" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
               </svg>
               <span class="pd-item"></span>
             </div>
+
+            <!-- Relic — Runic Sun Talisman emblem -->
             <div class="pd-slot" id="pd-relic" data-slot="relic" title="Relic">
-              <svg class="pd-slot-icon" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg" fill="none"
-                stroke="#c8a84a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="22" cy="22" r="10" />
-                <path d="M22 6 L22 12 M22 32 L22 38 M6 22 L12 22 M32 22 L38 22" />
+              <svg class="pd-slot-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">
+                <polygon points="24,8 27.5,20.5 40,24 27.5,27.5 24,40 20.5,27.5 8,24 20.5,20.5" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                <circle cx="24" cy="24" r="9.5" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.6" />
+                <polygon points="24,18.5 28,24 24,29.5 20,24" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
               </svg>
               <span class="pd-item"></span>
             </div>
