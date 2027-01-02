@@ -1,6 +1,14 @@
-import { inst, instQuartet } from '../../monster-factory.js';
+import { inst } from '../../monster-factory.js';
 import { MONSTER_DEFS as D } from '../../monster-defs.js';
 import { asset } from '../../assets.js';
+
+const _puffball = (id, row, col) => Object.assign(
+  inst(D.puffball, id, row, col,
+    asset('/monsters/puffball/idle.glb'),
+    null,
+    asset('/monsters/puffball/spore-puff.mp3'), 0.58, 0, 0, 1),
+  { offsetY: 0.55 },
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  LEVEL 1 – The Western Dungeon (Expanded 56×54 layout)
@@ -40,25 +48,9 @@ export const level1Monsters = [
     asset('/monsters/night-goblin/cobat-idle.glb')),
 
   // Fungal southern alcoves
-  inst(D.mushroom, 3, 34, 29,
-    asset('/monsters/mushroom/idle.glb'),
-    asset('/monsters/mushroom/attack.glb'),
-    null, 0.45, 0, 0, 1, null,
-    asset('/monsters/mushroom/dead.glb'),
-    null,
-    asset('/monsters/mushroom/walk.glb'),
-    null,
-    asset('/monsters/mushroom/combat-idle.glb')),
+  _puffball(3, 34, 29),
 
-  inst(D.mushroom, 4, 34, 28,
-    asset('/monsters/mushroom/idle.glb'),
-    asset('/monsters/mushroom/attack.glb'),
-    null, 0.45, 0, 0, 1, null,
-    asset('/monsters/mushroom/dead.glb'),
-    null,
-    asset('/monsters/mushroom/walk.glb'),
-    null,
-    asset('/monsters/mushroom/combat-idle.glb')),
+  _puffball(4, 34, 28),
 
   // Central-South Big Room - Goblin Hideout/Den (1 warrior, 2 cutthroats)
   inst(D.goblin_warrior, 7, 35, 16,
@@ -157,17 +149,10 @@ export const level1Monsters = [
     null,
     asset('/monsters/mummy-annimation/Meshy_AI_Animation_Walking_withSkin.glb')),
 
-  // Mushroom quartet gating the long thin corridor (col 29, rows 24–30)
-  // leading north to the Fungal Spell Cabinet room.
-  instQuartet(D.mushroom, 75, 28, 29,
-    asset('/monsters/mushroom/idle.glb'),
-    asset('/monsters/mushroom/attack.glb'),
-    null, 0.45, 0, 0, 1, null,
-    asset('/monsters/mushroom/dead.glb'),
-    null,
-    asset('/monsters/mushroom/walk.glb'),
-    null,
-    asset('/monsters/mushroom/combat-idle.glb')),
+  // Two Puffballs gating the long thin corridor (col 29, rows 24–30)
+  // leading north to the Fungal Spell Cabinet room (replaces the old mushroom quartet).
+  _puffball(75, 28, 29),
+  _puffball(76, 26, 29),
 
   // Mid-West Goblin War-Camp / Hideout #2 (2 warriors, 1 cutthroat)
   inst(D.goblin_warrior, 25, 28, 6,
@@ -311,27 +296,11 @@ export const level1Monsters = [
     null,
     asset('/monsters/zombie-animation/zombie-combat-idle.glb')),
 
-  // Mushrooms flanking the Spell Cabinet at the north end of the Fungal room
+  // Puffballs flanking the Spell Cabinet at the north end of the Fungal room
   // (row 22, cols 28 & 30 — cabinet sits between them at row 22, col 29).
-  inst(D.mushroom, 72, 22, 28,
-    asset('/monsters/mushroom/idle.glb'),
-    asset('/monsters/mushroom/attack.glb'),
-    null, 0.45, 0, 0, 1, null,
-    asset('/monsters/mushroom/dead.glb'),
-    null,
-    asset('/monsters/mushroom/walk.glb'),
-    null,
-    asset('/monsters/mushroom/combat-idle.glb')),
+  _puffball(72, 22, 28),
 
-  inst(D.mushroom, 73, 22, 30,
-    asset('/monsters/mushroom/idle.glb'),
-    asset('/monsters/mushroom/attack.glb'),
-    null, 0.45, 0, 0, 1, null,
-    asset('/monsters/mushroom/dead.glb'),
-    null,
-    asset('/monsters/mushroom/walk.glb'),
-    null,
-    asset('/monsters/mushroom/combat-idle.glb')),
+  _puffball(73, 22, 30),
 
   // Mummy in the Level 1 hidden pit arrival room (row 51, col 3)
   inst(D.mummy, 104, 51, 3,

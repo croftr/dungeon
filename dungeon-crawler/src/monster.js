@@ -722,7 +722,7 @@ function _setMoverLookAt(m, targetX, targetZ) {
       if (sub) sub.lookAt(targetX, sub.position.y, targetZ);
     }
   } else if (m.mesh) {
-    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder') {
+    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder' || m.proceduralAnim === 'puffball') {
       m.mesh.rotation.y = Math.atan2(targetX - m.mesh.position.x, targetZ - m.mesh.position.z);
     } else {
       m.mesh.lookAt(targetX, m.mesh.position.y, targetZ);
@@ -1331,6 +1331,24 @@ _applyMultiAttacks('Mushroom', [
     sound: asset('/monsters/mushroom/hiss.mp3'),
     soundTimings: [0.5],
     damageTimings: [0.5],
+    weight: 2,
+    damageMultiplier: 0.5,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'poison', chance: 0.20 }],
+  },
+]);
+
+_applyMultiAttacks('Puffball', [
+  {
+    name: 'sporePuff',
+    displayName: 'Spore Puff',
+    sound: asset('/monsters/puffball/spore-puff.mp3'),
+    weight: 4,
+  },
+  {
+    name: 'poisonCloud',
+    displayName: 'Spore Burst',
+    sound: asset('/monsters/puffball/spore-burst.mp3'),
     weight: 2,
     damageMultiplier: 0.5,
     specialAttack: true,
@@ -2288,7 +2306,7 @@ function _loadMonster(m, scene) {
     // so it only affects the pre-combat / idle facing.
     if (m.idleYaw) model.rotation.y += m.idleYaw;
 
-    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder') {
+    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder' || m.proceduralAnim === 'puffball') {
       model.rotation.order = 'YXZ';
       m.lookAtPlayer = (playerPos) => {
         model.rotation.y = Math.atan2(playerPos.x - model.position.x, playerPos.z - model.position.z);
@@ -2466,6 +2484,98 @@ function _loadMonster(m, scene) {
               mat.needsUpdate = true;
             });
           }
+
+          // GPU vertex/fragment shader gentle stalk bobbing + inhale/swell telegraph for Puffball (Spore-Pod)
+          if (m.proceduralAnim === 'puffball') {
+            if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
+            const gBox = child.geometry.boundingBox;
+            const minY = (gBox && Number.isFinite(gBox.min.y)) ? gBox.min.y : 0;
+            const height = Math.max(0.2, ((gBox && Number.isFinite(gBox.max.y)) ? gBox.max.y : 1.0) - minY);
+            if (!m._puffballUniforms) {
+              m._puffballUniforms = {
+                uPuffTime: { value: 0 },
+                uSwell: { value: 0 },
+                uHitFlinch: { value: 0 },
+                uMinY: { value: minY },
+                uHeight: { value: height },
+              };
+            } else {
+              const prevMax = m._puffballUniforms.uMinY.value + m._puffballUniforms.uHeight.value;
+              const newMin = Math.min(m._puffballUniforms.uMinY.value, minY);
+              const newMax = Math.max(prevMax, minY + height);
+              m._puffballUniforms.uMinY.value = newMin;
+              m._puffballUniforms.uHeight.value = Math.max(0.2, newMax - newMin);
+            }
+            const uniforms = m._puffballUniforms;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uPuffTime = uniforms.uPuffTime;
+                shader.uniforms.uSwell = uniforms.uSwell;
+                shader.uniforms.uHitFlinch = uniforms.uHitFlinch;
+                shader.uniforms.uMinY = uniforms.uMinY;
+                shader.uniforms.uHeight = uniforms.uHeight;
+                shader.vertexShader = shader.vertexShader
+                  .replace(
+                    '#include <common>',
+                    `#include <common>
+                    uniform float uPuffTime;
+                    uniform float uSwell;
+                    uniform float uHitFlinch;
+                    uniform float uMinY;
+                    uniform float uHeight;
+                    varying float vPuffCapMask;`
+                  )
+                  .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    {
+                      float h = clamp((transformed.y - uMinY) / max(uHeight, 0.001), 0.0, 1.0);
+                      // Keep stalk base anchored to the floor while upper stalk and cap bob/sway
+                      float stalkFlex = smoothstep(0.08, 0.55, h);
+                      float capMask = smoothstep(0.36, 0.66, h);
+                      vPuffCapMask = capMask;
+
+                      // Gentle organic sway and volume-preserving bobbing on the thick stalk
+                      float swayX = sin(uPuffTime * 1.9) * 0.055 * uHeight * stalkFlex;
+                      float swayZ = cos(uPuffTime * 1.45) * 0.035 * uHeight * stalkFlex;
+                      float bob = sin(uPuffTime * 2.6) * 0.032;
+                      transformed.x += swayX;
+                      transformed.z += swayZ;
+                      transformed.y += bob * stalkFlex * uHeight;
+                      transformed.xz *= (1.0 - bob * 0.45 * capMask);
+
+                      // Telegraph inhale / swell: cap balloons outward & upward, stalk tenses, trembles at peak
+                      float swellPos = max(uSwell, 0.0);
+                      float capRadial = 1.0 + uSwell * 0.36 * capMask;
+                      float stalkCinch = 1.0 - (1.0 - capMask) * stalkFlex * swellPos * 0.12;
+                      transformed.xz *= capRadial * stalkCinch;
+                      transformed.y += uSwell * 0.14 * uHeight * capMask;
+                      float tremble = swellPos * swellPos * 0.024 * uHeight * sin(uPuffTime * 46.0 + transformed.y * 14.0);
+                      transformed.x += tremble * capMask;
+                      transformed.z += tremble * 0.7 * capMask;
+
+                      // Rubbery fungal wobble when struck
+                      transformed.x += sin(uPuffTime * 34.0) * 0.085 * uHeight * uHitFlinch * stalkFlex;
+                    }`
+                  );
+                shader.fragmentShader = shader.fragmentShader
+                  .replace(
+                    '#include <common>',
+                    `#include <common>
+                    uniform float uSwell;
+                    varying float vPuffCapMask;`
+                  )
+                  .replace(
+                    '#include <emissivemap_fragment>',
+                    `#include <emissivemap_fragment>
+                    totalEmissiveRadiance += vec3(0.42, 0.74, 0.06) * max(uSwell, 0.0) * vPuffCapMask * 0.70;`
+                  );
+              };
+              mat.customProgramCacheKey = () => 'puffball-sporepod-v1';
+              mat.needsUpdate = true;
+            });
+          }
         }
       }
     });
@@ -2632,8 +2742,8 @@ function _loadMonster(m, scene) {
     barWrap.appendChild(barFill);
     m.hpBarFill = barFill;
 
-    const _hpY = m.proceduralAnim === 'beholder' ? 1.05 : 1.8;
-    const _statusY = m.proceduralAnim === 'beholder' ? 1.32 : 2.2;
+    const _hpY = m.proceduralAnim === 'beholder' ? 1.05 : m.proceduralAnim === 'puffball' ? 1.35 : 1.8;
+    const _statusY = m.proceduralAnim === 'beholder' ? 1.32 : m.proceduralAnim === 'puffball' ? 1.65 : 2.2;
     const hpLabel = new CSS2DObject(barWrap);
     hpLabel.position.set(0, _hpY, 0);
     // Start hidden — `updateMonsters` sets visibility each frame based on
@@ -2667,7 +2777,7 @@ function _loadMonster(m, scene) {
     m.statsPanel = statsDiv;
 
     const statsLabel = new CSS2DObject(statsDiv);
-    statsLabel.position.set(0, m.proceduralAnim === 'beholder' ? 1.55 : 2.6, 0); // above the HP bar
+    statsLabel.position.set(0, m.proceduralAnim === 'beholder' ? 1.55 : m.proceduralAnim === 'puffball' ? 1.95 : 2.6, 0); // above the HP bar
     statsLabel.visible = false;
     model.add(statsLabel);
     m.statsLabel = statsLabel;
@@ -4158,6 +4268,35 @@ export function updateMonsters(dt, playerCamera, scene) {
       }
     }
 
+    // Handle procedural gentle bobbing & hit-flinch decay for Puffball (Spore-Pod)
+    if (m.proceduralAnim === 'puffball' && m.alive && m.mesh) {
+      m._procClock = (m._procClock ?? Math.random() * 10) + dt;
+      if (m._puffballUniforms) {
+        m._puffballUniforms.uPuffTime.value = m._procClock;
+        if (m._puffballUniforms.uHitFlinch.value > 0.001) {
+          m._puffballUniforms.uHitFlinch.value = Math.max(0, m._puffballUniforms.uHitFlinch.value - dt * 3.5);
+        }
+      }
+      if (!m._procAttacking) {
+        const baseY = m.offsetY ?? 0.0;
+        if (isMoving) {
+          // Bouncy fungal hop-waddle while advancing toward the party
+          const hop = Math.abs(Math.sin(m._procClock * 7.5));
+          m.mesh.position.y = baseY + hop * 0.14;
+          m.mesh.rotation.z = Math.sin(m._procClock * 7.5) * 0.11;
+          m.mesh.rotation.x = 0.08;
+        } else {
+          m.mesh.position.y = baseY;
+          m.mesh.rotation.z *= 0.85;
+          m.mesh.rotation.x *= 0.85;
+        }
+      }
+      if (m.blobShadow) {
+        const s = m.scale ?? 1;
+        m.blobShadow.position.y = (0.05 - m.mesh.position.y) / s;
+      }
+    }
+
     // Handle animation transitions between walk and idle
     if (m.actions.walk && m.actions.idle) {
       // Only switch if we are NOT playing a priority animation (attack, hit, death)
@@ -5620,6 +5759,118 @@ export function triggerMonsterAttack(monsterId) {
       }
     }
   }
+  // Procedural Puffball (Spore-Pod) inhale/swell telegraph → spore burst pipeline
+  if (m.proceduralAnim === 'puffball' && m.attacks && m.attacks.length > 0) {
+    const totalWeight = m.attacks.reduce((sum, a) => sum + (a.weight ?? 1), 0);
+    let r = Math.random() * totalWeight;
+    let chosen = m.attacks[0];
+    for (const a of m.attacks) {
+      r -= (a.weight ?? 1);
+      if (r <= 0) { chosen = a; break; }
+    }
+
+    const isSporeBurst = chosen.name === 'poisonCloud';
+
+    if (m.mesh) {
+      m._procAttacking = true;
+      const baseY = m.offsetY ?? 0.0;
+      const startX = m.mesh.position.x;
+      const startZ = m.mesh.position.z;
+      const targetX = player.gridCol * CELL;
+      const targetZ = player.gridRow * CELL;
+      m.mesh.rotation.order = 'YXZ';
+      m.mesh.rotation.y = Math.atan2(targetX - startX, targetZ - startZ);
+      m.mesh.rotation.z = 0;
+
+      // For the full AOE Spore Burst, start the inhale+burst audio at telegraph onset
+      // so the swelling sound builds tension into the explosion.
+      if (isSporeBurst && chosen.sound) {
+        const audio = new Audio(chosen.sound);
+        audio.volume = 0.85;
+        audio.preservesPitch = false;
+        audio.playbackRate = 0.94 + Math.random() * 0.12;
+        audio.play().catch(e => console.warn('Audio play prevented:', e));
+      }
+
+      const swellPeak = isSporeBurst ? 1.0 : 0.58;
+      const swellMs = isSporeBurst ? 420 : 250;
+      const recoilSwell = isSporeBurst ? -0.28 : -0.18;
+      const leanBack = isSporeBurst ? -0.15 : -0.10;
+      const leanFwd = isSporeBurst ? 0.18 : 0.14;
+
+      // Phase 1: Telegraph inhale / swell (cap balloons & glows bilious yellow-green)
+      const anim = { swell: 0, pitch: 0, y: baseY };
+      new Tween(anim, tweenGroup)
+        .to({ swell: swellPeak, pitch: leanBack, y: baseY + (isSporeBurst ? 0.04 : 0.02) }, swellMs)
+        .easing(Easing.Quadratic.InOut)
+        .onUpdate(() => {
+          if (!m.mesh || !m.alive) return;
+          m.mesh.position.y = anim.y;
+          m.mesh.rotation.x = anim.pitch;
+          if (m._puffballUniforms) m._puffballUniforms.uSwell.value = anim.swell;
+        })
+        .chain(
+          // Phase 2: Violent deflation & spore cloud burst!
+          new Tween(anim, tweenGroup)
+            .to({ swell: recoilSwell, pitch: leanFwd, y: baseY }, 120)
+            .easing(Easing.Quadratic.In)
+            .onStart(() => {
+              if (!m.alive || !m.mesh) return;
+              if (!isSporeBurst && chosen.sound) {
+                const audio = new Audio(chosen.sound);
+                audio.volume = 0.85;
+                audio.preservesPitch = false;
+                audio.playbackRate = 0.92 + Math.random() * 0.16;
+                audio.play().catch(e => console.warn('Audio play prevented:', e));
+              }
+              // Emit toxic spore cloud right on burst
+              createPoisonCloud(m.mesh.position);
+              if (isSporeBurst) {
+                createPoisonCloud(new THREE.Vector3(m.mesh.position.x, m.mesh.position.y + 0.35, m.mesh.position.z));
+                showMessage(`<b>${m.name}</b> swells and bursts a toxic cloud of spores!`, 2200);
+              }
+            })
+            .onUpdate(() => {
+              if (!m.mesh || !m.alive) return;
+              m.mesh.position.y = anim.y;
+              m.mesh.rotation.x = anim.pitch;
+              if (m._puffballUniforms) m._puffballUniforms.uSwell.value = anim.swell;
+            })
+            .onComplete(() => {
+              if (!m.alive) return;
+              if (chosen.specialAttack) {
+                _applyMonsterSpecialAttack(m, chosen);
+              } else {
+                _applyMonsterDamage(m);
+              }
+            })
+            .chain(
+              // Phase 3: Settle back to gentle stalk bobbing
+              new Tween(anim, tweenGroup)
+                .to({ swell: 0, pitch: 0, y: baseY }, 280)
+                .easing(Easing.Elastic.Out)
+                .onUpdate(() => {
+                  if (!m.mesh || !m.alive) return;
+                  m.mesh.position.y = anim.y;
+                  m.mesh.rotation.x = anim.pitch;
+                  if (m._puffballUniforms) m._puffballUniforms.uSwell.value = anim.swell;
+                })
+                .onComplete(() => {
+                  m._procAttacking = false;
+                })
+            )
+        )
+        .start();
+    } else {
+      setTimeout(() => {
+        if (!m.alive) return;
+        if (chosen.specialAttack) _applyMonsterSpecialAttack(m, chosen);
+        else _applyMonsterDamage(m);
+      }, 350);
+    }
+    return;
+  }
+
   // Procedural Eye-Tyrant (Beholder) colored eye-beam attack pipeline
   if (m.proceduralAnim === 'beholder' && m.attacks && m.attacks.length > 0) {
     // Prefer a different eye-stalk beam than the previous turn for frantic variety
@@ -6580,7 +6831,7 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   } else if (!m.name.includes('Skeleton')) {
     const splatterScale = isCrit ? 0.72 : 0.45;
-    if (m.name.includes('Mushroom')) {
+    if (m.name.includes('Mushroom') || m.family === 'fungal') {
       createGreenBloodSplatter(mesh.position, 0.45, splatterScale);
     } else {
       let yOffset;
@@ -6634,6 +6885,9 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
   if (m.proceduralAnim === 'beholder' && m._beholderUniforms) {
     m._beholderUniforms.uHitFlinch.value = 1.0;
   }
+  if (m.proceduralAnim === 'puffball' && m._puffballUniforms) {
+    m._puffballUniforms.uHitFlinch.value = 1.0;
+  }
 
   // Directional knockback away from the player's facing axis, returning strictly to tile center
   if (isCrit) {
@@ -6657,6 +6911,29 @@ function _playDeathAnimation(m) {
     setTimeout(() => {
       _startFadeOut(m);
     }, 1000);
+  } else if (m.proceduralAnim === 'puffball') {
+    // Deflate with a final puff of spores and squash flat onto the dungeon floor
+    if (m._puffballUniforms) {
+      m._puffballUniforms.uSwell.value = -0.35;
+      m._puffballUniforms.uHitFlinch.value = 1.0;
+    }
+    createPoisonCloud(mesh.position);
+    const baseScale = m.scale ?? 0.58;
+    const startY = mesh.position.y;
+    const endY = Math.max(0.12, startY * 0.24);
+    const deathAnim = { y: startY, sy: baseScale, sxz: baseScale, roll: mesh.rotation.z };
+    new Tween(deathAnim, tweenGroup)
+      .to({ y: endY, sy: baseScale * 0.22, sxz: baseScale * 1.28, roll: 0.22 }, 460)
+      .easing(Easing.Quadratic.In)
+      .onUpdate(() => {
+        mesh.position.y = deathAnim.y;
+        mesh.scale.set(deathAnim.sxz, deathAnim.sy, deathAnim.sxz);
+        mesh.rotation.z = deathAnim.roll;
+      })
+      .onComplete(() => {
+        setTimeout(() => _startFadeOut(m), 400);
+      })
+      .start();
   } else if (m.proceduralAnim === 'beholder') {
     // Spasm and deflate downward from mid-air onto the dungeon stones
     if (m._beholderUniforms) {

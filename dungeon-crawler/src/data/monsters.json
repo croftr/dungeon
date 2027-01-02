@@ -1158,6 +1158,64 @@
       }
     ]
   },
+  "puffball": {
+    "name": "Puffball",
+    "family": "fungal",
+    "proceduralAnim": "puffball",
+    "description": "A plump, speckled crimson-and-ivory spore-pod bobbing gently on a thick fleshy stalk. It telegraphs a deep inhale—swelling its cap with bilious pressure—before bursting a noxious cloud of virulent spores across the party.",
+    "specialAttacks": [
+      {
+        "name": "poisonCloud",
+        "displayName": "Spore Burst",
+        "description": "Telegraphs a deep inhale before bursting a toxic cloud of spores that blankets the entire party, with a chance to poison each member.",
+        "aoe": true,
+        "damageMultiplier": 0.5,
+        "hits": 1,
+        "onHitEffects": [
+          {
+            "effectId": "poison",
+            "chance": 0.20
+          }
+        ]
+      }
+    ],
+    "hp": 200,
+    "defence": 3,
+    "xp": 120,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/puffball/getting-hit.mp3",
+    "deathSound": "/monsters/puffball/death.mp3",
+    "aggroSound": "/monsters/puffball/aggro.mp3",
+    "stats": {
+      "strength": 13,
+      "dexterity": 14,
+      "vitality": 12,
+      "intelligence": 6,
+      "resilience": 6
+    },
+    "elementalResistances": {
+      "fire": 50,
+      "ice": 50,
+      "lightning": 50,
+      "water": 50,
+      "holy": 50,
+      "dark": 50
+    },
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 0.5
+      },
+      {
+        "item": "Poison Vial",
+        "chance": 0.5
+      },
+      {
+        "item": "Rage Cap",
+        "chance": 0.2
+      }
+    ]
+  },
   "ice_mushroom": {
     "name": "Ice Mushroom",
     "family": "fungal",
