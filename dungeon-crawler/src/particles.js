@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import Proton from 'three.proton.js';
+import { acquireDynamicLight, releaseDynamicLight } from './light-pool.js';
 
 let proton;
 let _spriteRender = null;
@@ -485,13 +486,12 @@ export function createCritSpark(position, opts = {}) {
     const accentColor = color ? new THREE.Color(color) : new THREE.Color(0xffbe3b);
     const accentHexStr = '#' + accentColor.getHexString();
 
-    // 1. Dynamic point-light flash on surrounding dungeon stone & monster
+    // 1. Dynamic point-light flash on surrounding dungeon stone & monster (pooled)
     if (sceneRef && position) {
         const impactPos = new THREE.Vector3(position.x, position.y + yOffset, position.z);
         const peakIntensity = isKill ? 5.5 : 3.8;
-        const light = new THREE.PointLight(accentColor.getHex(), peakIntensity, isKill ? 7.5 : 6.0, 2);
+        const light = acquireDynamicLight(accentColor.getHex(), peakIntensity, isKill ? 7.5 : 6.0, 2);
         light.position.copy(impactPos);
-        sceneRef.add(light);
 
         const lightDuration = isKill ? 230 : 185;
         const lightStart = performance.now();
@@ -502,8 +502,7 @@ export function createCritSpark(position, opts = {}) {
             if (t < 1) {
                 requestAnimationFrame(tickLight);
             } else {
-                sceneRef.remove(light);
-                if (typeof light.dispose === 'function') light.dispose();
+                releaseDynamicLight(light);
             }
         }
         requestAnimationFrame(tickLight);

@@ -7,6 +7,7 @@ import ELEMENT_FLOORS from './data/element-floors.json';
 import { resolveElementalAmount } from './elements.js';
 import { initPlayer, initInput, setCallbacks, tweenGroup, player, FACING_ANGLES, isInFrontOfPlayer, setPlayerFrozen } from './player.js';
 import { initLighting, updateLighting, applyLevelTheme } from './lighting.js';
+import { initLightPool, updateLightPool } from './light-pool.js';
 import { initParticles, updateParticles, invalidateParticleTextures } from './particles.js';
 import { initMinimap, drawMinimap, updateStatus, showMessage, LEVEL_NAMES } from './minimap.js';
 import { showNpcSubtitle, showNpcSubtitleForAudio } from './npc-subtitle.js';
@@ -231,6 +232,7 @@ applyRareDungeonTiles(scene, 0);
 //  LIGHTING
 // ─────────────────────────────────────────────
 const lights = initLighting(scene);
+initLightPool(scene);
 applyLevelTheme(scene, lights, 0);
 initParticles(scene, camera);
 
@@ -668,6 +670,43 @@ initEssentiary();
 // ─────────────────────────────────────────────
 initMonsters(scene);
 
+// Pre-compile shaders for the current scene & all mounted current-level monsters
+// (including ones temporarily hidden by fog culling) so first encounter never hitches.
+function _prewarmSceneShaders() {
+  const hidden = [];
+  const currentLevel = window.currentLevel ?? 0;
+  for (const m of monsters) {
+    if ((m.level ?? 1) !== currentLevel) continue;
+    if (m.mesh && !m.mesh.visible) {
+      hidden.push(m.mesh);
+      m.mesh.visible = true;
+    }
+    if (m.subMeshes) {
+      for (const sub of m.subMeshes) {
+        if (sub && !sub.visible) {
+          hidden.push(sub);
+          sub.visible = true;
+        }
+      }
+    }
+  }
+  try {
+    updateLighting(lights, camera, 0.016);
+    updateLightPool(camera);
+    renderer.compile(scene, camera);
+  } catch (e) {
+    console.warn('[prewarm] shader pre-compile skipped:', e);
+  } finally {
+    for (const obj of hidden) obj.visible = false;
+  }
+}
+
+// Pre-warm Level 0 shaders as soon as initial GLBs finish loading (typically while
+// the title gate / intro overlay is still visible).
+onGltfLoadsIdle(() => {
+  if ((window.currentLevel ?? 0) === 0) _prewarmSceneShaders();
+});
+
 // ─────────────────────────────────────────────
 //  RENDER LOOP
 // ─────────────────────────────────────────────
@@ -731,6 +770,7 @@ function animate(now) {
 
   if (window._cutscenePlaying) {
     updateAudio(dt);
+    updateLightPool(camera);
     renderScene(renderer, scene, camera);
     css2dRenderer.render(scene, camera);
     return;
@@ -739,6 +779,7 @@ function animate(now) {
   updateObjects(dt);
   updateMapEffects(dt, camera);
   updateLighting(lights, camera, dt);
+  updateLightPool(camera);
   updateMonsters(dt, camera, scene);
   updateParticles(dt);
   updateQuarks(dt);
@@ -2945,12 +2986,7 @@ window.loadLevel = function (levelNum, options = {}) {
 
       // Pre-compile all shaders for the newly populated scene & finalized light count
       // while the loading overlay still covers the canvas.
-      try {
-        updateLighting(lights, camera, 0.016);
-        renderer.compile(scene, camera);
-      } catch (e) {
-        console.warn('[loadLevel] shader pre-compile skipped:', e);
-      }
+      _prewarmSceneShaders();
 
       if (fill) {
         fill.style.transition = 'width 0.18s ease';

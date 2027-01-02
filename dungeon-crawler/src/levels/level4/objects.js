@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { asset } from '../../assets.js';
+import { acquireDynamicLight, releaseDynamicLight } from '../../light-pool.js';
 import { playNpcDialogue } from '../../audio.js';
 import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addBreakablePropPreset } from '../breakable-props.js';
@@ -148,17 +149,19 @@ export function spawnLevel4Objects(ctx) {
 }
 
 function _despawnWithFlash(model, scene, onComplete) {
-    const light = new THREE.PointLight(0xffffff, 14, 7);
+    const light = acquireDynamicLight(0xffffff, 14, 7);
     light.position.copy(model.position);
     light.position.y += 1.2;
-    scene.add(light);
 
     const startScale = model.scale.x;
     const start = performance.now();
     const duration = 600;
 
     function tick() {
-        if (!model.parent) return;
+        if (!model.parent) {
+            releaseDynamicLight(light);
+            return;
+        }
         const t = Math.min((performance.now() - start) / duration, 1);
         model.scale.setScalar(startScale * (1 - t));
         light.intensity = 14 * (1 - t);
@@ -166,7 +169,7 @@ function _despawnWithFlash(model, scene, onComplete) {
             requestAnimationFrame(tick);
         } else {
             model.visible = false;
-            if (light.parent) scene.remove(light);
+            releaseDynamicLight(light);
             if (onComplete) onComplete();
         }
     }

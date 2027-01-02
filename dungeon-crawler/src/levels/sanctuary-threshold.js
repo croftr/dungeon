@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL, WALL_H } from '../map.js';
 import { asset } from '../assets.js';
+import { createVirtualPointLight } from '../light-pool.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SANCTUARY THRESHOLD  — raised open portcullis, faint warm sanctuary mist,
@@ -231,8 +232,8 @@ function _buildWallTorch(loader, sideSign, wallX, wallZ, corridorAxis, seed) {
     flamePivot.add(flameA, flameB);
     torchGroup.add(flamePivot);
 
-    // Warm flickering torch PointLight
-    const light = new THREE.PointLight(0xff9a38, 1.35, 5.2, 1.8);
+    // Warm flickering torch PointLight (virtual — served by light pool)
+    const light = createVirtualPointLight(0xff9a38, 1.35, 5.2, 1.8);
     light.position.set(0, 0.30, 0.34);
     torchGroup.add(light);
 

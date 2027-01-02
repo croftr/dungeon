@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
+import { createVirtualPointLight, pruneDetachedVirtualLights } from './light-pool.js';
 import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
 import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, addCeilingHole, carveWallAlcove, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
@@ -669,6 +670,7 @@ let _spawnGeneration = 0;
 export function clearObjects(scene) {
     disposeClonedMaterials(objectsGroup);
     scene.remove(objectsGroup);
+    pruneDetachedVirtualLights();
     objectsGroup = new THREE.Group();
     scene.add(objectsGroup);
     _spawnGeneration++;
@@ -4214,7 +4216,7 @@ function _applyTrapElementTint(model, element) {
             child.material = Array.isArray(child.material) ? cloned : cloned[0];
         }
     });
-    const light = new THREE.PointLight(color, 0.8, 1.5);
+    const light = createVirtualPointLight(color, 0.8, 1.5);
     light.position.set(0, 0.3, 0);
     model.add(light);
 }
@@ -4397,7 +4399,7 @@ function addDroppedTorch(container, loader, col, row, rotY = 0, offsetX = 0, off
     torchGroup.rotation.y = rotY;
 
     // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(0xffaa00, 2.5, 4);
+    const light = createVirtualPointLight(0xffaa00, 2.5, 4);
     light.position.set(0, 0.14, 0);
     torchGroup.add(light);
     container.add(torchGroup);
@@ -4628,7 +4630,7 @@ function createWallButton(protrusionDir, userData, axis = 'x', opts = {}) {
 
     // Optional subtle point light in front of a special boss button (flickers with boss gate lights)
     if (opts.accentLight) {
-        const light = new THREE.PointLight(
+        const light = createVirtualPointLight(
             opts.accentLight.color ?? 0xff3416,
             opts.accentLight.intensity ?? 0.65,
             opts.accentLight.distance ?? 1.8,
@@ -4908,7 +4910,7 @@ function addBossGateDecor(scene, loader, col, row, { isBossDead = false } = {}) 
             scene.add(brazier);
         });
 
-        const brazierLight = new THREE.PointLight(
+        const brazierLight = createVirtualPointLight(
             isBossDead ? 0xff8c3a : 0xff3416,
             isBossDead ? 1.45 : 2.35,
             4.6,
@@ -4923,7 +4925,7 @@ function addBossGateDecor(scene, loader, col, row, { isBossDead = false } = {}) 
     }
 
     // 3. Ominous crimson lair spill light just behind the iron bars
-    const spillLight = new THREE.PointLight(
+    const spillLight = createVirtualPointLight(
         isBossDead ? 0xff8844 : 0xd81e12,
         isBossDead ? 0.55 : 2.0,
         6.8,
@@ -5082,7 +5084,7 @@ export function addWallAlcove(container, col, row, face, contents = [], opts = {
     const shelfZ = -metrics.depth * 0.46;
 
     // Subtle warm accent light aimed low across the shelf & items (not blowing out the arch ceiling)
-    const accentLight = new THREE.PointLight(0xffe0aa, 0.38, 1.35, 1.8);
+    const accentLight = createVirtualPointLight(0xffe0aa, 0.38, 1.35, 1.8);
     accentLight.position.set(0, shelfY + 0.24, shelfZ + 0.16);
     innerGroup.add(accentLight);
 
@@ -5390,7 +5392,7 @@ function addPlaque(scene, col, row, rotY, offsetX, offsetZ, title) {
 export function addPortal(scene, loader, col, row, targetLevel, rotY = 0, offsetX = 0, offsetZ = 0, targetRow = null, targetCol = null, targetFacing = null, isArenaExit = false) {
     registerMinimapMarker({ type: 'portal', row, col });
     // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(0x0088ff, 4, 4);
+    const light = createVirtualPointLight(0x0088ff, 4, 4);
     light.position.set(col * CELL + offsetX, 0.6, row * CELL + offsetZ);
     scene.add(light);
 
@@ -5556,8 +5558,8 @@ function _attachArcaneWizardGlow(model) {
     const auraGroup = new THREE.Group();
     auraGroup.scale.setScalar(invScale);
 
-    // 1. Faint pulsing arcane point light
-    const light = new THREE.PointLight(0x8c78ff, 1.2, 4.2, 1.8);
+    // 1. Faint pulsing arcane point light (virtual — served by light pool)
+    const light = createVirtualPointLight(0x8c78ff, 1.2, 4.2, 1.8);
     light.position.set(0, 1.05, 0.15);
     auraGroup.add(light);
 
@@ -5877,7 +5879,7 @@ function addCrystals(scene, loader, col, row, rotY, offsetX = 0) {
     registerMinimapMarker({ type: 'crystal', row, col });
 
     // Add mystical light synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(0x00ffff, 5, 3);
+    const light = createVirtualPointLight(0x00ffff, 5, 3);
     light.position.set(col * CELL + offsetX, 0.3, row * CELL);
     scene.add(light);
 
@@ -5932,7 +5934,7 @@ function addEtherealEgg(scene, loader, col, row, rotY = 0, isActive = false, tar
     const emissiveColor = isActive ? 0xaa6600 : 0xaa00aa;
 
     // Add PointLight synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(lightColor, 4, 3);
+    const light = createVirtualPointLight(lightColor, 4, 3);
     light.position.set(col * CELL, 0.3, row * CELL);
     scene.add(light);
 
@@ -5985,7 +5987,7 @@ function addAlchemyWorkshop(scene, loader, col, row, rotY = 0, offsetX = 0, offs
     if (interactive) registerMinimapMarker({ type: 'alchemy', row, col });
     const unlockedInitially = !interactive || isQuestCompleted('alchemy-workshop-repair');
     // Add alchemical glow synchronously so NUM_POINT_LIGHTS is settled before first render
-    const light = new THREE.PointLight(0x44ff44, unlockedInitially ? 3 : 0, 4);
+    const light = createVirtualPointLight(0x44ff44, unlockedInitially ? 3 : 0, 4);
     light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
     scene.add(light);
 
@@ -6177,7 +6179,7 @@ function _tcAdjustAtkType(type, delta) {
 }
 
 function addTrainingConsole(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0) {
-    const light = new THREE.PointLight(0xe94560, 2, 3);
+    const light = createVirtualPointLight(0xe94560, 2, 3);
     light.position.set(col * CELL + offsetX, 1.2, row * CELL + offsetZ);
     scene.add(light);
 
@@ -6319,7 +6321,7 @@ function addAnvil(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ = 0, c
 
     // Subtle warm forge ember glow — added synchronously to avoid mid-level shader recompiles
     const forgeUnlocked = isQuestCompleted('blacksmith-forge-repair');
-    const forgeLight = new THREE.PointLight(0xff7722, forgeUnlocked ? 2.2 : 0, 4.5, 1.6);
+    const forgeLight = createVirtualPointLight(0xff7722, forgeUnlocked ? 2.2 : 0, 4.5, 1.6);
     forgeLight.position.set(col * CELL + offsetX, 1.15, row * CELL + offsetZ);
     scene.add(forgeLight);
 
@@ -6440,7 +6442,7 @@ function addPartyConfirmNPC(scene, loader, col, row, rotY = 0, offsetX = 0, offs
 
     // Warm focal lantern light slightly in front of the Otter — added synchronously
     // so NUM_POINT_LIGHTS is settled before first render.
-    const _pcLight = new THREE.PointLight(0xffb866, 3.2, 7, 1.5);
+    const _pcLight = createVirtualPointLight(0xffb866, 3.2, 7, 1.5);
     _pcLight.position.set(col * CELL + offsetX + 0.45, 1.45, row * CELL + offsetZ);
     scene.add(_pcLight);
 
@@ -8858,7 +8860,7 @@ export function spawnDroppedItem(col, row, itemName, quantity = 1) {
         sprite.userData.gridRow = row;
         interactables.push(sprite);
 
-        const light = new THREE.PointLight(0xffaa00, 1, 3);
+        const light = createVirtualPointLight(0xffaa00, 1, 3);
         light.position.set(0, 0.2, 0);
         sprite.add(light);
 
@@ -8890,7 +8892,7 @@ export function spawnDroppedItem(col, row, itemName, quantity = 1) {
     interactables.push(mesh);
 
     // Optional: add a light
-    const light = new THREE.PointLight(0xffaa00, 1, 3);
+    const light = createVirtualPointLight(0xffaa00, 1, 3);
     light.position.set(0, 0.2, 0);
     mesh.add(light);
 

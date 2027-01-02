@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL } from '../../map.js';
+import { createVirtualPointLight } from '../../light-pool.js';
 import { asset } from '../../assets.js';
 import { showDramaticUnlock } from '../../dramatic-banner.js';
 import { addSwirlPortal } from '../swirl-portal.js';
@@ -79,8 +80,8 @@ function _addGoblinCampfireEffects(parentGroup, x, z) {
         if (!firstFlame) firstFlame = mesh;
     }
 
-    // Warm flickering hearth firelight illuminating the Goblin Hideout
-    const fireLight = new THREE.PointLight(0xff7d26, 2.25, 9.5, 1.65);
+    // Warm flickering hearth firelight illuminating the Goblin Hideout (virtual — served by light pool)
+    const fireLight = createVirtualPointLight(0xff7d26, 2.25, 9.5, 1.65);
     fireLight.position.set(0, 0.42, 0);
     fxGroup.add(fireLight);
 
@@ -599,7 +600,7 @@ export function spawnLevel1Objects(ctx) {
 
     // Single flickering ember PointLight + subtle glowing ember halo over the Blood Brazier
     addBreakablePropPreset(ctx, 'bloodBrazier', 8, 27, 0.2, { offsetX: 0, offsetZ: -0.32 });
-    const brazierLight = new THREE.PointLight(0xff6b24, 2.05, 9.0, 1.65);
+    const brazierLight = createVirtualPointLight(0xff6b24, 2.05, 9.0, 1.65);
     brazierLight.position.set(8 * CELL, 0.95, 27 * CELL - 0.32);
     const brazierGlowMat = new THREE.ShaderMaterial({
         transparent: true,

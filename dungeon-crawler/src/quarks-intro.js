@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { acquireDynamicLight, releaseDynamicLight } from './light-pool.js';
 import {
     BatchedParticleRenderer,
     ParticleSystem,
@@ -1170,10 +1171,9 @@ function _launchMagicalBolt(styleKey, travelCells = 2, options = {}) {
     if (arcLine) _jitterBoltArc(arcLine, tipLen, tailLen);
     sceneRef.add(group);
 
-    // Corridor-illuminating dynamic light riding with the bolt
-    const light = new THREE.PointLight(style.lightColor, style.lightIntensity, 6.0, 1.5);
+    // Corridor-illuminating dynamic light riding with the bolt (pooled)
+    const light = acquireDynamicLight(style.lightColor, style.lightIntensity, 6.0, 1.5);
     light.position.copy(startPos);
-    sceneRef.add(light);
 
     _activeBolts.push({
         group,
@@ -1235,7 +1235,7 @@ function _updateMagicalBolts(dt) {
             if (fx.ring.parent) sceneRef.remove(fx.ring);
             fx.ring.geometry.dispose();
             fx.ringMat.dispose();
-            if (fx.light && fx.light.parent) sceneRef.remove(fx.light);
+            if (fx.light) releaseDynamicLight(fx.light);
             _activeImpactFx.splice(i, 1);
         }
     }
@@ -1245,20 +1245,20 @@ function _clearActiveBolts() {
     for (const b of _activeBolts) {
         if (b.group.parent) b.group.parent.remove(b.group);
         _disposeObjectTree(b.group);
-        if (b.light && b.light.parent) b.light.parent.remove(b.light);
+        if (b.light) releaseDynamicLight(b.light);
     }
     _activeBolts.length = 0;
     for (const a of _activeArrows) {
         if (a.group.parent) a.group.parent.remove(a.group);
         _disposeObjectTree(a.group);
-        if (a.light && a.light.parent) a.light.parent.remove(a.light);
+        if (a.light) releaseDynamicLight(a.light);
     }
     _activeArrows.length = 0;
     for (const fx of _activeImpactFx) {
         if (fx.ring.parent) fx.ring.parent.remove(fx.ring);
         fx.ring.geometry.dispose();
         fx.ringMat.dispose();
-        if (fx.light && fx.light.parent) fx.light.parent.remove(fx.light);
+        if (fx.light) releaseDynamicLight(fx.light);
     }
     _activeImpactFx.length = 0;
 }
@@ -1515,9 +1515,8 @@ export function triggerArrowShotEffect(travelCells = 2, options = {}) {
 
     let light = null;
     if (elemPalette) {
-        light = new THREE.PointLight(elemPalette.hex, 2.0, 4.5, 1.6);
+        light = acquireDynamicLight(elemPalette.hex, 2.0, 4.5, 1.6);
         light.position.copy(startPos);
-        sceneRef.add(light);
     }
 
     _activeArrows.push({
@@ -1567,7 +1566,7 @@ function _updateArrows(dt) {
             if (p >= 1) {
                 if (a.group.parent) sceneRef.remove(a.group);
                 _disposeObjectTree(a.group);
-                if (a.light && a.light.parent) sceneRef.remove(a.light);
+                if (a.light) releaseDynamicLight(a.light);
                 _activeArrows.splice(i, 1);
             }
             continue;
@@ -1612,7 +1611,7 @@ function _updateArrows(dt) {
                 if (a.elemPalette) _spawnArrowWallSparks(a.endPos.clone(), a.elemPalette);
                 if (a.group.parent) sceneRef.remove(a.group);
                 _disposeObjectTree(a.group);
-                if (a.light && a.light.parent) sceneRef.remove(a.light);
+                if (a.light) releaseDynamicLight(a.light);
                 _activeArrows.splice(i, 1);
             }
         }

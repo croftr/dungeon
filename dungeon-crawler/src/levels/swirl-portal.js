@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL } from '../map.js';
 import { registerMinimapMarker } from '../minimap-markers.js';
+import { createVirtualPointLight } from '../light-pool.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  SWIRL PORTAL  — flat floor teleport effect.
@@ -77,8 +78,8 @@ export function addSwirlPortal(scene, interactables, col, row, targetLevel, targ
     outerRing.onBeforeRender = () => { outerRing.rotation.z += 0.012; };
     innerRing.onBeforeRender = () => { innerRing.rotation.z -= 0.02; };
 
-    // Gentle point light pulsing above the swirl
-    const light = new THREE.PointLight(v.light, 2.5, 4);
+    // Gentle point light pulsing above the swirl (virtual — served by light pool)
+    const light = createVirtualPointLight(v.light, 2.5, 4);
     light.position.set(0, 0.8, 0);
     swirl.add(light);
     glow.onBeforeRender = () => {

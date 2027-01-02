@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CELL, WALL_H } from '../map.js';
 import { registerMinimapMarker } from '../minimap-markers.js';
+import { createVirtualPointLight } from '../light-pool.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MIST PORTAL  — a shimmering curtain of mist that spans a corridor and acts
@@ -65,8 +66,8 @@ export function addMistPortal(scene, interactables, col, row, opts = {}) {
         });
     }
 
-    // Soft glow from within the mist.
-    const light = new THREE.PointLight(color, 1.6, 4.5);
+    // Soft glow from within the mist (virtual — served by light pool).
+    const light = createVirtualPointLight(color, 1.6, 4.5);
     light.position.set(0, WALL_H * 0.55, 0);
     group.add(light);
 

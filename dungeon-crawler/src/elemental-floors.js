@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { asset } from './assets.js';
 import ELEMENT_FLOORS from './data/element-floors.json';
+import { createVirtualPointLight } from './light-pool.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  ELEMENTAL FLOORS — Seamless lit/emissive floor patches, per-element FX &
@@ -774,7 +775,7 @@ function _spawnTileFx(scene, r, c, element) {
 function _addClusterUnderglowLight(scene, wx, wz, element, phaseSeed) {
   if (_underglowLights.length >= MAX_UNDERGLOW_LIGHTS) return;
   const vis = ELEM_VISUAL[element] ?? ELEM_VISUAL.fire;
-  const light = new THREE.PointLight(vis.lightColor, vis.lightIntensity, vis.lightDistance, 1.8);
+  const light = createVirtualPointLight(vis.lightColor, vis.lightIntensity, vis.lightDistance, 1.8);
   light.position.set(wx, 0.24, wz);
   scene.add(light);
   _underglowLights.push({
@@ -805,7 +806,7 @@ export function clearElementalFloors(scene) {
   _disposableMats.length = 0;
 
   for (const entry of _underglowLights) {
-    scene.remove(entry.light);
+    entry.light.dispose();
   }
   _underglowLights.length = 0;
   _emitters.length = 0;
