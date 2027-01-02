@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup } from './player.js';
+import { BESPOKE_WEAPONS } from './bespoke-weapons.js';
 
 const POOL_SIZE = 3;
 const TRAIL_SAMPLES = 16;
@@ -63,6 +64,17 @@ export function resolveMeleeArchetype(weaponDef = null, attackType = 'swipe') {
   if (name.includes('trident') || name.includes('tridant')) return { archetype: 'trident', twoHanded: false };
   if (attackType === 'bash') return { archetype: 'mace', twoHanded: false };
   return { archetype: 'sword', twoHanded: false };
+}
+
+/**
+ * Resolve a weapon definition to a bespoke swing variant ID if registered in
+ * `BESPOKE_WEAPONS` (via `"swingVariant"` on the weapon item JSON), else `null`.
+ * @param {object|null} weaponDef
+ * @returns {string|null}
+ */
+export function resolveSwingVariant(weaponDef = null) {
+  const id = weaponDef?.swingVariant;
+  return (id && Object.prototype.hasOwnProperty.call(BESPOKE_WEAPONS, id)) ? id : null;
 }
 
 /**
@@ -171,7 +183,31 @@ function _makeMaterials() {
     opacity: 1,
   });
 
-  return { steelMat, bronzeMat, woodMat, darkWoodMat, crystalMat };
+  // Rough dark hammered iron for bands, crude weapons, and fittings
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x5c626a,
+    metalness: 0.68,
+    roughness: 0.56,
+    envMapIntensity: 3.4,
+    emissive: new THREE.Color(0x16191e),
+    emissiveIntensity: 0.45,
+    transparent: true,
+    opacity: 1,
+  });
+
+  // Worn dark leather wrap for handles and grips
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2315,
+    metalness: 0.04,
+    roughness: 0.90,
+    envMapIntensity: 1.2,
+    emissive: new THREE.Color(0x120a05),
+    emissiveIntensity: 0.30,
+    transparent: true,
+    opacity: 1,
+  });
+
+  return { steelMat, bronzeMat, woodMat, darkWoodMat, crystalMat, ironMat, leatherMat };
 }
 
 function _tag(mesh) {
@@ -611,8 +647,33 @@ function _createSlot(camera) {
     shield:      _buildShieldMesh(mats),
     roundShield: _buildRoundShieldMesh(mats),
   };
+
+  for (const [id, def] of Object.entries(BESPOKE_WEAPONS)) {
+    models[`bespoke:${id}`] = def.buildMesh(mats, _tag);
+  }
+
+  // Collect every unique material (shared + any custom bespoke materials) so
+  // fade-in/fade-out opacity works automatically for every weapon.
+  const materialSet = new Set([
+    mats.steelMat,
+    mats.bronzeMat,
+    mats.woodMat,
+    mats.darkWoodMat,
+    mats.crystalMat,
+    mats.ironMat,
+    mats.leatherMat,
+  ]);
   for (const m of Object.values(models)) {
     m.visible = false;
+    m.traverse((child) => {
+      if (child.isMesh && child.material) {
+        const list = Array.isArray(child.material) ? child.material : [child.material];
+        for (const mat of list) {
+          mat.transparent = true;
+          materialSet.add(mat);
+        }
+      }
+    });
     root.add(m);
   }
 
@@ -624,7 +685,7 @@ function _createSlot(camera) {
     root,
     models,
     mats,
-    allMaterials: [mats.steelMat, mats.bronzeMat, mats.woodMat, mats.darkWoodMat, mats.crystalMat],
+    allMaterials: [...materialSet],
     smear,
     animating: false,
     tween: null,
@@ -894,7 +955,10 @@ export function playSwordSwing(
   const { archetype, twoHanded } = attackType === 'shield'
     ? { archetype: 'shield', twoHanded: false }
     : resolveMeleeArchetype(weaponDef, attackType);
-  const cfg = ARCHETYPE_CONFIGS[archetype] ?? ARCHETYPE_CONFIGS.sword;
+  const bespokeId = attackType === 'shield' ? null : resolveSwingVariant(weaponDef);
+  const bespoke = bespokeId ? BESPOKE_WEAPONS[bespokeId] : null;
+  const baseCfg = ARCHETYPE_CONFIGS[bespoke?.baseArchetype ?? archetype] ?? ARCHETYPE_CONFIGS.sword;
+  const cfg = bespoke?.config ? { ...baseCfg, ...bespoke.config } : baseCfg;
 
   // Left hand always swings from the left (-1 → right); right hand always
   // swings from the right (+1 → left). Skill-slot swings fall back to column.
@@ -913,15 +977,19 @@ export function playSwordSwing(
   for (const m of Object.values(models)) m.visible = false;
   let activeModelKey = null;
   if (!cfg.noMesh) {
-    if (archetype === 'axe' && twoHanded) activeModelKey = 'greataxe';
+    if (bespokeId) activeModelKey = `bespoke:${bespokeId}`;
+    else if (archetype === 'axe' && twoHanded) activeModelKey = 'greataxe';
     else if (archetype === 'mace' && twoHanded) activeModelKey = 'warhammer';
     else if (archetype === 'shield') {
       activeModelKey = resolveShieldShape(weaponDef) === 'round' ? 'roundShield' : 'shield';
     } else activeModelKey = archetype;
     if (models[activeModelKey]) {
       models[activeModelKey].visible = true;
-      // Mirror single-bit axe head when swung from the left so the cutting edge leads!
-      const xScale = (archetype === 'axe' && !twoHanded && side < 0) ? -1 : 1;
+      // Mirror single-bit axe head (or asymmetric bespoke weapons) when swung from the left!
+      const shouldMirror = bespoke
+        ? !!(bespoke.mirrorLeftHand && side < 0)
+        : (archetype === 'axe' && !twoHanded && side < 0);
+      const xScale = shouldMirror ? -1 : 1;
       const s = (twoHanded ? cfg.twoHandScale : 1.0) * wsScaleBoost;
       models[activeModelKey].scale.set(xScale * s, s, s);
     }
@@ -952,6 +1020,9 @@ export function playSwordSwing(
     mats.crystalMat.emissive.setHex(0xffb84d);
     mats.crystalMat.emissiveIntensity = 1.15;
     smear.material.color.setHex(cfg.defaultSmearColor);
+  }
+  if (bespoke?.applyTint && activeModelKey && models[activeModelKey]) {
+    bespoke.applyTint(models[activeModelKey], mats, effectiveColorHex, isWeaponSkill);
   }
 
   root.visible = !cfg.noMesh;

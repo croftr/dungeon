@@ -2,11 +2,14 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import WEAPONS from '../src/data/items/weapons.json';
 import SHIELDS from '../src/data/items/shields.json';
+import MERCHANT from '../src/data/merchant.json';
+import { BESPOKE_WEAPONS } from '../src/bespoke-weapons.js';
 import {
   initSwordSwing,
   playSwordSwing,
   playShieldBash,
   resolveMeleeArchetype,
+  resolveSwingVariant,
   resolveShieldShape,
 } from '../src/sword-swing.js';
 import { tweenGroup } from '../src/player.js';
@@ -137,6 +140,66 @@ describe('melee weapon archetype resolution and 3D swing lifecycle', () => {
     expect(kiteModelIdx).toBeGreaterThanOrEqual(0);
     expect(roundModelIdx).toBeGreaterThanOrEqual(0);
     expect(roundModelIdx).not.toBe(kiteModelIdx);
+    now += 600;
+    tweenGroup.update(now);
+
+    const visibleChildren = camera.children.filter((c) => c.visible);
+    expect(visibleChildren.length).toBe(0);
+  });
+
+  it('resolves bespoke swingVariant models distinctly from their base archetype', () => {
+    // Every swingVariant referenced in weapons.json must be registered in BESPOKE_WEAPONS
+    for (const w of WEAPONS) {
+      if (w.swingVariant) {
+        expect(BESPOKE_WEAPONS).toHaveProperty(w.swingVariant);
+        expect(resolveSwingVariant(w)).toBe(w.swingVariant);
+      }
+    }
+
+    const goblinClub = WEAPONS.find((w) => w.name === 'Goblin Club');
+    const warHammer = WEAPONS.find((w) => w.name === 'War Hammer');
+    const mace = WEAPONS.find((w) => w.name === 'Mace');
+    expect(goblinClub).toBeTruthy();
+    expect(warHammer).toBeTruthy();
+    expect(resolveSwingVariant(goblinClub)).toBe('goblin_club');
+    expect(resolveSwingVariant(warHammer)).toBe('stone_warhammer');
+    expect(resolveSwingVariant(mace)).toBeNull();
+    expect(resolveSwingVariant({ name: 'Unknown', swingVariant: 'does_not_exist' })).toBeNull();
+    expect(resolveSwingVariant(null)).toBeNull();
+
+    // Goblin Club and War Hammer are available in the Quartermaster's shop
+    expect(MERCHANT.stock).toContain('Goblin Club');
+    expect(MERCHANT.stock).toContain('War Hammer');
+
+    const camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.1, 100);
+    initSwordSwing(camera);
+
+    const getVisibleModelIndex = () => {
+      const activeRoot = camera.children.find((c) => c.isGroup && c.visible);
+      if (!activeRoot) return -1;
+      return activeRoot.children.findIndex((child) => child.visible);
+    };
+
+    let now = performance.now();
+
+    playSwordSwing('right', 0, null, 'bash', mace);
+    const maceModelIdx = getVisibleModelIndex();
+    now += 600;
+    tweenGroup.update(now);
+
+    playSwordSwing('right', 0, null, 'bash', goblinClub);
+    const clubModelIdx = getVisibleModelIndex();
+    now += 600;
+    tweenGroup.update(now);
+
+    playSwordSwing('right', 0, null, 'bash', warHammer);
+    const warHammerModelIdx = getVisibleModelIndex();
+    expect(maceModelIdx).toBeGreaterThanOrEqual(0);
+    expect(clubModelIdx).toBeGreaterThanOrEqual(0);
+    expect(warHammerModelIdx).toBeGreaterThanOrEqual(0);
+    expect(clubModelIdx).not.toBe(maceModelIdx);
+    expect(warHammerModelIdx).not.toBe(maceModelIdx);
+    expect(warHammerModelIdx).not.toBe(clubModelIdx);
     now += 600;
     tweenGroup.update(now);
 
