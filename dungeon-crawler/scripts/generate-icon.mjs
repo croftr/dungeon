@@ -207,7 +207,7 @@ ${cellLines.join('\n')}
 
 CRITICAL Grid & Background Rules:
 - Place ALL items on ONE COMPLETELY FLAT, SOLID, UNIFORM PURE MAGENTA (#FF00FF) background.
-- Strictly NO grid lines, NO borders, NO boxes, NO frames, NO cell outlines, NO numbers, NO labels, NO text anywhere on the image.
+- Strictly NO grid lines, NO borders, NO black boxes, NO darker magenta boxes, NO frames, NO cell outlines, NO numbers, NO labels, NO text anywhere on the image.
 - Each item must be neatly centered inside its own invisible ${gridN}x${gridN} cell with generous empty #FF00FF magenta gutters between every row and column so NO two items ever touch or overlap.
 - Strictly NO cast shadows, NO drop shadows, NO fog, NO mist, NO glowing aura, NO vignette, NO gradients on the magenta background.
 - Avoid using bright magenta/hot-pink on the items themselves so every silhouette separates cleanly from the #FF00FF background.`;
@@ -615,6 +615,54 @@ async function generateOne(apiKey, spec, opts) {
   console.log(`[ok]   ${spec.name} -> ${spec.outPath} via ${model} (${stat.size} bytes)`);
 }
 
+/**
+ * Safety net for sliced high-res cells: if the model drew a faint border box or
+ * slightly different magenta tint inside a cell, strip the outer 4px of its
+ * opaque bounding box and re-run chroma-key removal using the cell's own corners.
+ */
+async function ensureCleanCellCutout(cellPngBuf) {
+  const { data, info } = await sharp(cellPngBuf).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] > 30) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX - minX < 20 || maxY - minY < 20) return cellPngBuf;
+
+  const inset = Math.max(4, Math.round((maxX - minX) * 0.02));
+  const pts = [
+    [minX + inset, minY + inset],
+    [maxX - inset, minY + inset],
+    [minX + inset, maxY - inset],
+    [maxX - inset, maxY - inset],
+  ];
+  let pinkCorners = 0;
+  for (const [x, y] of pts) {
+    const idx = (y * width + x) * 4;
+    const r = data[idx], g = data[idx + 1], b = data[idx + 2], a = data[idx + 3];
+    if (a > 120 && (r - g) > 40 && (b - g) > 35 && r > 100 && b > 95) pinkCorners++;
+  }
+  if (pinkCorners < 2) return cellPngBuf;
+
+  const cropped = await sharp(cellPngBuf)
+    .extract({
+      left: minX + inset,
+      top: minY + inset,
+      width: Math.max(16, (maxX - minX + 1) - inset * 2),
+      height: Math.max(16, (maxY - minY + 1) - inset * 2),
+    })
+    .png()
+    .toBuffer();
+  return removeChromaBackground(cropped);
+}
+
 async function generateGridBatch(apiKey, batchIndex, gridN, batchSpecs, opts) {
   const parts = [
     { inlineData: { mimeType: 'image/png', data: opts.styleRefB64 } },
@@ -645,7 +693,8 @@ async function generateGridBatch(apiKey, batchIndex, gridN, batchSpecs, opts) {
 
   for (let i = 0; i < batchSpecs.length; i++) {
     const spec = batchSpecs[i];
-    await finalizeIcon(cells[i], spec.outPath, { size: opts.size, padding: opts.padding });
+    const cleanCell = await ensureCleanCellCutout(cells[i]);
+    await finalizeIcon(cleanCell, spec.outPath, { size: opts.size, padding: opts.padding });
     const stat = fs.statSync(spec.outPath);
     console.log(`  [ok] ${spec.name} -> ${spec.outPath} (${stat.size} bytes)`);
   }
