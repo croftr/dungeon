@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { gltfLoader as _gltfLoader, disposeClonedMaterials } from './gltf-loader.js';
-import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, addCeilingHole, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
+import { CELL, WALL_H, dungeonMap, CELL_FLOOR, CELL_PORTCULLIS, cellToWorld, buildLevel, addCeilingHole, carveWallAlcove, createPbrSurfaceMaterial, level1Map, level2Map, level3Map, level4Map, isPassable, spawnElementFloorAt, elementFloorCellId, CROW_REALM_LEVEL, FLAME_ZONE_LEVEL, ICE_ZONE_LEVEL } from './map.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
 import { tweenGroup, isInFrontOfPlayer, player, FACING_ANGLES, setPlayerFrozen, setPlayerTrapped } from './player.js';
 import { showMessage, drawMinimap, updateStatus } from './minimap.js';
@@ -1571,6 +1571,58 @@ export function initObjects(scene, camera) {
                     } else {
                         showMessage("You can't reach that from here.");
                     }
+                }
+                break;
+            } else if (obj.userData.isAlcoveItem) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 1 && distCol <= 1) {
+                    const ud = obj.userData;
+                    const entry = ud.contents?.[ud.slotIdx];
+                    if (entry != null) {
+                        const itemName = typeof entry === 'string' ? entry : entry.name;
+                        const qty = (typeof entry === 'object' && entry.quantity) ? entry.quantity : 1;
+                        const isHQ = typeof entry === 'object' && !!entry.hq;
+                        if (itemName === 'Gold Coins') {
+                            addGold(qty);
+                            ud.contents[ud.slotIdx] = null;
+                            if (ud.persistenceKey) _containerContentsPersistence[ud.persistenceKey] = ud.contents;
+                            ud.syncVisuals?.();
+                            showMessage(`Picked up ${qty} Gold Coins.`);
+                            playItemSound('Gold Coins');
+                        } else {
+                            let added = false;
+                            for (let i = 0; i < 4; i++) {
+                                if (equip.addItemToInventory(i, itemName, qty, { hq: isHQ })) {
+                                    added = true;
+                                    addLogEntry({ type: 'item', subtype: 'loot', itemName, time: Date.now() });
+                                    const pickedDef = getItemDef(itemName);
+                                    const wsSuffix = pickedDef?.weaponSkill?.name ? ` — Skill: ${pickedDef.weaponSkill.name}` : '';
+                                    const qtyPrefix = qty > 1 ? `${qty}× ` : '';
+                                    showMessage(`Picked up ${qtyPrefix}${itemName}${wsSuffix}.`);
+                                    playItemSound(itemName);
+                                    ud.contents[ud.slotIdx] = null;
+                                    if (ud.persistenceKey) _containerContentsPersistence[ud.persistenceKey] = ud.contents;
+                                    ud.syncVisuals?.();
+                                    break;
+                                }
+                            }
+                            if (!added) {
+                                showMessage("Inventory is full!");
+                            }
+                        }
+                    }
+                } else {
+                    showMessage("Move closer to the alcove to reach that.");
+                }
+                break;
+            } else if (obj.userData.isWallAlcove) {
+                const distRow = Math.abs(player.gridRow - obj.userData.gridRow);
+                const distCol = Math.abs(player.gridCol - obj.userData.gridCol);
+                if (distRow <= 1 && distCol <= 1) {
+                    openChestModal(obj);
+                } else {
+                    showMessage("Move closer to the alcove to inspect it.");
                 }
                 break;
             } else if (obj.userData.isChest) {
@@ -4443,7 +4495,7 @@ export function spawnObjectsForLevel() {
         addStatue, addPortalActivatorStatue, addPartyConfirmNPC, addDialogueNPC, addCustomNPC,
         addAnvil, addAlchemyWorkshop, addDroppedTorch, addCollapsedEntrance, addEtherealEgg, addStairs,
         addTrap1, addTrap, createWallButton, addArmourStand, addTrainingConsole, addPitLadder,
-        addPlaque,
+        addPlaque, addWallAlcove,
         // Level 1 state flags
         starterPortalEnabled: _state.starterPortalEnabled,
         starterGateOpened: _state.starterGateOpened,
@@ -4975,6 +5027,167 @@ function addKeyhole(scene, loader, col, row, rotY, offsetX = 0, offsetZ = 0, tar
 
 export function spawnArenaPortal(row, col) {
     addPortal(objectsGroup, _gltfLoader, col, row, 0, 0, 0, 0, null, null, null, true);
+}
+
+const _alcoveIconLoader = new THREE.TextureLoader();
+const _alcoveIconTexCache = new Map();
+
+function _getAlcoveIconTexture(iconPath) {
+    if (_alcoveIconTexCache.has(iconPath)) return _alcoveIconTexCache.get(iconPath);
+    const tex = _alcoveIconLoader.load(asset(iconPath));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    _alcoveIconTexCache.set(iconPath, tex);
+    return tex;
+}
+
+/**
+ * Carves a recessed stone wall alcove into the wall bordering floor cell
+ * `(row, col)` on `face` ('north' | 'south' | 'east' | 'west') and populates
+ * its stone shelf with interactive items.
+ *
+ * - Clicking an item on the shelf picks it up directly into party inventory.
+ * - Clicking the alcove opening opens the container modal so items can also
+ *   be inspected or deposited back onto the shelf.
+ */
+export function addWallAlcove(container, col, row, face, contents = [], opts = {}) {
+    const mapScene = container.parent ?? container;
+    const metrics = carveWallAlcove(mapScene, row, col, face, opts);
+    if (!metrics) return null;
+
+    const persistenceKey = `${window.currentLevel ?? 0},alcove,${row},${col},${face}`;
+    let liveContents;
+    if (_containerContentsPersistence[persistenceKey] !== undefined) {
+        liveContents = _containerContentsPersistence[persistenceKey];
+    } else {
+        liveContents = Array.isArray(contents) ? [...contents] : [];
+        _containerContentsPersistence[persistenceKey] = liveContents;
+    }
+
+    // Anchor at the exterior wall face so wall-dressing automatically avoids it
+    const alcoveGroup = new THREE.Group();
+    alcoveGroup.name = `wall-alcove:${row},${col}:${face}`;
+    alcoveGroup.position.set(metrics.faceCenterWorld.x, 0, metrics.faceCenterWorld.z);
+    container.add(alcoveGroup);
+
+    // Local coordinates relative to alcoveGroup:
+    // +Z is outward into the room, -Z is deeper into the carved recess.
+    const localRotY = metrics.facingRotY;
+    const innerGroup = new THREE.Group();
+    innerGroup.rotation.y = localRotY;
+    alcoveGroup.add(innerGroup);
+
+    const shelfY = metrics.shelfY;
+    const shelfZ = -metrics.depth * 0.46;
+
+    // Subtle warm accent light aimed low across the shelf & items (not blowing out the arch ceiling)
+    const accentLight = new THREE.PointLight(0xffe0aa, 0.38, 1.35, 1.8);
+    accentLight.position.set(0, shelfY + 0.24, shelfZ + 0.16);
+    innerGroup.add(accentLight);
+
+    // Backing hitbox covering the recessed opening (opens container modal on click)
+    const hitGeo = new THREE.BoxGeometry(metrics.openW, metrics.openH, metrics.depth);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.set(0, shelfY + metrics.openH / 2, -metrics.depth / 2);
+    innerGroup.add(hitMesh);
+
+    const itemsGroup = new THREE.Group();
+    innerGroup.add(itemsGroup);
+    let spawnedSprites = [];
+
+    const syncVisuals = () => {
+        // Remove previous item sprites from interactables and scene
+        for (const sp of spawnedSprites) {
+            const idx = interactables.indexOf(sp);
+            if (idx !== -1) interactables.splice(idx, 1);
+            if (sp.material) sp.material.dispose();
+        }
+        spawnedSprites = [];
+        while (itemsGroup.children.length > 0) {
+            const ch = itemsGroup.children.pop();
+            if (ch.isMesh && ch.geometry && !ch.userData?._sharedGeo) ch.geometry.dispose();
+        }
+
+        // Collect up to 3 non-null items to display side-by-side on the shelf
+        const visibleEntries = [];
+        for (let i = 0; i < liveContents.length; i++) {
+            if (liveContents[i] != null) {
+                visibleEntries.push({ entry: liveContents[i], slotIdx: i });
+                if (visibleEntries.length >= 3) break;
+            }
+        }
+
+        accentLight.intensity = visibleEntries.length > 0 ? 0.38 : 0.10;
+
+        const layoutsByCount = {
+            1: [{ x: 0, z: 0 }],
+            2: [{ x: -0.18, z: 0.025 }, { x: 0.18, z: -0.02 }],
+            3: [{ x: -0.25, z: 0.02 }, { x: 0, z: -0.03 }, { x: 0.25, z: 0.025 }],
+        };
+        const layout = layoutsByCount[visibleEntries.length] ?? [];
+
+        visibleEntries.forEach(({ entry, slotIdx }, visIdx) => {
+            const itemName = typeof entry === 'string' ? entry : entry.name;
+            const itemDef = getItemDef(itemName);
+            const iconPath = itemDef?.icon || (itemName === 'Gold Coins' ? '/icons/loot/gold_coins.webp' : null);
+            const slotPos = layout[visIdx] ?? { x: 0, z: 0 };
+            const xOff = slotPos.x;
+            const zPos = shelfZ + slotPos.z;
+
+            // Grounding contact shadow directly on the stone shelf slab
+            const shadow = createBlobShadow(0.16);
+            shadow.position.set(xOff, shelfY + 0.005, zPos);
+            itemsGroup.add(shadow);
+
+            const spriteSize = visibleEntries.length === 3 ? 0.26 : 0.30;
+            const spriteMat = iconPath
+                ? new THREE.SpriteMaterial({
+                    map: _getAlcoveIconTexture(iconPath),
+                    transparent: true,
+                    alphaTest: 0.15,
+                    depthWrite: true,
+                })
+                : new THREE.SpriteMaterial({ color: 0xffd27d });
+
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(spriteSize, spriteSize, 1);
+            // Seat slightly below half-height to compensate for transparent bottom padding in item icons
+            sprite.position.set(xOff, shelfY + spriteSize * 0.43, zPos);
+            sprite.userData = {
+                isAlcoveItem: true,
+                gridRow: row,
+                gridCol: col,
+                face,
+                slotIdx,
+                itemName,
+                contents: liveContents,
+                persistenceKey,
+                syncVisuals,
+            };
+            itemsGroup.add(sprite);
+            interactables.push(sprite);
+            spawnedSprites.push(sprite);
+        });
+
+        opts.onContentsChange?.(liveContents);
+    };
+
+    hitMesh.userData = {
+        isWallAlcove: true,
+        gridRow: row,
+        gridCol: col,
+        face,
+        title: opts.title ?? 'Wall Alcove',
+        contents: liveContents,
+        persistenceKey,
+        syncVisuals,
+    };
+    interactables.push(hitMesh);
+
+    syncVisuals();
+    return { group: alcoveGroup, hitMesh, syncVisuals };
 }
 
 // Wall-mounted plaque: a weathered stone slab with text chiselled into it.
@@ -6542,6 +6755,7 @@ function _renderChestPartyInv() {
                     if (_activeShrineLootObj?.userData.persistenceKey) {
                         _containerContentsPersistence[_activeShrineLootObj.userData.persistenceKey] = _activeChestContents;
                     }
+                    _activeShrineLootObj?.userData.syncVisuals?.();
                 });
 
                 equip.attachTooltipListeners(slot, () => ({ 
@@ -6640,7 +6854,7 @@ export function openChestModal(chestObj) {
     const isTreasurePile = !!chestObj.userData.isTreasurePile;
     if (isTreasurePile) {
         playTreasurePileOpenSound();
-    } else {
+    } else if (!chestObj.userData.isWallAlcove) {
         playChestOpenSound();
     }
     _activeSentLabelId = 'chest-sent-label';
@@ -7896,6 +8110,7 @@ function _sendChestItem(equip, slots, contents, slotIdx, itemDef, targetIdx) {
         if (_activeShrineLootObj?.userData.persistenceKey) {
             _containerContentsPersistence[_activeShrineLootObj.userData.persistenceKey] = contents;
         }
+        _activeShrineLootObj?.userData.syncVisuals?.();
         return;
     }
 
@@ -7937,6 +8152,7 @@ function _sendChestItem(equip, slots, contents, slotIdx, itemDef, targetIdx) {
         if (_activeShrineLootObj?.userData.persistenceKey) {
             _containerContentsPersistence[_activeShrineLootObj.userData.persistenceKey] = contents;
         }
+        _activeShrineLootObj?.userData.syncVisuals?.();
         // Refresh the deposit panel so the received item shows up
         if (targetIdx === _chestPartyMemberIdx) _renderChestPartyInv();
     } else {

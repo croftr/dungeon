@@ -113,6 +113,7 @@ export function spawnLevel1Objects(ctx) {
         addPortal, addPortcullis, addBossGateDecor, addKeyhole,
         addStatue, addPortalActivatorStatue,
         addTrap1, addCustomNPC, addDialogueNPC, addPitLadder, addShop,
+        addWallAlcove,
         createWallButton,
         mummyGateOpened,
         mummyEscapeGateOpened,
@@ -219,8 +220,8 @@ export function spawnLevel1Objects(ctx) {
         'Chain Shirt', 'Iron Gauntlets',
     ]);
 
-    // 9. North crypt alcove south of north corridor (col 31, row 7)
-    addChest(group, loader, 31, 7, Math.PI, 0.7, [
+    // 9. North crypt alcove south of north corridor (col 31, row 7, south focal wall)
+    addWallAlcove(group, 31, 7, 'south', [
         'Chainmail Leggings', 'Iron-Shod Boots',
     ]);
 
@@ -244,9 +245,14 @@ export function spawnLevel1Objects(ctx) {
         'Iron Helm',
     ]);
 
-    // 14. South-east chamber north of row 41 hallway (col 32, row 37)
-    addChest(group, loader, 32, 37, 0, -0.7, [
+    // 14. South-east chamber north of row 41 hallway (col 32, row 37, dead-ahead on north wall)
+    addWallAlcove(group, 32, 37, 'north', [
         'Travelling Cloak', 'Ashen Shroud',
+    ]);
+
+    // 16. Entry corridor T-junction focal wall (col 3, row 24, west wall straight ahead from entrance)
+    addWallAlcove(group, 3, 24, 'west', [
+        'Minor Healing Potion', 'Minor Mana Potion',
     ]);
 
     // 15. Mid-West Goblin War-Camp (Hideout #2) — moved from South alcove (col 20, row 49)

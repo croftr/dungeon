@@ -1201,8 +1201,17 @@ export function buildLevel(scene) {
   _overriddenCeilCells.clear();
   _overriddenWallBoxes.clear();
   _overriddenWallFaces.clear();
+  _rareWallFaceInstances.clear();
   _ceilInstanceIndex.clear();
   _currentCeilIM = null;
+  _wallInstanceIndex.clear();
+  _currentWallIM = null;
+  for (const entry of _alcoveWalls.values()) {
+    entry.group.traverse((ch) => {
+      if (ch.isMesh && ch.userData?._ownedGeometry && ch.geometry) ch.geometry.dispose();
+    });
+  }
+  _alcoveWalls.clear();
   for (const d of _ceilingSlimeDrips) {
     if (d.splashMat) d.splashMat.dispose();
   }
@@ -1290,6 +1299,7 @@ export function buildLevel(scene) {
       const wx = c * CELL, wz = r * CELL;
       if (cell === CELL_WALL) {
         dummy.position.set(wx, WALL_H / 2, wz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        _wallInstanceIndex.set(`${r},${c}`, wI);
         wallIM.setMatrixAt(wI++, dummy.matrix);
       } else if (cell === CELL_BLACK_WALL) {
         dummy.position.set(wx, WALL_H / 2, wz); dummy.updateMatrix();
@@ -1347,6 +1357,7 @@ export function buildLevel(scene) {
   ceilIM.instanceMatrix.needsUpdate = true;
 
   scene.add(wallIM); currentMapMeshes.push(wallIM);
+  _currentWallIM = wallIM;
   scene.add(blackWallIM); currentMapMeshes.push(blackWallIM);
   scene.add(floorIM); currentMapMeshes.push(floorIM);
   scene.add(ceilIM); currentMapMeshes.push(ceilIM);
@@ -1372,10 +1383,534 @@ export function buildLevel(scene) {
 
 let _currentCeilIM = null;
 const _ceilInstanceIndex = new Map();
+let _currentWallIM = null;
+const _wallInstanceIndex = new Map();
+const _alcoveWalls = new Map(); // "wr,wc" -> { group, faces: Map<face, opts> }
 const _overriddenFloorCells = new Set();
 const _overriddenCeilCells = new Set();
 const _overriddenWallBoxes = new Set();
 const _overriddenWallFaces = new Set();
+const _rareWallFaceInstances = new Map(); // "r,c,N|S|E|W" -> { im, index }
+
+const ALCOVE_FACE_META = {
+  north: { dr: -1, dc: 0, rotY: 0,           faceKey: 'N' },
+  south: { dr:  1, dc: 0, rotY: Math.PI,     faceKey: 'S' },
+  west:  { dr:  0, dc: -1, rotY: Math.PI / 2, faceKey: 'W' },
+  east:  { dr:  0, dc:  1, rotY: -Math.PI / 2, faceKey: 'E' },
+};
+
+function _buildWallQuadGeometry() {
+  const half = CELL / 2;
+  const halfH = WALL_H / 2;
+  const geo = new THREE.PlaneGeometry(CELL, WALL_H);
+  geo.translate(0, 0, half);
+  const count = geo.attributes.position.count;
+  geo.setAttribute('uv1', geo.attributes.uv.clone());
+  geo.setAttribute('aUvVariation', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  const shade = new Float32Array(count).fill(1.0);
+  geo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
+  return geo;
+}
+
+let _alcoveTrimMat = null;
+
+function _getAlcoveTrimMaterial() {
+  if (_alcoveTrimMat) return _alcoveTrimMat;
+  // Use the real PBR cracked-stone texture set (albedo + normal + roughness + AO)
+  // slightly lifted in value so the carved masonry reads distinctly against the
+  // rougher mossy dungeon bricks while matching their PBR relief and weathering.
+  _alcoveTrimMat = createPbrSurfaceMaterial(
+    asset('/textures/wall-cracked.webp'),
+    {
+      roughness: 0.90,
+      metalness: 0.04,
+      color: new THREE.Color(0xc4bcb0),
+    },
+    { cache: false }
+  );
+  return _alcoveTrimMat;
+}
+
+/**
+ * Builds a hand-hewn, subtly chipped stone block with world-scale box-projected
+ * UVs (so PBR stone textures never stretch) and optional trapezoidal top taper
+ * for tightly interlocking arch voussoirs.
+ */
+function _makeWeatheredStoneBox(w, h, d, seed, { taper = 0, chip = 0.006, uvScale = 0.55 } = {}) {
+  const segX = Math.max(2, Math.min(6, Math.round(w / 0.14)));
+  const segY = Math.max(2, Math.min(4, Math.round(h / 0.10)));
+  const segZ = Math.max(2, Math.min(4, Math.round(d / 0.16)));
+  const geo = new THREE.BoxGeometry(w, h, d, segX, segY, segZ);
+
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
+  const uv = geo.attributes.uv;
+  const rng = mulberry32(seed);
+  const uvOffU = rng();
+  const uvOffV = rng();
+
+  const hw = w / 2;
+  const hh = h / 2;
+  const hd = d / 2;
+
+  // Deterministic 3D hash so coincident vertices on shared edges move identically (watertight)
+  const hash3 = (x, y, z) => {
+    const ix = Math.round(x * 200);
+    const iy = Math.round(y * 200);
+    const iz = Math.round(z * 200);
+    let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(iz, 2147483647) + seed;
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return (((n ^ (n >>> 16)) >>> 0) / 4294967296) * 2 - 1;
+  };
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    // Optional trapezoidal widening toward the top (+Y) for interlocking voussoirs
+    if (taper !== 0) {
+      const yFrac = (y + hh) / (h || 1); // 0 at bottom, 1 at top
+      x *= 1 + taper * yFrac;
+    }
+
+    // Subtle hand-hewn chipping & organic stone unevenness (stronger near outer edges)
+    const nx = nrm.getX(i);
+    const ny = nrm.getY(i);
+    const nz = nrm.getZ(i);
+
+    // World-scale box-projected UVs based on face normal before displacement
+    if (Math.abs(nz) > 0.5) {
+      uv.setXY(i, x * uvScale + uvOffU, y * uvScale + uvOffV);
+    } else if (Math.abs(ny) > 0.5) {
+      uv.setXY(i, x * uvScale + uvOffU, z * uvScale + uvOffV);
+    } else {
+      uv.setXY(i, z * uvScale + uvOffU, y * uvScale + uvOffV);
+    }
+
+    if (chip > 0) {
+      const edgeX = hw > 0 ? Math.abs(x) / (hw * (1 + Math.max(0, taper))) : 0;
+      const edgeY = hh > 0 ? Math.abs(y) / hh : 0;
+      const edgeZ = hd > 0 ? Math.abs(z) / hd : 0;
+      // Softly bevel & chip sharp 90-degree corners while keeping the flat shelf top usable
+      const isCorner = (edgeX > 0.92 && edgeY > 0.92) || (edgeY > 0.92 && edgeZ > 0.92) || (edgeX > 0.92 && edgeZ > 0.92);
+      const cAmt = isCorner ? chip * 1.15 : chip * 0.55;
+      const dx = hash3(x, y, z) * cAmt;
+      const dy = hash3(x + 17.3, y, z) * cAmt;
+      const dz = hash3(x, y + 31.7, z) * cAmt;
+
+      // Gently pull sharp corners inward for a worn-stone bevel
+      const bevelPull = isCorner ? 0.005 : 0;
+      x += dx - Math.sign(x) * bevelPull;
+      y += dy - Math.sign(y) * bevelPull;
+      z += dz - Math.sign(z) * bevelPull;
+    }
+
+    pos.setXYZ(i, x, y, z);
+  }
+
+  pos.needsUpdate = true;
+  uv.needsUpdate = true;
+  geo.setAttribute('uv1', uv.clone());
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function _buildAlcoveFaceGeometry({
+  openW = 0.88,
+  openH = 0.70,
+  shelfY = 0.74,
+  depth = 0.50,
+} = {}) {
+  const half = CELL / 2;      // 1.0
+  const halfH = WALL_H / 2;   // 1.0
+  const hw = openW / 2;       // 0.44
+  const yBot = shelfY - halfH;
+  const archRise = Math.min(0.22, openH * 0.32);
+  const ySpring = yBot + openH - archRise;
+  const zFront = half;
+  const zBack = half - depth;
+
+  const ARCH_SEGS = 10;
+  const archPts = [];
+  for (let i = 0; i <= ARCH_SEGS; i++) {
+    const theta = Math.PI * (1 - i / ARCH_SEGS); // PI -> 0 (left to right)
+    archPts.push([
+      Math.cos(theta) * hw,
+      ySpring + Math.sin(theta) * archRise,
+    ]);
+  }
+
+  const positions = [];
+  const normals = [];
+  const uvs = [];
+  const shades = [];
+  const indices = [];
+
+  const pushQuad = (p0, p1, p2, p3, n, uv0, uv1, uv2, uv3, s0, s1, s2, s3) => {
+    const base = positions.length / 3;
+    positions.push(...p0, ...p1, ...p2, ...p3);
+    normals.push(...n, ...n, ...n, ...n);
+    uvs.push(...uv0, ...uv1, ...uv2, ...uv3);
+    shades.push(s0, s1, s2, s3);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+
+  const pushTri = (p0, p1, p2, n, uv0, uv1, uv2, s0, s1, s2) => {
+    const base = positions.length / 3;
+    positions.push(...p0, ...p1, ...p2);
+    normals.push(...n, ...n, ...n);
+    uvs.push(...uv0, ...uv1, ...uv2);
+    shades.push(s0, s1, s2);
+    indices.push(base, base + 1, base + 2);
+  };
+
+  const wallUv = (x, y) => [(x + half) / CELL, (y + halfH) / WALL_H];
+
+  // ── 1. Exterior wall surround (seamless stone UVs around the arched opening) ─
+  // Bottom apron
+  pushQuad(
+    [-half, -halfH, zFront], [half, -halfH, zFront], [half, yBot, zFront], [-half, yBot, zFront],
+    [0, 0, 1],
+    wallUv(-half, -halfH), wallUv(half, -halfH), wallUv(half, yBot), wallUv(-half, yBot),
+    1.0, 1.0, 0.92, 0.92
+  );
+  // Left wall side (full height from yBot to top)
+  pushQuad(
+    [-half, yBot, zFront], [-hw, yBot, zFront], [-hw, halfH, zFront], [-half, halfH, zFront],
+    [0, 0, 1],
+    wallUv(-half, yBot), wallUv(-hw, yBot), wallUv(-hw, halfH), wallUv(-half, halfH),
+    1.0, 0.84, 0.96, 1.0
+  );
+  // Right wall side (full height from yBot to top)
+  pushQuad(
+    [hw, yBot, zFront], [half, yBot, zFront], [half, halfH, zFront], [hw, halfH, zFront],
+    [0, 0, 1],
+    wallUv(hw, yBot), wallUv(half, yBot), wallUv(half, halfH), wallUv(hw, halfH),
+    0.84, 1.0, 1.0, 0.96
+  );
+  // Upper arch spandrel strips (from arch curve up to ceiling)
+  for (let i = 0; i < ARCH_SEGS; i++) {
+    const [x0, y0] = archPts[i];
+    const [x1, y1] = archPts[i + 1];
+    pushQuad(
+      [x0, y0, zFront], [x1, y1, zFront], [x1, halfH, zFront], [x0, halfH, zFront],
+      [0, 0, 1],
+      wallUv(x0, y0), wallUv(x1, y1), wallUv(x1, halfH), wallUv(x0, halfH),
+      0.82, 0.82, 1.0, 1.0
+    );
+  }
+
+  // ── 2. Recessed interior cavity (proper 1:1 world UVs + deep cavity AO) ──
+  const dU = depth / CELL;
+
+  // Back wall lower rectangle (+Z)
+  pushQuad(
+    [-hw, yBot, zBack], [hw, yBot, zBack], [hw, ySpring, zBack], [-hw, ySpring, zBack],
+    [0, 0, 1],
+    wallUv(-hw, yBot), wallUv(hw, yBot), wallUv(hw, ySpring), wallUv(-hw, ySpring),
+    0.34, 0.34, 0.28, 0.28
+  );
+  // Back wall upper arch fan (+Z)
+  const centerUv = wallUv(0, ySpring);
+  for (let i = 0; i < ARCH_SEGS; i++) {
+    const [x0, y0] = archPts[i];
+    const [x1, y1] = archPts[i + 1];
+    pushTri(
+      [0, ySpring, zBack], [x1, y1, zBack], [x0, y0, zBack],
+      [0, 0, 1],
+      centerUv, wallUv(x1, y1), wallUv(x0, y0),
+      0.28, 0.22, 0.22
+    );
+  }
+  // Left cheek (+X) — 1:1 world-scale UVs
+  pushQuad(
+    [-hw, yBot, zFront], [-hw, yBot, zBack], [-hw, ySpring, zBack], [-hw, ySpring, zFront],
+    [1, 0, 0],
+    [0, (yBot + halfH) / WALL_H], [dU, (yBot + halfH) / WALL_H],
+    [dU, (ySpring + halfH) / WALL_H], [0, (ySpring + halfH) / WALL_H],
+    0.66, 0.30, 0.26, 0.60
+  );
+  // Right cheek (-X) — 1:1 world-scale UVs
+  pushQuad(
+    [hw, yBot, zBack], [hw, yBot, zFront], [hw, ySpring, zFront], [hw, ySpring, zBack],
+    [-1, 0, 0],
+    [0, (yBot + halfH) / WALL_H], [dU, (yBot + halfH) / WALL_H],
+    [dU, (ySpring + halfH) / WALL_H], [0, (ySpring + halfH) / WALL_H],
+    0.30, 0.66, 0.60, 0.26
+  );
+  // Arched ceiling vault (inward-facing barrel segments)
+  let arcAcc = 0;
+  for (let i = 0; i < ARCH_SEGS; i++) {
+    const [x0, y0] = archPts[i];
+    const [x1, y1] = archPts[i + 1];
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const segLen = Math.hypot(dx, dy);
+    // Inward normal pointing down into the niche
+    const nx = dy / (segLen || 1);
+    const ny = -dx / (segLen || 1);
+    const v0 = arcAcc / CELL;
+    const v1 = (arcAcc + segLen) / CELL;
+    arcAcc += segLen;
+    pushQuad(
+      [x0, y0, zFront], [x0, y0, zBack], [x1, y1, zBack], [x1, y1, zFront],
+      [nx, ny, 0],
+      [0, v0], [dU, v0], [dU, v1], [0, v1],
+      0.46, 0.20, 0.20, 0.46
+    );
+  }
+
+  const geo = new THREE.BufferGeometry();
+  const vertCount = positions.length / 3;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  const uvAttr = new THREE.Float32BufferAttribute(uvs, 2);
+  geo.setAttribute('uv', uvAttr);
+  geo.setAttribute('uv1', uvAttr.clone());
+  geo.setAttribute('aUvVariation', new THREE.BufferAttribute(new Float32Array(vertCount * 3), 3));
+  geo.setAttribute('aShade', new THREE.Float32BufferAttribute(shades, 1));
+  geo.setIndex(indices);
+  return geo;
+}
+
+/**
+ * Builds the dressed carved-stone masonry trim for a wall alcove:
+ *   - Solid protruding stone shelf slab (spanning the full recess + 0.085 lip)
+ *   - Twin carved stone corbels supporting the ledge
+ *   - Left & right stone jamb pilasters
+ *   - Segmental arch voussoir stones + proud central keystone
+ */
+function _buildAlcoveTrimGroup({
+  openW = 0.88,
+  openH = 0.70,
+  shelfY = 0.74,
+  depth = 0.50,
+} = {}, seedBase = 101) {
+  const trimGroup = new THREE.Group();
+  const mat = _getAlcoveTrimMaterial();
+  const half = CELL / 2;
+  const halfH = WALL_H / 2;
+  const hw = openW / 2;
+  const yBot = shelfY - halfH;
+  const archRise = Math.min(0.22, openH * 0.32);
+  const ySpring = yBot + openH - archRise;
+  const zFront = half;
+
+  let blockSeed = seedBase * 7919 + 13;
+  const addStone = (w, h, d, x, y, z, rotZ = 0, opts = {}) => {
+    blockSeed += 97;
+    const geo = _makeWeatheredStoneBox(w, h, d, blockSeed, opts);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    if (rotZ) m.rotation.z = rotZ;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData._ownedGeometry = true;
+    trimGroup.add(m);
+  };
+
+  // 1. Unified stone shelf slab — spans full interior cavity + protrudes 0.085 into room
+  const sillOut = 0.085;
+  const slabThick = 0.075;
+  const slabDepth = depth + sillOut;
+  addStone(
+    openW + 0.16,
+    slabThick,
+    slabDepth,
+    0,
+    yBot - slabThick / 2 + 0.002,
+    zFront + sillOut - slabDepth / 2,
+    0,
+    { chip: 0.005 }
+  );
+  // Subtle stepped under-moulding beneath the protruding lip
+  addStone(
+    openW + 0.10,
+    0.035,
+    0.055,
+    0,
+    yBot - slabThick - 0.016,
+    zFront + 0.028,
+    0,
+    { chip: 0.004 }
+  );
+  // Twin stone corbel brackets under left & right ends of the shelf
+  addStone(0.085, 0.09, 0.065, -hw + 0.02, yBot - slabThick - 0.045, zFront + 0.032, 0, { chip: 0.005 });
+  addStone(0.085, 0.09, 0.065,  hw - 0.02, yBot - slabThick - 0.045, zFront + 0.032, 0, { chip: 0.005 });
+
+  // 2. Carved stone side jambs (segmented into 3 stacked weathered ashlar blocks per side)
+  const jambW = 0.078;
+  const jambD = 0.066;
+  const jambH = ySpring - yBot;
+  const blocksPerSide = 3;
+  const blockH = jambH / blocksPerSide;
+  for (let side of [-1, 1]) {
+    for (let b = 0; b < blocksPerSide; b++) {
+      const by = yBot + (b + 0.5) * blockH;
+      const wJitter = (b % 2 === 1) ? 0.014 : 0;
+      addStone(
+        jambW + wJitter,
+        blockH - 0.006,
+        jambD,
+        side * (hw + (jambW + wJitter) / 2 - 0.018),
+        by,
+        zFront + 0.012,
+        0,
+        { chip: 0.006 }
+      );
+    }
+  }
+
+  // 3. Segmental stone arch voussoirs (trapezoidal wedge taper closes V-gaps) + proud central keystone
+  const VOUSSOIRS = 7;
+  const midIdx = Math.floor(VOUSSOIRS / 2);
+  for (let i = 0; i < VOUSSOIRS; i++) {
+    const t0 = i / VOUSSOIRS;
+    const t1 = (i + 1) / VOUSSOIRS;
+    const tm = (t0 + t1) / 2;
+    const th0 = Math.PI * (1 - t0);
+    const th1 = Math.PI * (1 - t1);
+    const thm = Math.PI * (1 - tm);
+
+    const x0 = Math.cos(th0) * hw, y0 = ySpring + Math.sin(th0) * archRise;
+    const x1 = Math.cos(th1) * hw, y1 = ySpring + Math.sin(th1) * archRise;
+    const xm = Math.cos(thm) * hw, ym = ySpring + Math.sin(thm) * archRise;
+
+    const segW = Math.hypot(x1 - x0, y1 - y0);
+    const tangentAngle = Math.atan2(y1 - y0, x1 - x0);
+    // Outward normal from the arch curve
+    const nx = -(y1 - y0) / (segW || 1);
+    const ny = (x1 - x0) / (segW || 1);
+
+    const isKeystone = i === midIdx;
+    const blockThick = isKeystone ? 0.118 : 0.086;
+    const blockDepth = isKeystone ? 0.092 : 0.070;
+    const radialOffset = blockThick * 0.43;
+
+    addStone(
+      segW + (isKeystone ? 0.018 : 0.004),
+      blockThick,
+      blockDepth,
+      xm + nx * radialOffset,
+      ym + ny * radialOffset,
+      zFront + (isKeystone ? 0.024 : 0.014),
+      tangentAngle,
+      { taper: isKeystone ? 0.30 : 0.28, chip: 0.006 }
+    );
+  }
+
+  return trimGroup;
+}
+
+/**
+ * Carves a recessed wall alcove into the solid wall bordering floor cell
+ * `(floorRow, floorCol)` on `face` ('north' | 'south' | 'east' | 'west').
+ * Hides that wall block's instance in `wallIM` and replaces it with a seamless
+ * stone wall group containing the recessed niche and chiseled shelf sill.
+ *
+ * Returns placement metrics in world space for positioning items on the shelf.
+ */
+export function carveWallAlcove(scene, floorRow, floorCol, face, opts = {}) {
+  const meta = ALCOVE_FACE_META[face];
+  if (!meta) return null;
+
+  const wr = floorRow + meta.dr;
+  const wc = floorCol + meta.dc;
+  if (wr < 0 || wr >= ROWS || wc < 0 || wc >= COLS) return null;
+  if (dungeonMap[wr][wc] !== CELL_WALL) return null;
+
+  const openW = opts.openW ?? 0.88;
+  const openH = opts.openH ?? 0.70;
+  const shelfY = opts.shelfY ?? 0.74;
+  const depth = opts.depth ?? 0.50;
+
+  const wallKey = `${wr},${wc}`;
+  const faceKey = `${floorRow},${floorCol},${meta.faceKey}`;
+  _overriddenWallFaces.add(faceKey);
+
+  // If a rare wall overlay plane was already placed on this face before
+  // spawnObjectsForLevel ran, hide it so it never covers the carved niche.
+  const rareHit = _rareWallFaceInstances.get(faceKey);
+  if (rareHit) {
+    const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+    rareHit.im.setMatrixAt(rareHit.index, zeroMat);
+    rareHit.im.instanceMatrix.needsUpdate = true;
+    _rareWallFaceInstances.delete(faceKey);
+  }
+
+  // Hide the solid cube instance in wallIM once
+  if (_currentWallIM && _wallInstanceIndex.has(wallKey)) {
+    const idx = _wallInstanceIndex.get(wallKey);
+    const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+    _currentWallIM.setMatrixAt(idx, zeroMat);
+    _currentWallIM.instanceMatrix.needsUpdate = true;
+  }
+
+  let entry = _alcoveWalls.get(wallKey);
+  if (!entry) {
+    const group = new THREE.Group();
+    group.name = `alcove-wall:${wr},${wc}`;
+    group.position.set(wc * CELL, WALL_H / 2, wr * CELL);
+    scene.add(group);
+    currentMapMeshes.push(group);
+    entry = { group, faces: new Map() };
+    _alcoveWalls.set(wallKey, entry);
+  }
+
+  entry.faces.set(face, { openW, openH, shelfY, depth });
+
+  // Rebuild all 4 sides of this wall block (supports alcoves on multiple faces)
+  while (entry.group.children.length > 0) {
+    const ch = entry.group.children.pop();
+    ch.traverse((sub) => {
+      if (sub.isMesh && sub.userData?._ownedGeometry && sub.geometry) sub.geometry.dispose();
+    });
+  }
+
+  for (const [fName, fMeta] of Object.entries(ALCOVE_FACE_META)) {
+    const alcoveOpts = entry.faces.get(fName);
+    const geo = alcoveOpts ? _buildAlcoveFaceGeometry(alcoveOpts) : _buildWallQuadGeometry();
+    const mesh = new THREE.Mesh(geo, wallMat);
+    mesh.rotation.y = fMeta.rotY;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.userData._ownedGeometry = true;
+    entry.group.add(mesh);
+
+    if (alcoveOpts) {
+      const trim = _buildAlcoveTrimGroup(alcoveOpts, wr * 131 + wc * 37 + fName.charCodeAt(0));
+      trim.rotation.y = fMeta.rotY;
+      entry.group.add(trim);
+    }
+  }
+
+  // World-space center of the stone shelf surface (halfway into the recess)
+  const sinY = Math.sin(meta.rotY);
+  const cosY = Math.cos(meta.rotY);
+  const frontDist = CELL / 2;
+  const shelfCenterDist = frontDist - depth * 0.52;
+
+  return {
+    wallRow: wr,
+    wallCol: wc,
+    facingRotY: meta.rotY,
+    openW,
+    openH,
+    shelfY,
+    depth,
+    faceCenterWorld: new THREE.Vector3(
+      wc * CELL + sinY * frontDist,
+      shelfY + openH / 2,
+      wr * CELL + cosY * frontDist
+    ),
+    shelfCenterWorld: new THREE.Vector3(
+      wc * CELL + sinY * shelfCenterDist,
+      shelfY,
+      wr * CELL + cosY * shelfCenterDist
+    ),
+  };
+}
 
 export function buildTextureZone(scene, wallCells, floorCells, wallTexPath, floorTexPath) {
   const wM = createPbrSurfaceMaterial(wallTexPath, {
@@ -2024,6 +2559,7 @@ export function buildRareDungeonTiles(scene, levelNum, {
         dummy.rotation.set(0, d.rotY, 0);
         dummy.updateMatrix();
         im.setMatrixAt(i, dummy.matrix);
+        _rareWallFaceInstances.set(`${r},${c},${d.key}`, { im, index: i });
       }
       im.instanceMatrix.needsUpdate = true;
       scene.add(im); currentMapMeshes.push(im);
