@@ -1,25 +1,76 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  QUEST SYSTEM — quest state, NPC quest dialog, quest log (L key)
+//  QUEST SYSTEM — quest state, Quest Conversation Stage, quest log (L key)
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { asset } from './assets.js';
-import { playSoundByUrl, playQuestAudio, playItemSound, playSuccessSound } from './audio.js';
+import { playSoundByUrl, playQuestAudio, fadeOutQuestAudio, playItemSound } from './audio.js';
 import { party, addGold } from './party.js';
 import { getItemDef } from './items.js';
 import { showMessage } from './minimap.js';
 import { addItemToInventory, consumeItemAt } from './equipment.js';
+import { hideNpcSubtitle } from './npc-subtitle.js';
+import { showDramaticUnlock } from './dramatic-banner.js';
 import QUESTS from './data/quests.json';
 import { getHelpTopicsForNpc, getHelpPage, openHelpPage } from './help-pages.js';
+
+// ── NPC Presentation Metadata ────────────────────────────────────────────────
+const NPC_PROFILES = {
+    'weapons-merchant': {
+        name: 'Weapons Merchant',
+        portrait: '/icons/npc-profile/merchant.webp',
+    },
+    'potion-merchant': {
+        name: 'The Apothecary',
+        portrait: '/icons/npc-profile/potion-merchant.webp',
+    },
+    'monster-npc': {
+        name: 'Barnaby',
+        portrait: '/icons/npc-profile/monster-npc-barnaby.webp',
+    },
+    'stance-npc': {
+        name: 'Stance Master',
+        portrait: '/icons/npc-profile/stance-npc.webp',
+    },
+    'scroll-merchant': {
+        name: 'Aldous Vane',
+        portrait: '/icons/npc-profile/scroll-merchant.webp',
+    },
+};
+
+function _getNpcProfile(npcId, quest = null) {
+    const base = NPC_PROFILES[npcId] || {};
+    return {
+        name: quest?.giverName || base.name || 'Traveller',
+        portrait: quest?.portrait || base.portrait || null,
+    };
+}
+
+// Ephemeral hooks registered by objects.js at init time (avoids circular ESM imports)
+let _npcGestureTrigger = null;
+let _setPlayerFrozenHook = null;
+export function setQuestStageHooks({ triggerNpcGesture, setPlayerFrozen } = {}) {
+    if (typeof triggerNpcGesture === 'function') _npcGestureTrigger = triggerNpcGesture;
+    if (typeof setPlayerFrozen === 'function') _setPlayerFrozenHook = setPlayerFrozen;
+}
 
 // ── State ────────────────────────────────────────────────────────────────────
 // questId → 'available' | 'accepted' | 'completed'
 const _questLog = {};
 
 let _questDialogOpen = false;
+let _questStageOpen = false;
 let _questLogOpen = false;
 let _npcChoiceOpen = false;
 let _pendingNpcChoiceCallback = null; // { talk, trade }
-let _completionAudioEndPromise = Promise.resolve(); // resolves when completion audio finishes
+
+// Ephemeral Quest Stage session state (not saved)
+let _stageReturnContext = null; // { returnToMerchant, listContainer, npcQuests, npcId }
+let _stageTypingTimer = null;
+let _stageFullText = '';
+let _stageTypedIndex = 0;
+let _stageTypingDone = true;
+let _stageSessionId = 0;
+let _pendingMerchantRestoreAfterComplete = null;
 
 // ── Public getters / setters (for save/restore) ─────────────────────────────
 
@@ -34,7 +85,36 @@ export function setQuestLog(data) {
 
 export function isQuestModalOpen() {
     const completeOpen = !document.getElementById('quest-complete-overlay')?.classList.contains('chest-hidden');
-    return _questDialogOpen || _questLogOpen || _npcChoiceOpen || completeOpen;
+    return _questDialogOpen || _questStageOpen || _questLogOpen || _npcChoiceOpen || completeOpen;
+}
+
+// ── Inventory / Requirement helpers ──────────────────────────────────────────
+
+function _countPartyItem(itemName) {
+    let count = 0;
+    for (const m of party) {
+        if (m.isEmpty) continue;
+        for (const it of m.inventory) {
+            if (it && it.name === itemName) {
+                count += (it.quantity || 1);
+            }
+        }
+    }
+    return count;
+}
+
+function _isQuestLocked(quest) {
+    const prereqs = quest.prerequisiteQuests;
+    if (!prereqs || prereqs.length === 0) return false;
+    return prereqs.some(id => _questLog[id] !== 'completed');
+}
+
+function _checkQuestRequirements(quest) {
+    if (!quest.requiredItems || quest.requiredItems.length === 0) return true;
+    for (const reqItemName of quest.requiredItems) {
+        if (_countPartyItem(reqItemName) < 1) return false;
+    }
+    return true;
 }
 
 // ── Reward items ─────────────────────────────────────────────────────────────
@@ -82,28 +162,38 @@ export function renderMerchantQuestPanel(npcId) {
         container.innerHTML = '<div class="merchant-quest-empty">No quests available.</div>';
         return;
     }
-    _renderQuestList(container, npcQuests, npcId);
+    _renderQuestList(container, npcQuests, npcId, { fromMerchant: true });
 }
 
 export function openQuestDialog(npcId) {
     const npcQuests = QUESTS.filter(q => q.giver === npcId);
     if (!npcQuests.length) return;
 
+    // If the NPC only has a single unlocked quest, jump straight to the Quest Stage
+    const unlocked = npcQuests.filter(q => {
+        const status = _questLog[q.id] || 'available';
+        return !(status === 'available' && _isQuestLocked(q));
+    });
+    if (npcQuests.length === 1 && unlocked.length === 1) {
+        openQuestStage(unlocked[0], { npcId, returnToMerchant: false });
+        return;
+    }
+
     const overlay = document.getElementById('quest-dialog-overlay');
     const body = document.getElementById('quest-dialog-body');
 
-    _renderQuestList(body, npcQuests, npcId);
+    _renderQuestList(body, npcQuests, npcId, { fromMerchant: false });
 
     overlay.classList.remove('chest-hidden');
     _questDialogOpen = true;
 }
 
 function _closeQuestDialog() {
-    document.getElementById('quest-dialog-overlay').classList.add('chest-hidden');
+    document.getElementById('quest-dialog-overlay')?.classList.add('chest-hidden');
     _questDialogOpen = false;
 }
 
-function _renderQuestList(body, npcQuests, npcId = null) {
+function _renderQuestList(body, npcQuests, npcId = null, { fromMerchant = false } = {}) {
     body.innerHTML = '';
     const list = document.createElement('div');
     list.className = 'quest-list';
@@ -111,8 +201,28 @@ function _renderQuestList(body, npcQuests, npcId = null) {
     npcQuests.forEach(q => {
         const status = _questLog[q.id] || 'available';
         const locked = status === 'available' && _isQuestLocked(q);
+        const ready = status === 'accepted' && _checkQuestRequirements(q);
         const row = document.createElement('div');
         row.className = 'quest-list-item';
+
+        const marker = document.createElement('span');
+        marker.className = 'quest-list-marker';
+        if (locked) {
+            marker.textContent = '🔒';
+            marker.classList.add('quest-marker-locked');
+        } else if (ready) {
+            marker.textContent = '?';
+            marker.classList.add('quest-marker-ready');
+        } else if (status === 'available') {
+            marker.textContent = '!';
+            marker.classList.add('quest-marker-new');
+        } else if (status === 'accepted') {
+            marker.textContent = '•';
+            marker.classList.add('quest-marker-active');
+        } else {
+            marker.textContent = '✓';
+            marker.classList.add('quest-marker-done');
+        }
 
         const name = document.createElement('span');
         name.className = 'quest-list-name';
@@ -121,22 +231,34 @@ function _renderQuestList(body, npcQuests, npcId = null) {
         const badge = document.createElement('span');
         badge.className = 'quest-list-badge';
         if (locked) {
-            badge.textContent = ' (locked)';
+            badge.textContent = 'locked';
             badge.classList.add('quest-locked-badge');
             row.classList.add('quest-list-item-locked');
+        } else if (ready) {
+            badge.textContent = 'Ready!';
+            badge.classList.add('quest-ready-badge');
         } else if (status === 'accepted') {
-            badge.textContent = ' (accepted)';
+            badge.textContent = 'active';
             badge.classList.add('quest-accepted-badge');
         } else if (status === 'completed') {
-            badge.textContent = ' (completed)';
+            badge.textContent = 'done';
             badge.classList.add('quest-completed-badge');
         }
 
+        row.appendChild(marker);
         row.appendChild(name);
-        row.appendChild(badge);
+        if (badge.textContent) row.appendChild(badge);
 
         if (!locked) {
-            row.addEventListener('click', () => _showQuestDetail(body, npcQuests, q, npcId));
+            row.addEventListener('click', () => {
+                if (!fromMerchant) _closeQuestDialog();
+                openQuestStage(q, {
+                    npcId: npcId || q.giver,
+                    returnToMerchant: fromMerchant,
+                    listContainer: body,
+                    npcQuests,
+                });
+            });
         }
         list.appendChild(row);
     });
@@ -178,131 +300,373 @@ function _renderQuestList(body, npcQuests, npcId = null) {
     }
 }
 
-function _showQuestDetail(body, npcQuests, quest, npcId = null) {
+// ── Quest Conversation Stage (Option 2: CRPG Dialogue over live 3D NPC) ──────
+
+function _stopStageTyping() {
+    if (_stageTypingTimer) {
+        clearInterval(_stageTypingTimer);
+        _stageTypingTimer = null;
+    }
+}
+
+function _setStageSpeaking(active) {
+    const frame = document.getElementById('quest-stage-portrait-frame');
+    const indicator = document.getElementById('quest-stage-voice-indicator');
+    if (frame) frame.classList.toggle('is-speaking', !!active);
+    if (indicator) indicator.classList.toggle('quest-stage-hidden', !active);
+}
+
+function _revealAllStageText() {
+    _stopStageTyping();
+    _stageTypedIndex = _stageFullText.length;
+    _stageTypingDone = true;
+    const textEl = document.getElementById('quest-stage-text');
+    const hintEl = document.getElementById('quest-stage-skip-hint');
+    if (textEl) textEl.textContent = _stageFullText ? `“${_stageFullText}”` : '';
+    if (hintEl) hintEl.classList.add('is-done');
+}
+
+function _startStageTypewriter(fullText, msPerChar = 28) {
+    _stopStageTyping();
+    _stageFullText = fullText || '';
+    _stageTypedIndex = 0;
+    _stageTypingDone = _stageFullText.length === 0;
+
+    const textEl = document.getElementById('quest-stage-text');
+    const hintEl = document.getElementById('quest-stage-skip-hint');
+    if (!textEl) return;
+
+    if (_stageTypingDone) {
+        textEl.textContent = '';
+        if (hintEl) hintEl.classList.add('is-done');
+        return;
+    }
+
+    textEl.textContent = '“';
+    if (hintEl) hintEl.classList.remove('is-done');
+
+    const stepMs = Math.max(16, Math.min(60, Math.round(msPerChar)));
+    _stageTypingTimer = setInterval(() => {
+        // Advance 1-2 chars per tick for smooth reading
+        _stageTypedIndex = Math.min(_stageFullText.length, _stageTypedIndex + 1);
+        const slice = _stageFullText.slice(0, _stageTypedIndex);
+        if (_stageTypedIndex >= _stageFullText.length) {
+            _revealAllStageText();
+        } else {
+            textEl.textContent = `“${slice}”`;
+        }
+    }, stepMs);
+}
+
+function _buildObjectiveChips(quest) {
+    const frag = document.createDocumentFragment();
+    if (!quest.requiredItems?.length) return frag;
+
+    for (const reqItemName of quest.requiredItems) {
+        const have = _countPartyItem(reqItemName);
+        const met = have >= 1;
+        const chip = document.createElement('span');
+        chip.className = 'quest-obj-chip' + (met ? ' is-met' : '');
+        const keptTag = quest.keepRequiredItems ? ' (kept)' : '';
+        chip.textContent = `${met ? '✓' : '○'} ${reqItemName} (${Math.min(have, 1)}/1)${keptTag}`;
+        frag.appendChild(chip);
+    }
+    return frag;
+}
+
+function _buildRewardChips(rewardsList) {
+    const frag = document.createDocumentFragment();
+    if (!rewardsList?.length) return frag;
+
+    for (const reward of rewardsList) {
+        const chip = document.createElement('span');
+        chip.className = 'quest-reward-chip';
+
+        if (typeof reward === 'object' && reward.name === 'Gold Coins') {
+            const img = document.createElement('img');
+            img.src = asset('/icons/gold_coins.webp');
+            img.alt = 'Gold';
+            chip.appendChild(img);
+            const lbl = document.createElement('span');
+            lbl.textContent = `${reward.quantity || 0} Gold`;
+            chip.appendChild(lbl);
+        } else {
+            const name = typeof reward === 'string' ? reward : reward.name;
+            const def = getItemDef(name);
+            if (def?.icon) {
+                const img = document.createElement('img');
+                img.src = asset(def.icon);
+                img.alt = name;
+                chip.appendChild(img);
+            }
+            const lbl = document.createElement('span');
+            lbl.textContent = name;
+            chip.appendChild(lbl);
+        }
+        frag.appendChild(chip);
+    }
+    return frag;
+}
+
+function _restoreMerchantIfNeeded(ctx) {
+    if (!ctx?.returnToMerchant) return;
+    const merchantOverlay = document.getElementById('merchant-overlay');
+    if (merchantOverlay) merchantOverlay.classList.remove('merchant-hidden');
+    if (ctx.listContainer && ctx.listContainer.isConnected && ctx.npcQuests) {
+        _renderQuestList(ctx.listContainer, ctx.npcQuests, ctx.npcId, { fromMerchant: true });
+    } else if (ctx.npcId) {
+        renderMerchantQuestPanel(ctx.npcId);
+    }
+}
+
+export function closeQuestStage({ fadeAudio = true, restoreMerchant = true } = {}) {
+    if (!_questStageOpen) return;
+    _stageSessionId++;
+    _stopStageTyping();
+    _setStageSpeaking(false);
+    if (fadeAudio) fadeOutQuestAudio(0.35);
+
+    const overlay = document.getElementById('quest-stage-overlay');
+    if (overlay) overlay.classList.add('chest-hidden');
+    _questStageOpen = false;
+    _setPlayerFrozenHook?.(false);
+
+    const ctx = _stageReturnContext;
+    _stageReturnContext = null;
+
+    if (restoreMerchant) {
+        _restoreMerchantIfNeeded(ctx);
+    }
+}
+
+export function openQuestStage(quest, {
+    npcId = null,
+    returnToMerchant = false,
+    listContainer = null,
+    npcQuests = null,
+} = {}) {
+    const overlay = document.getElementById('quest-stage-overlay');
+    if (!overlay || !quest) return;
+
+    const effectiveNpcId = npcId || quest.giver;
     const status = _questLog[quest.id] || 'available';
     const met = status === 'accepted' && _checkQuestRequirements(quest);
     const useCompletion = met || status === 'completed';
 
-    // Play completion audio if requirements met or already completed, otherwise quest audio
-    const audioPath = useCompletion && quest.completionAudio ? quest.completionAudio : quest.audio;
-    if (audioPath) {
-        if (useCompletion && quest.completionAudio) {
-            _completionAudioEndPromise = playQuestAudio(asset(audioPath), 0.8).then(src => {
-                if (!src) return;
-                return new Promise(resolve => { src.onended = resolve; });
-            });
+    // Temporarily hide merchant modal so the live 3D NPC is unobstructed
+    if (returnToMerchant) {
+        document.getElementById('merchant-overlay')?.classList.add('merchant-hidden');
+    }
+
+    _stageReturnContext = { returnToMerchant, listContainer, npcQuests, npcId: effectiveNpcId };
+    _questStageOpen = true;
+    const sessionId = ++_stageSessionId;
+
+    // Freeze movement and clear any ambient bark subtitle
+    _setPlayerFrozenHook?.(true);
+    hideNpcSubtitle();
+
+    // Trigger 3D NPC gesture animation in the world viewport
+    _npcGestureTrigger?.(effectiveNpcId);
+
+    // Populate NPC portrait & speaker name
+    const profile = _getNpcProfile(effectiveNpcId, quest);
+    const portraitEl = document.getElementById('quest-stage-portrait');
+    const speakerEl = document.getElementById('quest-stage-speaker');
+    if (speakerEl) speakerEl.textContent = profile.name;
+    if (portraitEl) {
+        if (profile.portrait) {
+            portraitEl.src = asset(profile.portrait);
+            portraitEl.style.display = '';
         } else {
-            playQuestAudio(asset(audioPath), 0.8);
-            if (status === 'available' && quest.video) {
-                window.playNectarQuestVideo?.();
-            }
+            portraitEl.removeAttribute('src');
+            portraitEl.style.display = 'none';
         }
     }
 
-    body.innerHTML = '';
+    // Header title + status pill
+    const titleEl = document.getElementById('quest-stage-title');
+    if (titleEl) titleEl.textContent = quest.name;
 
-    const detail = document.createElement('div');
-    detail.className = 'quest-detail';
-
-    const title = document.createElement('h3');
-    title.className = 'quest-detail-title';
-    title.textContent = quest.name;
-    detail.appendChild(title);
-
-    const text = document.createElement('p');
-    text.className = 'quest-detail-text';
-    text.textContent = useCompletion && quest.completionText ? quest.completionText : quest.text;
-    detail.appendChild(text);
-
-    // Buttons row — declared before status checks so Complete button can append to it
-    const btnRow = document.createElement('div');
-    btnRow.className = 'quest-detail-buttons';
-
-    if (status === 'accepted') {
-        const note = document.createElement('div');
-        note.className = 'quest-detail-note';
-        note.textContent = met ? 'You have everything I need!' : 'Quest accepted — check your Quest Log (L) for details.';
-        detail.appendChild(note);
-
+    const pillEl = document.getElementById('quest-stage-status-pill');
+    if (pillEl) {
+        pillEl.className = '';
         if (met) {
-            const completeBtn = document.createElement('button');
-            completeBtn.className = 'quest-btn quest-btn-accept';
-            completeBtn.textContent = 'Complete Quest';
-            completeBtn.addEventListener('click', () => {
-                completeBtn.disabled = true;
-                _completeQuest(body, npcQuests, quest, npcId);
+            pillEl.textContent = 'Ready to Turn In';
+            pillEl.classList.add('pill-ready');
+        } else if (status === 'available') {
+            pillEl.textContent = 'New Quest';
+            pillEl.classList.add('pill-available');
+        } else if (status === 'accepted') {
+            pillEl.textContent = 'In Progress';
+            pillEl.classList.add('pill-accepted');
+        } else {
+            pillEl.textContent = 'Completed';
+            pillEl.classList.add('pill-completed');
+        }
+    }
+
+    // Dialogue text + optional ElevenLabs voice audio
+    const speechText = (useCompletion && quest.completionText) ? quest.completionText : quest.text;
+    const audioPath = (useCompletion && quest.completionAudio) ? quest.completionAudio : quest.audio;
+
+    // Start typewriter immediately with comfortable default pace; if voiced audio loads, re-pace to match voice
+    _startStageTypewriter(speechText, 28);
+    _setStageSpeaking(false);
+
+    if (audioPath) {
+        playQuestAudio(asset(audioPath), 0.85).then(src => {
+            if (!src || sessionId !== _stageSessionId) return;
+            _setStageSpeaking(true);
+
+            // Re-pace typewriter to roughly match voice duration if still typing
+            if (!_stageTypingDone && src.buffer?.duration && _stageFullText.length > 0) {
+                const remainingChars = Math.max(1, _stageFullText.length - _stageTypedIndex);
+                const targetMs = Math.max(1200, src.buffer.duration * 920);
+                const msPerChar = targetMs / remainingChars;
+                _stopStageTyping();
+                const stepMs = Math.max(18, Math.min(62, Math.round(msPerChar)));
+                const textEl = document.getElementById('quest-stage-text');
+                _stageTypingTimer = setInterval(() => {
+                    _stageTypedIndex = Math.min(_stageFullText.length, _stageTypedIndex + 1);
+                    if (_stageTypedIndex >= _stageFullText.length) {
+                        _revealAllStageText();
+                    } else if (textEl) {
+                        textEl.textContent = `“${_stageFullText.slice(0, _stageTypedIndex)}”`;
+                    }
+                }, stepMs);
+            }
+
+            src.addEventListener('ended', () => {
+                if (sessionId === _stageSessionId) {
+                    _setStageSpeaking(false);
+                }
             });
-            btnRow.appendChild(completeBtn);
+        });
+
+        if (status === 'available' && quest.video) {
+            window.playNectarQuestVideo?.();
         }
-    } else if (status === 'completed') {
-        const note = document.createElement('div');
-        note.className = 'quest-detail-note';
-        note.textContent = 'Quest completed.';
-        detail.appendChild(note);
     }
 
-    if (status === 'available') {
-        const acceptBtn = document.createElement('button');
-        acceptBtn.className = 'quest-btn quest-btn-accept';
-        acceptBtn.textContent = 'Accept';
-        acceptBtn.addEventListener('click', () => {
-            _questLog[quest.id] = 'accepted';
-            playSoundByUrl(asset('/sounds/quest-accepted.mp3'), 0.8);
-            // Give reward items to first party member with space
-            if (quest.rewardItems?.length) {
-                _giveRewardItems(quest.rewardItems);
+    // Meta bar: Objectives & Rewards
+    const objContainer = document.getElementById('quest-stage-objectives');
+    const rewContainer = document.getElementById('quest-stage-rewards');
+    const metaEl = document.getElementById('quest-stage-meta');
+
+    if (objContainer) {
+        objContainer.innerHTML = '';
+        if (quest.requiredItems?.length || quest.objectiveText) {
+            const sec = document.createElement('div');
+            sec.className = 'quest-meta-section';
+            const lbl = document.createElement('div');
+            lbl.className = 'quest-meta-label';
+            lbl.textContent = 'Objective';
+            sec.appendChild(lbl);
+
+            const listWrap = document.createElement('div');
+            listWrap.className = 'quest-meta-list';
+            if (quest.objectiveText) {
+                const chip = document.createElement('span');
+                chip.className = 'quest-obj-chip' + (met ? ' is-met' : '');
+                chip.textContent = quest.objectiveText;
+                listWrap.appendChild(chip);
             }
-            // Re-render the list so badge updates
-            _renderQuestList(body, npcQuests, npcId);
-        });
-        btnRow.appendChild(acceptBtn);
-
-        const declineBtn = document.createElement('button');
-        declineBtn.className = 'quest-btn quest-btn-decline';
-        declineBtn.textContent = 'Decline';
-        declineBtn.addEventListener('click', () => {
-            _renderQuestList(body, npcQuests, npcId);
-        });
-        btnRow.appendChild(declineBtn);
-    } else {
-        const backBtn = document.createElement('button');
-        backBtn.className = 'quest-btn quest-btn-decline';
-        backBtn.textContent = 'Back';
-        backBtn.addEventListener('click', () => {
-            _renderQuestList(body, npcQuests, npcId);
-        });
-        btnRow.appendChild(backBtn);
-    }
-
-    detail.appendChild(btnRow);
-    body.appendChild(detail);
-}
-
-function _isQuestLocked(quest) {
-    const prereqs = quest.prerequisiteQuests;
-    if (!prereqs || prereqs.length === 0) return false;
-    return prereqs.some(id => _questLog[id] !== 'completed');
-}
-
-function _checkQuestRequirements(quest) {
-    if (!quest.requiredItems || quest.requiredItems.length === 0) return true;
-
-    // For each required item, check if ANY party member has it in inventory
-    for (const reqItemName of quest.requiredItems) {
-        let found = false;
-        for (const m of party) {
-            if (m.isEmpty) continue;
-            if (m.inventory.some(it => it && it.name === reqItemName)) {
-                found = true;
-                break;
-            }
+            listWrap.appendChild(_buildObjectiveChips(quest));
+            sec.appendChild(listWrap);
+            objContainer.appendChild(sec);
         }
-        if (!found) return false;
     }
-    return true;
+
+    if (rewContainer) {
+        rewContainer.innerHTML = '';
+        const hasCompletionRewards = quest.completionRewards?.length > 0;
+        const hasUpfrontItems = status === 'available' && quest.rewardItems?.length > 0;
+        if (hasCompletionRewards || hasUpfrontItems) {
+            const sec = document.createElement('div');
+            sec.className = 'quest-meta-section';
+            const lbl = document.createElement('div');
+            lbl.className = 'quest-meta-label';
+            lbl.textContent = hasUpfrontItems && !hasCompletionRewards ? 'Provided' : 'Rewards';
+            sec.appendChild(lbl);
+
+            const listWrap = document.createElement('div');
+            listWrap.className = 'quest-meta-list';
+            if (hasCompletionRewards) {
+                listWrap.appendChild(_buildRewardChips(quest.completionRewards));
+            }
+            if (hasUpfrontItems) {
+                for (const itemName of quest.rewardItems) {
+                    const chip = document.createElement('span');
+                    chip.className = 'quest-obj-chip';
+                    chip.textContent = `+ ${itemName} (on accept)`;
+                    listWrap.appendChild(chip);
+                }
+            }
+            sec.appendChild(listWrap);
+            rewContainer.appendChild(sec);
+        }
+    }
+
+    if (metaEl) {
+        const hasMeta = (objContainer?.children.length || 0) > 0 || (rewContainer?.children.length || 0) > 0;
+        metaEl.classList.toggle('quest-stage-hidden', !hasMeta);
+    }
+
+    // Action buttons
+    const actionsEl = document.getElementById('quest-stage-actions');
+    if (actionsEl) {
+        actionsEl.innerHTML = '';
+
+        if (status === 'available') {
+            const declineBtn = document.createElement('button');
+            declineBtn.className = 'quest-btn quest-btn-decline';
+            declineBtn.textContent = returnToMerchant ? 'Back to Shop' : 'Decline';
+            declineBtn.addEventListener('click', () => closeQuestStage({ fadeAudio: true, restoreMerchant: true }));
+            actionsEl.appendChild(declineBtn);
+
+            const acceptBtn = document.createElement('button');
+            acceptBtn.className = 'quest-btn quest-btn-accept';
+            acceptBtn.textContent = 'Accept Quest';
+            acceptBtn.addEventListener('click', () => {
+                _questLog[quest.id] = 'accepted';
+                showDramaticUnlock('Quest Accepted', quest.name);
+                if (quest.rewardItems?.length) {
+                    _giveRewardItems(quest.rewardItems);
+                }
+                closeQuestStage({ fadeAudio: true, restoreMerchant: true });
+            });
+            actionsEl.appendChild(acceptBtn);
+        } else if (met) {
+            const backBtn = document.createElement('button');
+            backBtn.className = 'quest-btn quest-btn-decline';
+            backBtn.textContent = returnToMerchant ? 'Back to Shop' : 'Close';
+            backBtn.addEventListener('click', () => closeQuestStage({ fadeAudio: true, restoreMerchant: true }));
+            actionsEl.appendChild(backBtn);
+
+            const claimBtn = document.createElement('button');
+            claimBtn.className = 'quest-btn quest-btn-claim';
+            claimBtn.textContent = 'Claim Reward';
+            claimBtn.addEventListener('click', () => {
+                claimBtn.disabled = true;
+                const savedCtx = _stageReturnContext;
+                closeQuestStage({ fadeAudio: false, restoreMerchant: false });
+                _completeQuest(quest, savedCtx);
+            });
+            actionsEl.appendChild(claimBtn);
+        } else {
+            const backBtn = document.createElement('button');
+            backBtn.className = 'quest-btn quest-btn-decline';
+            backBtn.textContent = returnToMerchant ? 'Back to Shop' : 'Close';
+            backBtn.addEventListener('click', () => closeQuestStage({ fadeAudio: true, restoreMerchant: true }));
+            actionsEl.appendChild(backBtn);
+        }
+    }
+
+    overlay.classList.remove('chest-hidden');
 }
 
-function _completeQuest(body, npcQuests, quest, npcId = null) {
+function _completeQuest(quest, returnCtx = null) {
     // 1. Remove required items (unless quest flags them as kept).
     //    Stacked items are decremented by 1 rather than having the whole stack removed.
     if (quest.requiredItems && !quest.keepRequiredItems) {
@@ -321,34 +685,36 @@ function _completeQuest(body, npcQuests, quest, npcId = null) {
     // 2. Set status
     _questLog[quest.id] = 'completed';
 
-    // 3. Close the quest dialog immediately and discard any pending audio wait
+    // 3. Close legacy quest dialog if open
     _closeQuestDialog();
-    _completionAudioEndPromise = Promise.resolve();
 
-    // 4. Re-render the list view (handles merchant quest tab where dialog doesn't close)
-    if (body && body.isConnected) {
-        _renderQuestList(body, npcQuests, npcId);
+    // 4. Give rewards and show modal
+    const itemNames = [];
+    let gold = 0;
+    if (quest.completionRewards) {
+        quest.completionRewards.forEach(reward => {
+            if (typeof reward === 'string') {
+                itemNames.push(reward);
+            } else if (reward.name === 'Gold Coins') {
+                gold += (reward.quantity || 0);
+            } else {
+                itemNames.push(reward.name);
+            }
+        });
     }
+    if (itemNames.length > 0) _giveRewardItems(itemNames);
+    if (gold > 0) addGold(gold);
 
-    // 5. Give rewards and show modal immediately
-    {
-        const itemNames = [];
-        let gold = 0;
-        if (quest.completionRewards) {
-            quest.completionRewards.forEach(reward => {
-                if (typeof reward === 'string') {
-                    itemNames.push(reward);
-                } else if (reward.name === 'Gold Coins') {
-                    gold += (reward.quantity || 0);
-                } else {
-                    itemNames.push(reward.name);
-                }
-            });
-        }
-        if (itemNames.length > 0) _giveRewardItems(itemNames);
-        if (gold > 0) addGold(gold);
-        _showQuestCompleteModal(itemNames, gold);
-    }
+    _pendingMerchantRestoreAfterComplete = returnCtx;
+    _showQuestCompleteModal(itemNames, gold);
+}
+
+function _closeQuestCompleteModal() {
+    const overlay = document.getElementById('quest-complete-overlay');
+    if (overlay) overlay.classList.add('chest-hidden');
+    const ctx = _pendingMerchantRestoreAfterComplete;
+    _pendingMerchantRestoreAfterComplete = null;
+    if (ctx) _restoreMerchantIfNeeded(ctx);
 }
 
 function _showQuestCompleteModal(itemNames, gold) {
@@ -402,9 +768,7 @@ function _showQuestCompleteModal(itemNames, gold) {
     overlay.classList.remove('chest-hidden');
     playSoundByUrl(asset('/sounds/quest-complete.mp3'), 0.8);
 
-    document.getElementById('quest-complete-ok').onclick = () => {
-        overlay.classList.add('chest-hidden');
-    };
+    document.getElementById('quest-complete-ok').onclick = _closeQuestCompleteModal;
 }
 
 // ── Quest Log Modal (L key) ─────────────────────────────────────────────────
@@ -434,10 +798,37 @@ export function openQuestLogModal() {
                 const entry = document.createElement('div');
                 entry.className = 'quest-log-entry';
 
+                const profile = _getNpcProfile(q.giver, q);
+                const ready = _checkQuestRequirements(q);
+
+                const head = document.createElement('div');
+                head.className = 'quest-log-entry-head';
+
                 const name = document.createElement('div');
                 name.className = 'quest-log-entry-name';
+                name.style.marginBottom = '0';
                 name.textContent = q.name;
-                entry.appendChild(name);
+                head.appendChild(name);
+
+                if (ready) {
+                    const pill = document.createElement('span');
+                    pill.className = 'quest-log-ready-pill';
+                    pill.textContent = `Return to ${profile.name}`;
+                    head.appendChild(pill);
+                } else {
+                    const giver = document.createElement('span');
+                    giver.className = 'quest-log-entry-giver';
+                    giver.textContent = profile.name;
+                    head.appendChild(giver);
+                }
+                entry.appendChild(head);
+
+                if (q.requiredItems?.length) {
+                    const objWrap = document.createElement('div');
+                    objWrap.className = 'quest-log-entry-objectives';
+                    objWrap.appendChild(_buildObjectiveChips(q));
+                    entry.appendChild(objWrap);
+                }
 
                 const text = document.createElement('div');
                 text.className = 'quest-log-entry-text';
@@ -458,11 +849,22 @@ export function openQuestLogModal() {
                 const entry = document.createElement('div');
                 entry.className = 'quest-log-entry quest-log-completed';
 
+                const profile = _getNpcProfile(q.giver, q);
+                const head = document.createElement('div');
+                head.className = 'quest-log-entry-head';
+
                 const name = document.createElement('div');
                 name.className = 'quest-log-entry-name';
-                name.textContent = q.name;
-                entry.appendChild(name);
+                name.style.marginBottom = '0';
+                name.textContent = `✓ ${q.name}`;
+                head.appendChild(name);
 
+                const giver = document.createElement('span');
+                giver.className = 'quest-log-entry-giver';
+                giver.textContent = profile.name;
+                head.appendChild(giver);
+
+                entry.appendChild(head);
                 body.appendChild(entry);
             });
         }
@@ -481,37 +883,58 @@ function _closeQuestLogModal() {
 
 export function initQuests() {
     // NPC choice buttons
-    document.getElementById('npc-choice-talk').addEventListener('click', () => {
+    document.getElementById('npc-choice-talk')?.addEventListener('click', () => {
         const cb = _pendingNpcChoiceCallback;
         _closeNpcChoice();
         if (cb?.talk) cb.talk();
     });
-    document.getElementById('npc-choice-trade').addEventListener('click', () => {
+    document.getElementById('npc-choice-trade')?.addEventListener('click', () => {
         const cb = _pendingNpcChoiceCallback;
         _closeNpcChoice();
         if (cb?.trade) cb.trade();
     });
 
+    // Quest Conversation Stage listeners
+    document.getElementById('quest-stage-close')?.addEventListener('click', () => {
+        closeQuestStage({ fadeAudio: true, restoreMerchant: true });
+    });
+    document.getElementById('quest-stage-dialogue-box')?.addEventListener('click', () => {
+        if (!_stageTypingDone) _revealAllStageText();
+    });
+    document.getElementById('quest-stage-overlay')?.addEventListener('click', (e) => {
+        if (e.target === document.getElementById('quest-stage-overlay')) {
+            closeQuestStage({ fadeAudio: true, restoreMerchant: true });
+        }
+    });
+
     // Quest dialog close
-    document.getElementById('quest-dialog-close').addEventListener('click', _closeQuestDialog);
-    document.getElementById('quest-dialog-overlay').addEventListener('click', (e) => {
+    document.getElementById('quest-dialog-close')?.addEventListener('click', _closeQuestDialog);
+    document.getElementById('quest-dialog-overlay')?.addEventListener('click', (e) => {
         if (e.target === document.getElementById('quest-dialog-overlay')) _closeQuestDialog();
     });
 
     // Quest log close
-    document.getElementById('quest-log-close').addEventListener('click', _closeQuestLogModal);
-    document.getElementById('quest-log-overlay').addEventListener('click', (e) => {
+    document.getElementById('quest-log-close')?.addEventListener('click', _closeQuestLogModal);
+    document.getElementById('quest-log-overlay')?.addEventListener('click', (e) => {
         if (e.target === document.getElementById('quest-log-overlay')) _closeQuestLogModal();
     });
 
     // Keyboard
     document.addEventListener('keydown', (e) => {
+        if (_questStageOpen && (e.key === ' ' || e.key === 'Enter')) {
+            if (!_stageTypingDone) {
+                e.preventDefault();
+                _revealAllStageText();
+                return;
+            }
+        }
         if (e.key === 'Escape') {
             const completeOverlay = document.getElementById('quest-complete-overlay');
             if (completeOverlay && !completeOverlay.classList.contains('chest-hidden')) {
-                completeOverlay.classList.add('chest-hidden');
+                _closeQuestCompleteModal();
                 return;
             }
+            if (_questStageOpen) { closeQuestStage({ fadeAudio: true, restoreMerchant: true }); return; }
             if (_npcChoiceOpen) { _closeNpcChoice(); return; }
             if (_questDialogOpen) { _closeQuestDialog(); return; }
             if (_questLogOpen) { _closeQuestLogModal(); return; }
@@ -519,14 +942,13 @@ export function initQuests() {
         if (e.key === 'l' || e.key === 'L') {
             // Don't open if any modal is open — check common modal states
             if (_questLogOpen) { _closeQuestLogModal(); return; }
-            if (_questDialogOpen || _npcChoiceOpen) return;
+            if (_questStageOpen || _questDialogOpen || _npcChoiceOpen) return;
             // Check if other modals are open (merchant, inventory, etc.)
-            const merchantOpen = !document.getElementById('merchant-overlay').classList.contains('merchant-hidden');
-            const chestOpen = !document.getElementById('chest-overlay').classList.contains('chest-hidden');
+            const merchantOpen = !document.getElementById('merchant-overlay')?.classList.contains('merchant-hidden');
+            const chestOpen = !document.getElementById('chest-overlay')?.classList.contains('chest-hidden');
             const equipOpen = !document.getElementById('equip-overlay')?.classList.contains('equip-hidden');
             if (merchantOpen || chestOpen || equipOpen) return;
             openQuestLogModal();
         }
     });
 }
-

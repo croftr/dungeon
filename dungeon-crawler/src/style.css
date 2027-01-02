@@ -16307,3 +16307,431 @@ body.cursor-interact #renderer-canvas {
   76%  { opacity: 1; transform: translateY(-2px) scale(1); }
   100% { opacity: 0; transform: translateY(-14px) scale(0.97); }
 }
+
+/* ── QUEST CONVERSATION STAGE (Option 2: CRPG Dialogue over live 3D NPC) ── */
+.quest-stage-hidden {
+  display: none !important;
+}
+
+#quest-stage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px 24px 28px;
+  /* Soft cinematic vignette that keeps the 3D NPC clearly visible in the upper viewport */
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 4, 2, 0.14) 0%,
+    rgba(6, 4, 2, 0.08) 42%,
+    rgba(8, 5, 3, 0.58) 78%,
+    rgba(6, 4, 2, 0.84) 100%
+  );
+  animation: questStageFadeIn 0.22s ease-out;
+}
+
+@keyframes questStageFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+#quest-stage-panel {
+  width: min(860px, 94vw);
+  max-height: 48vh;
+  display: flex;
+  gap: 20px;
+  padding: 18px 22px;
+  background:
+    radial-gradient(ellipse at 20% 0%, rgba(74, 52, 28, 0.45) 0%, transparent 58%),
+    linear-gradient(170deg, rgba(24, 17, 10, 0.96) 0%, rgba(14, 10, 6, 0.98) 100%);
+  border: 2px solid #8a6434;
+  border-radius: 8px;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.92),
+    0 0 28px rgba(168, 114, 42, 0.18),
+    inset 0 1px 0 rgba(244, 212, 138, 0.22);
+  color: #f4e8c1;
+  animation: questStageSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes questStageSlideUp {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#quest-stage-portrait-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  width: 124px;
+}
+
+#quest-stage-portrait-frame {
+  position: relative;
+  width: 116px;
+  height: 116px;
+  border-radius: 6px;
+  border: 2px solid #9c743c;
+  background: radial-gradient(circle at 50% 35%, #2b1e12 0%, #120c07 100%);
+  overflow: hidden;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.8), inset 0 0 14px rgba(0, 0, 0, 0.6);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+#quest-stage-portrait-frame.is-speaking {
+  border-color: #f2c864;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(242, 200, 100, 0.42);
+}
+
+#quest-stage-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+#quest-stage-voice-indicator {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 16px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: rgba(12, 8, 4, 0.82);
+  border: 1px solid rgba(242, 200, 100, 0.45);
+}
+
+#quest-stage-voice-indicator span {
+  display: block;
+  width: 2.5px;
+  border-radius: 1px;
+  background: #f2c864;
+  animation: questVoiceBar 0.75s ease-in-out infinite;
+}
+
+#quest-stage-voice-indicator span:nth-child(1) { height: 5px; animation-delay: 0s; }
+#quest-stage-voice-indicator span:nth-child(2) { height: 10px; animation-delay: 0.15s; }
+#quest-stage-voice-indicator span:nth-child(3) { height: 7px; animation-delay: 0.30s; }
+#quest-stage-voice-indicator span:nth-child(4) { height: 11px; animation-delay: 0.45s; }
+
+@keyframes questVoiceBar {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+  50%      { transform: scaleY(1); opacity: 1; }
+}
+
+#quest-stage-speaker {
+  font-family: Georgia, serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: #e6c280;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  line-height: 1.2;
+}
+
+#quest-stage-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#quest-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid rgba(160, 120, 64, 0.35);
+  padding-bottom: 8px;
+}
+
+#quest-stage-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+#quest-stage-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 18px;
+  color: #f4d284;
+  letter-spacing: 0.8px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#quest-stage-status-pill {
+  font-family: monospace;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+#quest-stage-status-pill.pill-available {
+  color: #ffe08a;
+  background: rgba(168, 120, 32, 0.25);
+  border-color: rgba(240, 192, 80, 0.55);
+}
+
+#quest-stage-status-pill.pill-accepted {
+  color: #b7d9a0;
+  background: rgba(65, 110, 55, 0.25);
+  border-color: rgba(130, 185, 110, 0.45);
+}
+
+#quest-stage-status-pill.pill-ready {
+  color: #fff0a8;
+  background: rgba(74, 130, 56, 0.42);
+  border-color: #9be07a;
+  box-shadow: 0 0 10px rgba(155, 224, 122, 0.3);
+}
+
+#quest-stage-status-pill.pill-completed {
+  color: #aaa;
+  background: rgba(90, 90, 90, 0.22);
+  border-color: rgba(150, 150, 150, 0.35);
+}
+
+#quest-stage-close {
+  background: none;
+  border: none;
+  color: #b8a484;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+  transition: color 0.15s;
+}
+
+#quest-stage-close:hover {
+  color: #fff2cf;
+}
+
+#quest-stage-dialogue-box {
+  position: relative;
+  padding: 12px 14px 20px;
+  background: rgba(10, 7, 4, 0.62);
+  border: 1px solid rgba(138, 100, 52, 0.35);
+  border-left: 3px solid #b58340;
+  border-radius: 4px;
+  min-height: 76px;
+  max-height: 148px;
+  overflow-y: auto;
+  cursor: pointer;
+}
+
+#quest-stage-text {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.58;
+  color: #f3e6cc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+#quest-stage-skip-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 4px;
+  font-family: monospace;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  color: rgba(212, 178, 120, 0.68);
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+#quest-stage-skip-hint.is-done {
+  opacity: 0;
+}
+
+#quest-stage-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  padding: 8px 12px;
+  background: rgba(28, 20, 12, 0.65);
+  border: 1px solid rgba(120, 88, 48, 0.32);
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+.quest-meta-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  flex: 1;
+}
+
+.quest-meta-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #c29b62;
+}
+
+.quest-meta-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.quest-obj-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(15, 11, 7, 0.72);
+  border: 1px solid rgba(138, 100, 52, 0.35);
+  color: #dfd0b0;
+}
+
+.quest-obj-chip.is-met {
+  border-color: rgba(126, 196, 104, 0.65);
+  color: #bce8a8;
+  background: rgba(34, 62, 28, 0.55);
+}
+
+.quest-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 4px;
+  background: rgba(44, 31, 16, 0.72);
+  border: 1px solid rgba(176, 134, 66, 0.4);
+  color: #f4dca0;
+}
+
+.quest-reward-chip img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+#quest-stage-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.quest-btn-claim {
+  color: #fff6d0;
+  background: linear-gradient(180deg, rgba(84, 132, 54, 0.92) 0%, rgba(52, 92, 34, 0.95) 100%);
+  border-color: #9be07a;
+  box-shadow: 0 0 14px rgba(145, 220, 105, 0.3);
+}
+
+.quest-btn-claim:hover {
+  background: linear-gradient(180deg, rgba(100, 152, 66, 0.96) 0%, rgba(64, 112, 42, 0.98) 100%);
+}
+
+/* ── Upgraded Quest List Status Markers ── */
+.quest-list-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border-radius: 50%;
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.quest-marker-new {
+  color: #f2c45a;
+  background: transparent;
+  border: 1px solid rgba(242, 196, 90, 0.7);
+  text-shadow: 0 0 6px rgba(242, 196, 90, 0.55);
+}
+
+.quest-marker-ready {
+  color: #102008;
+  background: #9be07a;
+  box-shadow: 0 0 10px rgba(155, 224, 122, 0.65);
+  animation: questReadyPulse 1.8s ease-in-out infinite;
+}
+
+.quest-marker-active {
+  color: #a8d08d;
+  border: 1px solid rgba(168, 208, 141, 0.55);
+}
+
+.quest-marker-done {
+  color: #8a8a8a;
+  border: 1px solid rgba(138, 138, 138, 0.35);
+}
+
+.quest-marker-locked {
+  color: #b07a3a;
+  font-size: 11px;
+}
+
+.quest-ready-badge {
+  color: #9be07a;
+  font-weight: 700;
+}
+
+@keyframes questReadyPulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.1); }
+}
+
+/* ── Upgraded Quest Log Cards ── */
+.quest-log-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.quest-log-entry-giver {
+  font-size: 11px;
+  color: #c29b62;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.quest-log-entry-objectives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.quest-log-ready-pill {
+  font-size: 11px;
+  color: #9be07a;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(52, 98, 36, 0.45);
+  border: 1px solid rgba(155, 224, 122, 0.55);
+}

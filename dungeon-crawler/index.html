@@ -2851,6 +2851,39 @@
     </div>
   </div>
 
+  <!-- ── QUEST CONVERSATION STAGE (bottom CRPG dialogue over live 3D NPC) ── -->
+  <div id="quest-stage-overlay" class="chest-hidden" role="dialog" aria-modal="true" aria-labelledby="quest-stage-title">
+    <div id="quest-stage-panel">
+      <div id="quest-stage-portrait-col">
+        <div id="quest-stage-portrait-frame">
+          <img id="quest-stage-portrait" alt="" />
+          <div id="quest-stage-voice-indicator" class="quest-stage-hidden" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div id="quest-stage-speaker">NPC</div>
+      </div>
+      <div id="quest-stage-main">
+        <div id="quest-stage-header">
+          <div id="quest-stage-title-group">
+            <h3 id="quest-stage-title">Quest</h3>
+            <span id="quest-stage-status-pill"></span>
+          </div>
+          <button id="quest-stage-close" aria-label="Close">&times;</button>
+        </div>
+        <div id="quest-stage-dialogue-box" title="Click or press Space to reveal full text">
+          <p id="quest-stage-text"></p>
+          <div id="quest-stage-skip-hint">Click or press Space to reveal</div>
+        </div>
+        <div id="quest-stage-meta">
+          <div id="quest-stage-objectives"></div>
+          <div id="quest-stage-rewards"></div>
+        </div>
+        <div id="quest-stage-actions"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── QUEST DIALOG (NPC quest panel) ── -->
   <div id="quest-dialog-overlay" class="chest-hidden">
     <div id="quest-dialog-modal">

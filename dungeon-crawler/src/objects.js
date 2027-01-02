@@ -56,7 +56,7 @@ import { populateLevelWallDressing } from './wall-dressing.js';
 import { populateLevelSurfaceDressing } from './surface-dressing.js';
 import { FLAME_ZONE_ARRIVAL } from './levels/flame-zone/map.js';
 import { ICE_ZONE_ARRIVAL } from './levels/ice-zone/map.js';
-import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel } from './quest.js';
+import { showNpcChoice, openQuestDialog, renderMerchantQuestPanel, setQuestStageHooks, isQuestModalOpen } from './quest.js';
 import { saveToAutoSlot } from './save.js';
 import { clearObjectAmbientFx, registerCauldronSmoke } from './ambient-fx.js';
 
@@ -573,6 +573,16 @@ let objectsGroup = new THREE.Group();
 // themselves into `interactables` and corrupt later state lookups
 // (e.g. `snapshotStarterStash` finding an INITIAL-contents orphan stash mesh
 // alongside the correctly-restored one).
+// Ephemeral per-level NPC gesture animation triggers (questNpcId → () => boolean).
+// Cleared on level unload in clearObjects; not persistent save state.
+const _npcGestureTriggers = new Map();
+
+export function triggerNpcGesture(npcId) {
+    if (!npcId) return false;
+    const fn = _npcGestureTriggers.get(npcId);
+    return fn ? !!fn() : false;
+}
+
 let _spawnGeneration = 0;
 
 export function clearObjects(scene) {
@@ -596,6 +606,7 @@ export function clearObjects(scene) {
         clearInterval(_intervals.pop());
     }
     _shopGridCells.clear();
+    _npcGestureTriggers.clear();
     _statueGridCells.clear();
     _cobwebGridCells.clear();
     _chestCameraOffsets.clear();
@@ -1164,6 +1175,7 @@ function _hideTeleportMenu() {
 export function initObjects(scene, camera) {
     _camera = camera;
     scene.add(objectsGroup);
+    setQuestStageHooks({ setPlayerFrozen, triggerNpcGesture });
 
     spawnObjectsForLevel();
 
@@ -1198,6 +1210,7 @@ export function initObjects(scene, camera) {
             (partyConfirmOverlay && !partyConfirmOverlay.classList.contains('chest-hidden')) ||
             (shrineLootOverlay && !shrineLootOverlay.classList.contains('chest-hidden')) ||
             (tcOverlay && !tcOverlay.classList.contains('tc-hidden')) ||
+            isQuestModalOpen() ||
             e.target.closest('button[id^="skip-"]') ||
             e.target.closest('[id$="-video-overlay"]')
         ) return;
@@ -5334,6 +5347,17 @@ export function addShop(scene, loader, col, row, rotY = 0, offsetX = 0, offsetZ 
             try { options.onGreeting(); } catch (e) { console.warn('[shop] onGreeting failed:', e); }
         }
     } : null;
+
+    if (options.questNpcId) {
+        _npcGestureTriggers.set(options.questNpcId, () => {
+            if (mixer && idleAction && greetingAction) {
+                idleAction.stop();
+                greetingAction.reset().play();
+                return true;
+            }
+            return false;
+        });
+    }
 
     const shopGroup = new THREE.Group();
     shopGroup.position.set(col * CELL + offsetX, 0, row * CELL + offsetZ);
