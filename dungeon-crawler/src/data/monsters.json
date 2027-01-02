@@ -636,6 +636,116 @@
     ],
     "uniqueArenaItem": "Ogre's Head"
   },
+  "two_headed_ogre": {
+    "name": "Two-Headed Ogre",
+    "family": "ogre",
+    "description": "A towering, cobalt-skinned two-headed brute straight out of ancient dungeon legends. Wielding a colossal iron-spiked war club, its two snarling heads argue only over which of your bones to crush first — and their overlapping war cries can freeze even veteran adventurers in terror.",
+    "image": "/monster-images/two-headed-ogre.webp",
+    "elementalResistances": {
+      "ice": -50
+    },
+    "specialAttacks": [
+      {
+        "name": "twinHeadedRampage",
+        "displayName": "Twin-Headed Rampage",
+        "description": "Both heads roar in unison as the ogre unleashes a brutal two-hit spiked club combo across all party members. Each blow carries a high chance to inflict fear.",
+        "aoe": true,
+        "damageMultiplier": 0.45,
+        "hits": 2,
+        "onHitEffects": [
+          {
+            "effectId": "fear",
+            "chance": 0.5,
+            "durationSec": 10
+          }
+        ]
+      },
+      {
+        "name": "earthshakerSlam",
+        "displayName": "Earthshaker Slam",
+        "description": "Hoists its giant spiked club overhead and slams it into the dungeon stone, unleashing a bone-rattling shockwave across the party with a chance to inflict fear or stun.",
+        "aoe": true,
+        "damageMultiplier": 0.95,
+        "hits": 1,
+        "onHitEffects": [
+          {
+            "effectId": "fear",
+            "chance": 0.35,
+            "durationSec": 8
+          },
+          {
+            "effectId": "stun",
+            "chance": 0.25
+          }
+        ]
+      }
+    ],
+    "handWeapon": {
+      "glb": "/monsters/two-headed-ogre/club.glb",
+      "bone": "RightHand",
+      "scale": 78,
+      "gripOffsetY": 0.62,
+      "position": [-5.0, 14.5, 0.0],
+      "rotation": [1.5708, 0, 0]
+    },
+    "hp": 260,
+    "defence": 9,
+    "damageReduction": 0.10,
+    "xp": 500,
+    "attackSpeed": 1,
+    "physicalHitSound": "/monsters/two-headed-ogre/getting-hit.mp3",
+    "deathSound": "/monsters/two-headed-ogre/death.mp3",
+    "aggroSound": "/monsters/two-headed-ogre/aggro.mp3",
+    "stats": {
+      "strength": 24,
+      "dexterity": 18,
+      "vitality": 45,
+      "intelligence": 16,
+      "resilience": 22
+    },
+    "drops": [
+      {
+        "item": "Bronze Key",
+        "chance": 1
+      },
+      {
+        "item": "Life Berry",
+        "chance": 0.5
+      },
+      {
+        "item": "Leather Belt",
+        "chance": 0.1
+      },
+      {
+        "item": "Padded Vest",
+        "chance": 0.1
+      },
+      {
+        "item": "Fermented Sugar",
+        "chance": 0.25
+      },
+      {
+        "item": "Ogre's Head",
+        "chance": 1
+      },
+      {
+        "item": "Iron Ore",
+        "chance": 0.5
+      },
+      {
+        "item": "Ogre Essence",
+        "chance": 1
+      },
+      {
+        "item": {
+          "name": "Gold Coins",
+          "quantity": 10
+        },
+        "chance": 0.5
+      }
+    ],
+    "uniqueArenaItem": "Ogre's Head"
+  },
   "dummy": {
     "name": "Training Dummy",
     "family": "misc",
@@ -2007,5 +2117,52 @@
     "noDrops": true,
     "stats": { "strength": 1, "dexterity": 11, "vitality": 1, "intelligence": 1, "resilience": 1 },
     "drops": []
+  },
+  "eye_tyrant": {
+    "name": "Eye-Tyrant",
+    "family": "misc",
+    "proceduralAnim": "beholder",
+    "corpseType": "demon",
+    "description": "A floating, many-eyed aberration that fills the corridor with its grotesque bulk. Each writhing eye stalk fires a different eldritch beam — sleep, fear, crackling lightning, or time-warping slow — turning every encounter into a frantic scramble.",
+    "hp": 210,
+    "defence": 7,
+    "damageReduction": 0.06,
+    "xp": 400,
+    "attackSpeed": 1.1,
+    "physicalHitSound": "/monsters/eye-tyrant/getting-hit.mp3",
+    "deathSound": "/monsters/eye-tyrant/death.mp3",
+    "aggroSound": "/monsters/eye-tyrant/aggro.mp3",
+    "elementalResistances": {
+      "lightning": 50,
+      "dark": 25
+    },
+    "stats": {
+      "strength": 17,
+      "dexterity": 16,
+      "vitality": 28,
+      "intelligence": 22,
+      "resilience": 18
+    },
+    "drops": [
+      {
+        "item": "Life Essence",
+        "chance": 0.8
+      },
+      {
+        "item": "Mana Berry",
+        "chance": 0.6
+      },
+      {
+        "item": "Life Berry",
+        "chance": 0.4
+      },
+      {
+        "item": {
+          "name": "Gold Coins",
+          "quantity": 8
+        },
+        "chance": 0.5
+      }
+    ]
   }
 }

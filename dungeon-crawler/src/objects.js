@@ -1466,8 +1466,8 @@ export function initObjects(scene, camera) {
                                             bossMonster: ogre,
                                             targetFacing: 0,
                                             eyebrow: 'LEVEL I GUARDIAN',
-                                            title: 'THE OGRE',
-                                            subtitle: 'Brute Tyrant of the Western Dungeon',
+                                            title: 'TWO-HEADED OGRE',
+                                            subtitle: 'Twin-Mawed Tyrant of the Western Dungeon',
                                             zoneMusicUrl: '/sounds/backing/ogre-room.mp3',
                                             onComplete: () => { drawMinimap(); },
                                         });
@@ -4909,7 +4909,7 @@ export function onBossKilled(monster) {
         unlockBossGateOnVictory({
             tweenGroup,
             portcullis: p,
-            bossName: 'The Ogre',
+            bossName: 'The Two-Headed Ogre',
         });
         drawMinimap();
     }

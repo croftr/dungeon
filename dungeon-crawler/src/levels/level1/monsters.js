@@ -102,17 +102,17 @@ export const level1Monsters = [
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Dead_withSkin.glb'),
     asset('/monsters/iceMan-animation/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb')),
 
-  // Ogre in the north-west room (rows 3–7, cols 3–7) — on patrol
-  inst(D.ogre, 21, 5, 5,
-    asset('/monsters/ogre/Meshy_AI_Animation_Idle_withSkin.glb'),
-    asset('/monsters/ogre/Meshy_AI_Animation_Punch_Combo_withSkin.glb'),
-    asset('/monsters/ogre/ogre.mp3'), 0.7, 0, 0, 1,
-    { bounds: { minRow: 3, maxRow: 7, minCol: 3, maxCol: 7 }, speed: 0.5, waitTime: 2.0 },
-    asset('/monsters/ogre/Meshy_AI_Animation_Dead_withSkin.glb'),
-    asset('/monsters/ogre/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
-    asset('/monsters/ogre/Meshy_AI_Animation_Walking_withSkin.glb'),
-    asset('/monsters/ogre/Meshy_AI_Animation_Idle_03_withSkin.glb'),
-    asset('/monsters/ogre/combat-idle.glb')),
+  // Two-Headed Ogre boss in the north-west room (rows 3–7, cols 3–7) — on patrol
+  inst(D.two_headed_ogre, 21, 5, 5,
+    asset('/monsters/two-headed-ogre/idle.glb'),
+    asset('/monsters/two-headed-ogre/club-smash.glb'),
+    asset('/monsters/two-headed-ogre/club-smash.mp3'), 0.72, 0, 0, 1,
+    { bounds: { minRow: 3, maxRow: 7, minCol: 3, maxCol: 7 }, speed: 0.45, waitTime: 2.0 },
+    asset('/monsters/two-headed-ogre/dead.glb'),
+    asset('/monsters/two-headed-ogre/getting-hit.glb'),
+    asset('/monsters/two-headed-ogre/walking.glb'),
+    null,
+    asset('/monsters/two-headed-ogre/combat-idle.glb')),
 
   // Goblin Cutthroat guard in the vertical passage leading north to the Ogre room
   inst(D.goblin_cutthroat, 23, 12, 3,

@@ -256,6 +256,33 @@ export function updateParticles(dt) {
         proton.update(); // three.proton handles internal dt or we could pass it if required by specific version.
         // Wait, three.proton's update might take dt or might not depending on version. We'll just call update().
     }
+    if (_activeBeams.length > 0 && dt > 0) {
+        const clampedDt = Math.min(dt, 0.1);
+        for (let i = _activeBeams.length - 1; i >= 0; i--) {
+            const b = _activeBeams[i];
+            b.elapsed += clampedDt;
+            const t = b.elapsed / b.duration;
+            if (t >= 1) {
+                if (sceneRef) sceneRef.remove(b.group);
+                b.geoms.forEach(g => g.dispose());
+                b.mats.forEach(m => m.dispose());
+                _activeBeams.splice(i, 1);
+            } else {
+                const ramp = Math.min(1, t / 0.12);
+                const fade = t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 0.55);
+                const flicker = 0.85 + 0.15 * Math.sin(b.elapsed * 95);
+                const alpha = ramp * fade * flicker;
+                b.coreMat.opacity = alpha;
+                b.auraMat.opacity = alpha * 0.55;
+                b.muzzleMat.opacity = alpha * 0.95;
+                const widthScale = 0.5 + 0.8 * ramp * (0.4 + 0.6 * fade);
+                b.coreMesh.scale.set(widthScale, 1, widthScale);
+                b.auraMesh.scale.set(widthScale * 1.15, 1, widthScale * 1.15);
+                const muzzleS = (0.35 + 0.45 * ramp * fade) * flicker;
+                b.muzzleSprite.scale.set(muzzleS, muzzleS, 1);
+            }
+        }
+    }
     if (_dustPoints && cameraRef && dt > 0) {
         const clampedDt = Math.min(dt, 0.1);
         const pos = _dustPoints.geometry.attributes.position.array;
@@ -406,20 +433,163 @@ export function createElementalBurst(position, colorHex) {
   }, 80);
 }
 
-export function createCritSpark(position) {
+let _critGlintTexture = null;
+
+function _getCritGlintTexture() {
+    if (_critGlintTexture) return _critGlintTexture;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const cx = 64;
+    const cy = 64;
+
+    // Soft radial core bloom
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 34);
+    core.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    core.addColorStop(0.28, 'rgba(255, 236, 170, 0.72)');
+    core.addColorStop(1, 'rgba(255, 180, 60, 0)');
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, 128, 128);
+
+    // Razor-thin horizontal + vertical + diagonal lens flare rays
+    const drawRay = (angle, len, width, alpha) => {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+        const grad = ctx.createLinearGradient(-len, 0, len, 0);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        grad.addColorStop(0.45, `rgba(255, 248, 220, ${alpha})`);
+        grad.addColorStop(0.5, `rgba(255, 255, 255, ${alpha})`);
+        grad.addColorStop(0.55, `rgba(255, 248, 220, ${alpha})`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-len, 0);
+        ctx.quadraticCurveTo(0, -width, len, 0);
+        ctx.quadraticCurveTo(0, width, -len, 0);
+        ctx.fill();
+        ctx.restore();
+    };
+
+    drawRay(0, 62, 3.2, 0.95);
+    drawRay(Math.PI / 2, 46, 2.4, 0.85);
+    drawRay(-Math.PI / 4, 52, 2.0, 0.65);
+
+    _critGlintTexture = new THREE.CanvasTexture(canvas);
+    return _critGlintTexture;
+}
+
+export function createCritSpark(position, opts = {}) {
+    const { color = null, isKill = false, yOffset = 0.72 } = opts;
+    const accentColor = color ? new THREE.Color(color) : new THREE.Color(0xffbe3b);
+    const accentHexStr = '#' + accentColor.getHexString();
+
+    // 1. Dynamic point-light flash on surrounding dungeon stone & monster
+    if (sceneRef && position) {
+        const impactPos = new THREE.Vector3(position.x, position.y + yOffset, position.z);
+        const peakIntensity = isKill ? 5.5 : 3.8;
+        const light = new THREE.PointLight(accentColor.getHex(), peakIntensity, isKill ? 7.5 : 6.0, 2);
+        light.position.copy(impactPos);
+        sceneRef.add(light);
+
+        const lightDuration = isKill ? 230 : 185;
+        const lightStart = performance.now();
+        function tickLight() {
+            const t = Math.min((performance.now() - lightStart) / lightDuration, 1);
+            const falloff = (1 - t) * (1 - t);
+            light.intensity = peakIntensity * falloff;
+            if (t < 1) {
+                requestAnimationFrame(tickLight);
+            } else {
+                sceneRef.remove(light);
+                if (typeof light.dispose === 'function') light.dispose();
+            }
+        }
+        requestAnimationFrame(tickLight);
+
+        // 2. Fast-expanding 3D additive shockwave ring facing the camera
+        const ringGeo = new THREE.RingGeometry(0.84, 1.0, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+            color: accentColor,
+            transparent: true,
+            opacity: 0.9,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.copy(impactPos);
+        ring.scale.setScalar(0.08);
+        if (cameraRef) ring.lookAt(cameraRef.position);
+        sceneRef.add(ring);
+
+        const ringDuration = isKill ? 240 : 200;
+        const ringMaxScale = isKill ? 1.15 : 0.82;
+        const ringStart = performance.now();
+        function tickRing() {
+            const t = Math.min((performance.now() - ringStart) / ringDuration, 1);
+            const ease = 1 - Math.pow(1 - t, 3);
+            ring.scale.setScalar(0.08 + (ringMaxScale - 0.08) * ease);
+            ringMat.opacity = 0.9 * (1 - t) * (1 - t);
+            if (cameraRef) ring.lookAt(cameraRef.position);
+            if (t < 1) {
+                requestAnimationFrame(tickRing);
+            } else {
+                sceneRef.remove(ring);
+                ringGeo.dispose();
+                ringMat.dispose();
+            }
+        }
+        requestAnimationFrame(tickRing);
+
+        // 3. Brief razor lens-glint sprite at the impact point
+        const glintMat = new THREE.SpriteMaterial({
+            map: _getCritGlintTexture(),
+            color: new THREE.Color('#ffffff').lerp(accentColor, 0.35),
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.95,
+        });
+        const glint = new THREE.Sprite(glintMat);
+        glint.position.copy(impactPos);
+        glint.scale.set(0.28, 0.28, 1);
+        sceneRef.add(glint);
+
+        const glintDuration = isKill ? 190 : 155;
+        const glintMax = isKill ? 1.55 : 1.15;
+        const glintStart = performance.now();
+        function tickGlint() {
+            const t = Math.min((performance.now() - glintStart) / glintDuration, 1);
+            const ease = 1 - Math.pow(1 - t, 2);
+            const s = 0.28 + (glintMax - 0.28) * ease;
+            glint.scale.set(s, s, 1);
+            glintMat.opacity = 0.95 * (1 - t);
+            if (t < 1) {
+                requestAnimationFrame(tickGlint);
+            } else {
+                sceneRef.remove(glint);
+                glintMat.dispose();
+            }
+        }
+        requestAnimationFrame(tickGlint);
+    }
+
+    // 4. Gravity-driven molten ember burst
     if (!proton) return;
 
     const emitter = new Proton.Emitter();
-
-    // Subtle crisp golden spark burst on crit
-    emitter.rate = new Proton.Rate(new Proton.Span(10, 16), new Proton.Span(0.01));
+    emitter.rate = new Proton.Rate(
+        new Proton.Span(isKill ? 24 : 16, isKill ? 34 : 24),
+        new Proton.Span(0.01)
+    );
 
     emitter.addInitialize(new Proton.Mass(1));
-    emitter.addInitialize(new Proton.Radius(0.25, 0.65));
-    emitter.addInitialize(new Proton.Life(0.18, 0.34));
-    emitter.addInitialize(new Proton.V(4.5, new Proton.Vector3D(0, 1, 0), 180));
+    emitter.addInitialize(new Proton.Radius(0.22, 0.58));
+    emitter.addInitialize(new Proton.Life(0.24, 0.48));
+    emitter.addInitialize(new Proton.V(isKill ? 6.2 : 5.2, new Proton.Vector3D(0, 1, 0), 180));
 
-    // Gold SpriteMaterial — same setup as createHitSpark but distinct colour
     const material = new THREE.SpriteMaterial({
         map: sparkTexture,
         color: 0xffffff,
@@ -430,26 +600,27 @@ export function createCritSpark(position) {
     emitter.addInitialize(new Proton.Body(new THREE.Sprite(material)));
 
     if (position) {
-        emitter.addInitialize(new Proton.Position(new Proton.PointZone(position.x, position.y + 0.5, position.z)));
+        emitter.addInitialize(new Proton.Position(new Proton.PointZone(position.x, position.y + yOffset, position.z)));
     }
 
-    emitter.addBehaviour(new Proton.Alpha(0.65, 0));
-    emitter.addBehaviour(new Proton.Scale(0.7, 0.08));
-    emitter.addBehaviour(new Proton.Color('#fff2c0', '#e8a820')); // warm gold
-    emitter.addBehaviour(new Proton.RandomDrift(1.4, 1.4, 1.4, 0.05));
+    emitter.addBehaviour(new Proton.Gravity(2.4));
+    emitter.addBehaviour(new Proton.Alpha(0.9, 0));
+    emitter.addBehaviour(new Proton.Scale(0.75, 0.06));
+    emitter.addBehaviour(new Proton.Color('#ffffff', accentHexStr));
+    emitter.addBehaviour(new Proton.RandomDrift(1.2, 0.9, 1.2, 0.05));
 
     emitter.emit();
     proton.addEmitter(emitter);
 
     setTimeout(() => {
         emitter.stopEmit();
-        setTimeout(() => { _cleanupEmitter(emitter); }, 450);
-    }, 80);
+        setTimeout(() => { _cleanupEmitter(emitter); }, 550);
+    }, 85);
 }
 
 // Single billboard sprite — a slash wound + drip blobs that fades out.
 // No particles: the sprite sits directly on the monster's surface and fades in ~700 ms.
-export function createBloodSplatter(position, yOffset = 0.45) {
+export function createBloodSplatter(position, yOffset = 0.45, scale = 0.45) {
     if (!sceneRef || !bloodSplatterTexture) return;
 
     const material = new THREE.SpriteMaterial({
@@ -461,7 +632,7 @@ export function createBloodSplatter(position, yOffset = 0.45) {
     });
 
     const sprite = new THREE.Sprite(material);
-    sprite.scale.set(0.45, 0.45, 1);
+    sprite.scale.set(scale, scale, 1);
     sprite.position.set(position.x, position.y + yOffset, position.z - 0.05);
     sceneRef.add(sprite);
 
@@ -481,7 +652,7 @@ export function createBloodSplatter(position, yOffset = 0.45) {
     requestAnimationFrame(tick);
 }
 
-export function createGreenBloodSplatter(position, yOffset = 0.45) {
+export function createGreenBloodSplatter(position, yOffset = 0.45, scale = 0.45) {
     if (!sceneRef || !greenBloodSplatterTexture) return;
 
     const material = new THREE.SpriteMaterial({
@@ -493,7 +664,7 @@ export function createGreenBloodSplatter(position, yOffset = 0.45) {
     });
 
     const sprite = new THREE.Sprite(material);
-    sprite.scale.set(0.45, 0.45, 1);
+    sprite.scale.set(scale, scale, 1);
     sprite.position.set(position.x, position.y + yOffset, position.z - 0.05);
     sceneRef.add(sprite);
 
@@ -1414,4 +1585,109 @@ export function createCrowWizardFear(position) {
             _cleanupEmitter(crackle);
         }, 2500);
     }, 700);
+}
+
+const _activeBeams = [];
+
+/**
+ * Fires a vivid 3D multi-layered arcane eye beam from `originPos` (an Eye-Tyrant
+ * stalk tip) to `targetPos` (the party), with an additive core, outer glow
+ * sheath, flaring muzzle orb, and Proton spark burst at the stalk origin.
+ */
+export function createBeholderBeam(originPos, targetPos, coreHex = '#ffffff', glowHex = '#8060ff') {
+    if (!sceneRef || !originPos || !targetPos) return;
+
+    const start = originPos.clone();
+    const end = targetPos.clone();
+    const delta = new THREE.Vector3().subVectors(end, start);
+    const fullLen = delta.length();
+    if (fullLen < 0.05) return;
+
+    // Pull endpoint slightly short of the camera lens so it doesn't clip near plane
+    const dir = delta.clone().divideScalar(fullLen);
+    const beamLen = Math.max(0.2, fullLen - 0.35);
+    const mid = start.clone().addScaledVector(dir, beamLen * 0.5);
+
+    const group = new THREE.Group();
+
+    const coreGeom = new THREE.CylinderGeometry(0.024, 0.038, beamLen, 8, 1, true);
+    const coreMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(coreHex),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 1.0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+    });
+    const coreMesh = new THREE.Mesh(coreGeom, coreMat);
+
+    const auraGeom = new THREE.CylinderGeometry(0.075, 0.125, beamLen, 8, 1, true);
+    const auraMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(glowHex),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+    });
+    const auraMesh = new THREE.Mesh(auraGeom, auraMat);
+
+    const beamPivot = new THREE.Group();
+    beamPivot.position.copy(mid);
+    beamPivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    beamPivot.add(coreMesh, auraMesh);
+    group.add(beamPivot);
+
+    const muzzleMat = new THREE.SpriteMaterial({
+        map: sparkTexture,
+        color: new THREE.Color(glowHex),
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+    });
+    const muzzleSprite = new THREE.Sprite(muzzleMat);
+    muzzleSprite.position.copy(start);
+    muzzleSprite.scale.set(0.55, 0.55, 1);
+    group.add(muzzleSprite);
+
+    sceneRef.add(group);
+    _activeBeams.push({
+        group,
+        coreMesh,
+        auraMesh,
+        coreMat,
+        auraMat,
+        muzzleSprite,
+        muzzleMat,
+        geoms: [coreGeom, auraGeom],
+        mats: [coreMat, auraMat, muzzleMat],
+        elapsed: 0,
+        duration: 0.46,
+    });
+
+    // Additive spark spray from the eye stalk tip along the beam
+    if (proton && sparkTexture) {
+        const sparks = new Proton.Emitter();
+        sparks.rate = new Proton.Rate(new Proton.Span(10, 16), new Proton.Span(0.025));
+        sparks.addInitialize(new Proton.Mass(1));
+        sparks.addInitialize(new Proton.Radius(0.08, 0.22));
+        sparks.addInitialize(new Proton.Life(0.22, 0.48));
+        sparks.addInitialize(new Proton.V(2.4, new Proton.Vector3D(dir.x, dir.y, dir.z), 45));
+        sparks.addInitialize(new Proton.Body(new THREE.Sprite(
+            new THREE.SpriteMaterial({ map: sparkTexture, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })
+        )));
+        sparks.addInitialize(new Proton.Position(new Proton.PointZone(start.x, start.y, start.z)));
+        sparks.addBehaviour(new Proton.Alpha(1.0, 0.0));
+        sparks.addBehaviour(new Proton.Scale(0.65, 0.05));
+        sparks.addBehaviour(new Proton.Color(coreHex, glowHex));
+        sparks.addBehaviour(new Proton.RandomDrift(0.9, 0.9, 0.9, 0.04));
+
+        sparks.emit();
+        proton.addEmitter(sparks);
+        setTimeout(() => {
+            sparks.stopEmit();
+            setTimeout(() => _cleanupEmitter(sparks), 1200);
+        }, 280);
+    }
 }

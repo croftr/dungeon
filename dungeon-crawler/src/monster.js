@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createBlobShadow } from './blob-shadow.js';
 import { Tween, Easing } from '@tweenjs/tween.js';
-import { tweenGroup, player, facingDir, triggerCameraFlinch, setPlayerTrapped, isInFrontOfPlayer } from './player.js';
-import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball } from './particles.js';
+import { tweenGroup, player, facingDir, triggerCameraFlinch, triggerCritCameraPunch, setPlayerTrapped, isInFrontOfPlayer } from './player.js';
+import { createHitSpark, createCritSpark, createIceBurst, createNatureBurst, createOgreSlam, createMinotaurRage, createTreemanAwakening, createDemonCleave, createTidalWave, createLizardVenomSpit, createPoisonCloud, createIceCloud, createCrocodileSparkle, createHellSpawn, createBloodSplatter, createGreenBloodSplatter, createCrowWizardFireAoe, createCrowWizardCure, createCrowWizardFear, createElementalBurst, createFlameSpawnFireball, createBeholderBeam } from './particles.js';
 import { ELEMENTS, getMonsterElementMultiplier, resolveElementalAmount, toResistanceValue } from './elements.js';
 import MONSTER_FAMILIES from './data/monster-families.json';
 import { CELL, isPassable, elementFloorCellId, spawnElementFloorAt } from './map.js';
@@ -44,6 +44,7 @@ import { level5Monsters } from './levels/level5/monsters.js';
 import { crowRealmMonsters } from './levels/crow-realm/monsters.js';
 import { flameZoneMonsters } from './levels/flame-zone/monsters.js';
 import { iceZoneMonsters } from './levels/ice-zone/monsters.js';
+import { schematicTrialsMonsters } from './levels/schematic-trials/monsters.js';
 import { skillsState } from './skills-state.js';
 import SKILLS_DATA from './data/skills.json';
 import { awardXP } from './leveling.js';
@@ -494,6 +495,7 @@ export const monsters = [
   ...crowRealmMonsters,
   ...flameZoneMonsters,
   ...iceZoneMonsters,
+  ...schematicTrialsMonsters,
 ];
 
 // ── Assign Block Animations ─────────────────────────────────────────────────
@@ -720,7 +722,7 @@ function _setMoverLookAt(m, targetX, targetZ) {
       if (sub) sub.lookAt(targetX, sub.position.y, targetZ);
     }
   } else if (m.mesh) {
-    if (m.proceduralAnim === 'spider') {
+    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder') {
       m.mesh.rotation.y = Math.atan2(targetX - m.mesh.position.x, targetZ - m.mesh.position.z);
     } else {
       m.mesh.lookAt(targetX, m.mesh.position.y, targetZ);
@@ -738,6 +740,70 @@ function _applyMultiAttacks(monsterName, attacks) {
     }
   });
 }
+
+_applyMultiAttacks('Eye-Tyrant', [
+  {
+    name: 'beholderSleepBeam',
+    displayName: 'Sleep Ray',
+    description: 'Fires an indigo hypnotic beam from an upper eye stalk at a random party member, lulling them into magical slumber.',
+    sound: asset('/monsters/eye-tyrant/beam-sleep.mp3'),
+    beamCore: '#d0dcff',
+    beamGlow: '#5268ff',
+    stalkOffset: [-0.42, 0.52, 0.34],
+    message: 'fires an <b>indigo Sleep Ray</b> from its eye stalk!',
+    weight: 3,
+    damageMultiplier: 0.45,
+    damageType: 'dark',
+    specialAttack: true,
+    specialAttackType: 'randomAny',
+    specialOnHitEffects: [{ effectId: 'sleep', chance: 0.65, durationSec: 12 }],
+  },
+  {
+    name: 'beholderFearBeam',
+    displayName: 'Fear Ray',
+    description: 'Unleashes a violet psychic ray at a random party member, flooding their mind with paralyzing dread.',
+    sound: asset('/monsters/eye-tyrant/beam-fear.mp3'),
+    beamCore: '#ffb8f8',
+    beamGlow: '#cc20ff',
+    stalkOffset: [0.42, 0.52, 0.34],
+    message: 'blasts a <b>violet Fear Ray</b> from its eye stalk!',
+    weight: 3,
+    damageMultiplier: 0.55,
+    damageType: 'dark',
+    specialAttack: true,
+    specialAttackType: 'randomAny',
+    specialOnHitEffects: [{ effectId: 'fear', chance: 0.65, durationSec: 10 }],
+  },
+  {
+    name: 'beholderLightningBeam',
+    displayName: 'Lightning Ray',
+    description: 'Discharges a crackling cyan-gold bolt of lightning from its crown stalk across the front line.',
+    sound: asset('/monsters/eye-tyrant/beam-lightning.mp3'),
+    beamCore: '#fff8b0',
+    beamGlow: '#38e8ff',
+    stalkOffset: [0.0, 0.68, 0.36],
+    message: 'discharges a crackling <b>Lightning Ray</b>!',
+    weight: 3,
+    damageMultiplier: 0.85,
+    damageType: 'lightning',
+    specialAttack: true,
+    specialAttackType: 'frontTwo',
+  },
+  {
+    name: 'beholderSlowBeam',
+    displayName: 'Slow Ray',
+    description: 'Sweeps an emerald time-warping ray across the entire party, dragging down their attack speed.',
+    sound: asset('/monsters/eye-tyrant/beam-slow.mp3'),
+    beamCore: '#dcff98',
+    beamGlow: '#28e868',
+    stalkOffset: [-0.48, 0.22, 0.36],
+    message: 'sweeps an <b>emerald Slow Ray</b> across the party!',
+    weight: 3,
+    damageMultiplier: 0.45,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'slow', chance: 0.65, durationSec: 12 }],
+  },
+]);
 
 _applyMultiAttacks('Dread Weaver', [
   {
@@ -888,6 +954,42 @@ _applyMultiAttacks('Ogre', [
     weight: 8,
     specialAttack: true,
     specialOnHitEffects: [{ effectId: 'fear', chance: 0.75, durationSec: 10 }],
+  },
+]);
+
+_applyMultiAttacks('Two-Headed Ogre', [
+  {
+    name: 'clubSmash',
+    glb: asset('/monsters/two-headed-ogre/club-smash.glb'),
+    sound: asset('/monsters/two-headed-ogre/club-smash.mp3'),
+    soundTimings: [0.32],
+    damageTimings: [0.42],
+    weight: 4,
+  },
+  {
+    name: 'twinHeadedRampage',
+    glb: asset('/monsters/two-headed-ogre/double-smash.glb'),
+    sound: asset('/monsters/two-headed-ogre/double-smash.mp3'),
+    soundTimings: [0.19, 0.40],
+    damageTimings: [0.26, 0.47],
+    weight: 3,
+    damageMultiplier: 0.45,
+    specialAttack: true,
+    specialOnHitEffects: [{ effectId: 'fear', chance: 0.5, durationSec: 10 }],
+  },
+  {
+    name: 'earthshakerSlam',
+    glb: asset('/monsters/two-headed-ogre/earthshaker-slam.glb'),
+    sound: asset('/monsters/two-headed-ogre/earthshaker-slam.mp3'),
+    soundTimings: [0.42],
+    damageTimings: [0.54],
+    weight: 2,
+    damageMultiplier: 0.95,
+    specialAttack: true,
+    specialOnHitEffects: [
+      { effectId: 'fear', chance: 0.35, durationSec: 8 },
+      { effectId: 'stun', chance: 0.25 },
+    ],
   },
 ]);
 
@@ -2156,14 +2258,22 @@ function _loadMonster(m, scene) {
     // so it only affects the pre-combat / idle facing.
     if (m.idleYaw) model.rotation.y += m.idleYaw;
 
-    if (m.proceduralAnim === 'spider') {
+    if (m.proceduralAnim === 'spider' || m.proceduralAnim === 'beholder') {
       model.rotation.order = 'YXZ';
       m.lookAtPlayer = (playerPos) => {
         model.rotation.y = Math.atan2(playerPos.x - model.position.x, playerPos.z - model.position.z);
+        if (m._critTiltX || m._critTiltZ) {
+          model.rotation.x = m._critTiltX || 0;
+          model.rotation.z = m._critTiltZ || 0;
+        }
       };
     } else {
       m.lookAtPlayer = (playerPos) => {
         model.lookAt(playerPos.x, model.position.y, playerPos.z);
+        if (m._critTiltX || m._critTiltZ) {
+          model.rotateX(m._critTiltX || 0);
+          model.rotateZ(m._critTiltZ || 0);
+        }
         if (m.subMeshes) {
           for (const sub of m.subMeshes) {
             if (sub) sub.lookAt(playerPos.x, sub.position.y, playerPos.z);
@@ -2272,6 +2382,57 @@ function _loadMonster(m, scene) {
                   );
               };
               mat.customProgramCacheKey = () => 'spider-leg-gait-v1';
+              mat.needsUpdate = true;
+            });
+          }
+
+          // GPU vertex-shader writhing eye stalks & breathing body for Eye-Tyrant (Beholder)
+          if (m.proceduralAnim === 'beholder') {
+            if (!m._beholderUniforms) {
+              m._beholderUniforms = {
+                uBeholderTime: { value: 0 },
+                uAttackCharge: { value: 0 },
+                uHitFlinch: { value: 0 },
+              };
+            }
+            const uniforms = m._beholderUniforms;
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((mat) => {
+              mat.onBeforeCompile = (shader) => {
+                shader.uniforms.uBeholderTime = uniforms.uBeholderTime;
+                shader.uniforms.uAttackCharge = uniforms.uAttackCharge;
+                shader.uniforms.uHitFlinch = uniforms.uHitFlinch;
+                shader.vertexShader = shader.vertexShader
+                  .replace(
+                    '#include <common>',
+                    `#include <common>
+                    uniform float uBeholderTime;
+                    uniform float uAttackCharge;
+                    uniform float uHitFlinch;`
+                  )
+                  .replace(
+                    '#include <begin_vertex>',
+                    `#include <begin_vertex>
+                    {
+                      float radialDist = length(transformed * vec3(1.0, 0.85, 1.0));
+                      // Vertices beyond the central spherical body belong to the radiating eye stalks
+                      float stalkMask = smoothstep(0.46, 0.78, radialDist);
+                      float stalkAngle = atan(transformed.z, transformed.x);
+                      float phase = uBeholderTime * 3.1 + stalkAngle * 3.0;
+                      // Independent sinuous writhing for each eye stalk
+                      float swayAmp = 0.055 + uAttackCharge * 0.045 + uHitFlinch * 0.12;
+                      transformed.x += sin(phase + transformed.y * 2.5) * swayAmp * stalkMask;
+                      transformed.z += cos(phase * 0.85 + transformed.y * 2.2) * swayAmp * stalkMask;
+                      transformed.y += sin(phase * 1.3 + stalkAngle) * (swayAmp * 0.65) * stalkMask;
+                      // During beam charge, flare stalks slightly forward toward the party
+                      transformed.z += uAttackCharge * 0.10 * stalkMask;
+                      // Subtle organic breathing pulse across the central aberration sphere
+                      float breath = 1.0 + sin(uBeholderTime * 2.2) * 0.016 + uAttackCharge * 0.04;
+                      transformed *= mix(breath, 1.0, stalkMask * 0.6);
+                    }`
+                  );
+              };
+              mat.customProgramCacheKey = () => 'beholder-stalks-v1';
               mat.needsUpdate = true;
             });
           }
@@ -2441,8 +2602,10 @@ function _loadMonster(m, scene) {
     barWrap.appendChild(barFill);
     m.hpBarFill = barFill;
 
+    const _hpY = m.proceduralAnim === 'beholder' ? 1.05 : 1.8;
+    const _statusY = m.proceduralAnim === 'beholder' ? 1.32 : 2.2;
     const hpLabel = new CSS2DObject(barWrap);
-    hpLabel.position.set(0, 1.8, 0);
+    hpLabel.position.set(0, _hpY, 0);
     // Start hidden — `updateMonsters` sets visibility each frame based on
     // adjacency / fog culling. Without this, the bar would render at its
     // default `visible = true` for the first frame after spawn, briefly
@@ -2474,7 +2637,7 @@ function _loadMonster(m, scene) {
     m.statsPanel = statsDiv;
 
     const statsLabel = new CSS2DObject(statsDiv);
-    statsLabel.position.set(0, 2.6, 0); // above the HP bar
+    statsLabel.position.set(0, m.proceduralAnim === 'beholder' ? 1.55 : 2.6, 0); // above the HP bar
     statsLabel.visible = false;
     model.add(statsLabel);
     m.statsLabel = statsLabel;
@@ -2490,7 +2653,7 @@ function _loadMonster(m, scene) {
     });
 
     const sleepLabel = new CSS2DObject(sleepDiv);
-    sleepLabel.position.set(0, 2.2, 0); // centred above the HP bar
+    sleepLabel.position.set(0, _statusY, 0); // centred above the HP bar
     sleepLabel.visible = false;
     model.add(sleepLabel);
     m.sleepLabel = sleepLabel;
@@ -2506,7 +2669,7 @@ function _loadMonster(m, scene) {
     });
 
     const stunLabel = new CSS2DObject(stunDiv);
-    stunLabel.position.set(0, 2.2, 0);
+    stunLabel.position.set(0, _statusY, 0);
     stunLabel.visible = false;
     model.add(stunLabel);
     m.stunLabel = stunLabel;
@@ -2519,7 +2682,7 @@ function _loadMonster(m, scene) {
     turtleSpan.textContent = '🐢';
     entangleDiv.appendChild(turtleSpan);
     const entangleLabel = new CSS2DObject(entangleDiv);
-    entangleLabel.position.set(0, 2.2, 0);
+    entangleLabel.position.set(0, _statusY, 0);
     entangleLabel.visible = false;
     model.add(entangleLabel);
     m.entangleLabel = entangleLabel;
@@ -2532,7 +2695,7 @@ function _loadMonster(m, scene) {
     trapSpan.textContent = '🪤';
     trappedDiv.appendChild(trapSpan);
     const trappedLabel = new CSS2DObject(trappedDiv);
-    trappedLabel.position.set(0, 2.2, 0);
+    trappedLabel.position.set(0, _statusY, 0);
     trappedLabel.visible = false;
     model.add(trappedLabel);
     m.trappedLabel = trappedLabel;
@@ -2547,32 +2710,36 @@ function _loadMonster(m, scene) {
       sunderDiv.appendChild(s);
     });
     const sunderLabel = new CSS2DObject(sunderDiv);
-    sunderLabel.position.set(0, 2.2, 0);
+    sunderLabel.position.set(0, _statusY, 0);
     sunderLabel.visible = false;
     model.add(sunderLabel);
     m.sunderLabel = sunderLabel;
 
-    // ── Critical hit indicator (comic-book starburst with damage number) ──
+    // ── Critical hit indicator (dark-fantasy gilded slam + razor glint) ──
     const critDiv = document.createElement('div');
     critDiv.className = 'monster-crit-indicator';
-    const critSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    critSvg.setAttribute('class', 'crit-star');
-    critSvg.setAttribute('viewBox', '-56 -56 112 112');
-    const critPoly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-    critPoly.setAttribute('class', 'crit-star-shape');
-    critPoly.setAttribute('points', '0,-46 3.5,-17.6 14.5,-35.1 11.1,-16.6 35.4,-35.4 13.3,-8.9 29.6,-12.2 21.6,-4.3 44,0 17.6,3.5 44.4,18.4 16.6,11.1 25.5,25.5 8.9,13.3 16.1,38.8 3.9,19.6 0,50 -3.5,17.6 -13.0,31.4 -12.2,18.3 -32.5,32.5 -13.3,8.9 -37.0,15.3 -19.6,3.9 -52,0 -17.6,-3.5 -27.7,-11.5 -18.3,-12.2 -31.1,-31.1 -8.9,-13.3 -14.5,-35.1 -3.9,-19.6');
-    const critText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    critText.setAttribute('class', 'crit-star-text');
-    critText.setAttribute('x', '0');
-    critText.setAttribute('y', '0');
-    critText.setAttribute('text-anchor', 'middle');
-    critText.setAttribute('dominant-baseline', 'central');
-    critText.textContent = '0';
-    critSvg.appendChild(critPoly);
-    critSvg.appendChild(critText);
-    critDiv.appendChild(critSvg);
+    const critGlint = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    critGlint.setAttribute('class', 'crit-glint');
+    critGlint.setAttribute('viewBox', '-75 -75 150 150');
+    critGlint.innerHTML =
+      '<polygon class="crit-glint-h" points="-72,0 -10,-2.6 0,-6 10,-2.6 72,0 10,2.6 0,6 -10,2.6"/>' +
+      '<polygon class="crit-glint-v" points="0,-54 2.4,-9 0,54 -2.4,-9"/>' +
+      '<polygon class="crit-glint-slash" points="-44,36 -3,-2 44,-36 3,2" opacity="0.72"/>' +
+      '<circle class="crit-glint-core" cx="0" cy="0" r="4.5"/>';
+    const critReadout = document.createElement('div');
+    critReadout.className = 'crit-readout';
+    const critTag = document.createElement('span');
+    critTag.className = 'crit-tag';
+    critTag.textContent = 'CRIT';
+    const critValue = document.createElement('span');
+    critValue.className = 'crit-value';
+    critValue.textContent = '0';
+    critReadout.appendChild(critTag);
+    critReadout.appendChild(critValue);
+    critDiv.appendChild(critGlint);
+    critDiv.appendChild(critReadout);
     const critLabel = new CSS2DObject(critDiv);
-    critLabel.position.set(0, 2.2, 0);
+    critLabel.position.set(0, _statusY, 0);
     critLabel.visible = false;
     model.add(critLabel);
     m.critLabel = critLabel;
@@ -3614,9 +3781,11 @@ export function updateMonsters(dt, playerCamera, scene) {
       return;
     }
 
-    // Update animation mixer (crucial for death animation)
-    if (m.mixer) m.mixer.update(dt);
-    if (m.subMixers) for (const sm of m.subMixers) { if (sm) sm.update(dt); }
+    // Update animation mixer (crucial for death animation) — briefly slowed during crit hitstop
+    const inHitstop = m._hitstopUntil && performance.now() < m._hitstopUntil;
+    const mixerDt = inHitstop ? dt * 0.04 : dt;
+    if (m.mixer) m.mixer.update(mixerDt);
+    if (m.subMixers) for (const sm of m.subMixers) { if (sm) sm.update(mixerDt); }
 
     // If dead, we stop here (no attacks, no patrol, no labels)
     // Hunter's Eye panel stays visible for dead targets — shows defeated state.
@@ -3932,6 +4101,30 @@ export function updateMonsters(dt, playerCamera, scene) {
           m.mesh.rotation.z *= 0.85;
           m.mesh.rotation.x *= 0.85;
         }
+      }
+    }
+
+    // Handle procedural floating & writhing-stalk animation for Eye-Tyrant (Beholder)
+    if (m.proceduralAnim === 'beholder' && m.alive && m.mesh) {
+      m._procClock = (m._procClock ?? Math.random() * 10) + dt;
+      if (m._beholderUniforms) {
+        m._beholderUniforms.uBeholderTime.value = m._procClock;
+        if (m._beholderUniforms.uHitFlinch.value > 0.001) {
+          m._beholderUniforms.uHitFlinch.value = Math.max(0, m._beholderUniforms.uHitFlinch.value - dt * 3.5);
+        }
+      }
+      if (!m._procAttacking) {
+        const baseY = m.offsetY ?? 1.05;
+        const bobSpeed = isMoving ? 3.6 : 2.1;
+        const bobAmp = isMoving ? 0.09 : 0.075;
+        m.mesh.position.y = baseY + Math.sin(m._procClock * bobSpeed) * bobAmp;
+        m.mesh.rotation.z = Math.sin(m._procClock * 1.4) * 0.06;
+        m.mesh.rotation.x = isMoving ? 0.08 : Math.cos(m._procClock * 1.1) * 0.035;
+      }
+      // Keep the grounded blob shadow pinned to the floor while the Beholder floats
+      if (m.blobShadow) {
+        const s = m.scale ?? 1;
+        m.blobShadow.position.y = (0.05 - m.mesh.position.y) / s;
       }
     }
 
@@ -4306,25 +4499,38 @@ export function healMonster(monsterId, amount, element = null, healer = null, su
   });
 }
 
-export function showCritIndicator(monsterId, damage) {
+export function showCritIndicator(monsterId, damage, opts = {}) {
   const m = monsters.find(x => x.id === monsterId);
   if (!m || !m.critLabel) return;
+  const { accentColor = null, isKill = false } = opts;
   const el = m.critLabel.element;
-  const svg = el.querySelector('.crit-star');
-  const textEl = el.querySelector('.crit-star-text');
-  if (textEl) textEl.textContent = damage ?? '';
+  const glint = el.querySelector('.crit-glint');
+  const readout = el.querySelector('.crit-readout');
+  const valueEl = el.querySelector('.crit-value');
+  if (valueEl) valueEl.textContent = damage ?? '';
+
+  el.classList.toggle('monster-crit-indicator--kill', !!isKill);
+  if (accentColor) {
+    el.style.setProperty('--crit-accent', accentColor);
+    el.style.setProperty('--crit-glow', accentColor);
+  } else {
+    el.style.removeProperty('--crit-accent');
+    el.style.removeProperty('--crit-glow');
+  }
+
   m.critLabel.visible = false;
   void el.offsetWidth;
-  if (svg) {
-    svg.style.animation = 'none';
-    void svg.offsetWidth;
-    svg.style.animation = '';
+  for (const node of [glint, readout]) {
+    if (!node) continue;
+    node.style.animation = 'none';
+    void node.offsetWidth;
+    node.style.animation = '';
   }
   m.critLabel.visible = true;
   clearTimeout(m._critLabelTimer);
   m._critLabelTimer = setTimeout(() => {
     if (m.critLabel) m.critLabel.visible = false;
-  }, 1400);
+  }, 1200);
 }
 
 /** Spell attack types — all damage from these is filed under the "magic" source. */
@@ -4593,9 +4799,21 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
     }
 
     if (isCrit) {
+      const critAccentColor =
+        (spellElement && ELEMENTS[spellElement]?.color) ||
+        (elementalBreakdown && Object.entries(elementalBreakdown).find(([, v]) => v > 0)
+          ? ELEMENTS[Object.entries(elementalBreakdown).find(([, v]) => v > 0)[0]]?.color
+          : null) ||
+        null;
       playCritSound(attackType);
-      createCritSpark(m.mesh.position);
-      showCritIndicator(monsterId, damage);
+      createCritSpark(m.mesh.position, { color: critAccentColor, isKill: killedByThisHit });
+      showCritIndicator(monsterId, damage, { accentColor: critAccentColor, isKill: killedByThisHit });
+      triggerCritCameraPunch(killedByThisHit);
+      m._hitstopUntil = performance.now() + (killedByThisHit ? 95 : 70);
+      if (killedByThisHit) {
+        const critFlashHex = critAccentColor ? parseInt(critAccentColor.replace('#', ''), 16) : 0xff5522;
+        _flashMonsterCrit(m.mesh, critFlashHex);
+      }
     } else {
       showMonsterDamage(monsterId, damage, false, attackType, member?.subSlot ?? null);
     }
@@ -4809,7 +5027,7 @@ export function hitMonster(monsterId, finalDamage, attackType, isCrit = false, k
       // re-trigger the already-clamped action on sub 0).
       if (!isQuartetDeath) _playDeathAnimation(m);
     } else {
-      _playHitAnimation(m, attackType, killer, elementalBreakdown, spellElement);
+      _playHitAnimation(m, attackType, killer, elementalBreakdown, spellElement, isCrit);
     }
   }, delay);
 
@@ -5358,8 +5576,116 @@ export function triggerMonsterAttack(monsterId) {
         setTimeout(() => { if (m.alive) createPoisonCloud(m.mesh.position); }, duration * pts * 1000);
         showMessage(`<b>${m.name}</b> strikes with a Venomous Cleave!`, 2000);
       }
+      if (variant.name === 'twinHeadedRampage' && m.mesh) {
+        const duration = attackAction.getClip().duration;
+        const pts = (damageTimings && damageTimings.length > 0) ? damageTimings[0] : 0.26;
+        setTimeout(() => { if (m.alive) createOgreSlam(m.mesh.position); }, duration * pts * 1000);
+        showMessage(`<b>${m.name}</b> unleashes a Twin-Headed Rampage!`, 2000);
+      }
+      if (variant.name === 'earthshakerSlam' && m.mesh) {
+        const duration = attackAction.getClip().duration;
+        const pts = (damageTimings && damageTimings.length > 0) ? damageTimings[0] : 0.54;
+        setTimeout(() => { if (m.alive) createOgreSlam(m.mesh.position); }, duration * pts * 1000);
+        showMessage(`<b>${m.name}</b> crushes the floor with an Earthshaker Slam!`, 2000);
+      }
     }
   }
+  // Procedural Eye-Tyrant (Beholder) colored eye-beam attack pipeline
+  if (m.proceduralAnim === 'beholder' && m.attacks && m.attacks.length > 0) {
+    // Prefer a different eye-stalk beam than the previous turn for frantic variety
+    const pool = m.attacks.length > 1 && m._lastBeholderBeam
+      ? m.attacks.filter(a => a.name !== m._lastBeholderBeam)
+      : m.attacks;
+    const totalWeight = pool.reduce((sum, a) => sum + (a.weight ?? 1), 0);
+    let r = Math.random() * totalWeight;
+    let chosen = pool[0];
+    for (const a of pool) {
+      r -= (a.weight ?? 1);
+      if (r <= 0) { chosen = a; break; }
+    }
+    m._lastBeholderBeam = chosen.name;
+
+    if (m.mesh) {
+      m._procAttacking = true;
+      const baseY = m.offsetY ?? 1.05;
+      const startX = m.mesh.position.x;
+      const startZ = m.mesh.position.z;
+      const targetX = player.gridCol * CELL;
+      const targetZ = player.gridRow * CELL;
+      m.mesh.rotation.order = 'YXZ';
+      const yaw = Math.atan2(targetX - startX, targetZ - startZ);
+      m.mesh.rotation.y = yaw;
+      m.mesh.rotation.z = 0;
+
+      const anim = { y: m.mesh.position.y, pitch: 0, charge: 0 };
+      new Tween(anim, tweenGroup)
+        .to({ y: baseY + 0.14, pitch: -0.14, charge: 1.0 }, 190)
+        .easing(Easing.Quadratic.Out)
+        .onUpdate(() => {
+          if (!m.mesh || !m.alive) return;
+          m.mesh.position.y = anim.y;
+          m.mesh.rotation.x = anim.pitch;
+          if (m._beholderUniforms) m._beholderUniforms.uAttackCharge.value = anim.charge;
+        })
+        .onComplete(() => {
+          if (!m.alive || !m.mesh) return;
+          // Play distinct colored beam sound right as the eye stalk fires
+          if (chosen.sound) {
+            const audio = new Audio(chosen.sound);
+            audio.volume = 0.85;
+            audio.preservesPitch = false;
+            audio.playbackRate = 0.94 + Math.random() * 0.12;
+            audio.play().catch(e => console.warn('Audio play prevented:', e));
+          }
+          if (chosen.message) {
+            showMessage(`<b>${m.name}</b> ${chosen.message}`, 2400);
+          }
+          // Compute world-space origin at the chosen eye stalk tip
+          const off = chosen.stalkOffset ?? [0, 0.55, 0.35];
+          const s = m.scale ?? 0.95;
+          const localOrigin = new THREE.Vector3(off[0] * s, off[1] * s, off[2] * s);
+          localOrigin.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+          const originWorld = m.mesh.position.clone().add(localOrigin);
+          const targetWorld = new THREE.Vector3(targetX, 1.08, targetZ);
+          createBeholderBeam(originWorld, targetWorld, chosen.beamCore ?? '#ffffff', chosen.beamGlow ?? '#8060ff');
+
+          // Apply beam damage + status effect
+          _applyMonsterSpecialAttack(m, chosen);
+        })
+        .chain(
+          new Tween(anim, tweenGroup)
+            .to({ y: baseY - 0.04, pitch: 0.10, charge: 0.55 }, 140)
+            .easing(Easing.Quadratic.InOut)
+            .onUpdate(() => {
+              if (!m.mesh || !m.alive) return;
+              m.mesh.position.y = anim.y;
+              m.mesh.rotation.x = anim.pitch;
+              if (m._beholderUniforms) m._beholderUniforms.uAttackCharge.value = anim.charge;
+            })
+            .chain(
+              new Tween(anim, tweenGroup)
+                .to({ y: baseY, pitch: 0, charge: 0 }, 260)
+                .easing(Easing.Quadratic.Out)
+                .onUpdate(() => {
+                  if (!m.mesh || !m.alive) return;
+                  m.mesh.position.y = anim.y;
+                  m.mesh.rotation.x = anim.pitch;
+                  if (m._beholderUniforms) m._beholderUniforms.uAttackCharge.value = anim.charge;
+                })
+                .onComplete(() => {
+                  m._procAttacking = false;
+                })
+            )
+        )
+        .start();
+    } else {
+      setTimeout(() => {
+        if (m.alive) _applyMonsterSpecialAttack(m, chosen);
+      }, 250);
+    }
+    return;
+  }
+
   // Procedural arachnid attack pipeline (weighted multi-attacks without skeletal clips)
   if (m.proceduralAnim === 'spider' && m.attacks && m.attacks.length > 0) {
     const totalWeight = m.attacks.reduce((sum, a) => sum + (a.weight ?? 1), 0);
@@ -6039,6 +6365,7 @@ function _flashMonsterHit(mesh, flashHex = 0xbb4433, durationMs = 95) {
   });
   if (!flashed.length) return;
   if (mesh.userData._hitFlashTimer) clearTimeout(mesh.userData._hitFlashTimer);
+  if (mesh.userData._hitFlashTimer2) { clearTimeout(mesh.userData._hitFlashTimer2); mesh.userData._hitFlashTimer2 = null; }
   mesh.userData._hitFlashTimer = setTimeout(() => {
     mesh.userData._hitFlashTimer = null;
     for (const mat of flashed) {
@@ -6048,6 +6375,85 @@ function _flashMonsterHit(mesh, flashHex = 0xbb4433, durationMs = 95) {
       }
     }
   }, durationMs);
+}
+
+// Two-stage critical hit emissive flash: searing white-gold peak → hot amber/element decay
+function _flashMonsterCrit(mesh, accentHex = 0xff5522) {
+  if (!mesh) return;
+  const flashed = [];
+  mesh.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const mat of mats) {
+      if (!mat.emissive) continue;
+      if (mat.userData._origEmissiveHex === undefined) {
+        mat.userData._origEmissiveHex = mat.emissive.getHex();
+        mat.userData._origEmissiveIntensity = mat.emissiveIntensity ?? 1;
+      }
+      mat.emissive.setHex(0xfff2cc);
+      mat.emissiveIntensity = 1.35;
+      flashed.push(mat);
+    }
+  });
+  if (!flashed.length) return;
+  if (mesh.userData._hitFlashTimer) clearTimeout(mesh.userData._hitFlashTimer);
+  if (mesh.userData._hitFlashTimer2) clearTimeout(mesh.userData._hitFlashTimer2);
+  mesh.userData._hitFlashTimer = setTimeout(() => {
+    mesh.userData._hitFlashTimer = null;
+    for (const mat of flashed) {
+      mat.emissive.setHex(accentHex);
+      mat.emissiveIntensity = 0.85;
+    }
+    mesh.userData._hitFlashTimer2 = setTimeout(() => {
+      mesh.userData._hitFlashTimer2 = null;
+      for (const mat of flashed) {
+        if (mat.userData._origEmissiveHex !== undefined) {
+          mat.emissive.setHex(mat.userData._origEmissiveHex);
+          mat.emissiveIntensity = mat.userData._origEmissiveIntensity;
+        }
+      }
+    }, 125);
+  }, 60);
+}
+
+function _playCritStagger(m) {
+  if (!m.mesh) return;
+  // Heavier directional knockback with faster snap-out and slower recovery
+  _playKnockback(m, 0.34, 60, 220);
+
+  // Backward pitch + slight roll stagger applied inside lookAtPlayer
+  if (m._critTiltOutTween) { m._critTiltOutTween.stop(); m._critTiltOutTween = null; }
+  if (m._critTiltBackTween) { m._critTiltBackTween.stop(); m._critTiltBackTween = null; }
+
+  const tiltState = { x: m._critTiltX || 0, z: m._critTiltZ || 0 };
+  const rollSign = Math.random() < 0.5 ? -1 : 1;
+
+  const backTween = new Tween(tiltState, tweenGroup)
+    .to({ x: 0, z: 0 }, 240)
+    .easing(Easing.Quadratic.Out)
+    .onUpdate(() => {
+      m._critTiltX = tiltState.x;
+      m._critTiltZ = tiltState.z;
+    })
+    .onComplete(() => {
+      m._critTiltX = 0;
+      m._critTiltZ = 0;
+      m._critTiltOutTween = null;
+      m._critTiltBackTween = null;
+    });
+
+  const outTween = new Tween(tiltState, tweenGroup)
+    .to({ x: -0.22, z: rollSign * 0.085 }, 65)
+    .easing(Easing.Quadratic.Out)
+    .onUpdate(() => {
+      m._critTiltX = tiltState.x;
+      m._critTiltZ = tiltState.z;
+    })
+    .chain(backTween);
+
+  m._critTiltOutTween = outTween;
+  m._critTiltBackTween = backTween;
+  outTween.start();
 }
 
 function _playKnockback(m, dist = 0.18, outMs = 75, backMs = 115) {
@@ -6102,7 +6508,7 @@ function _playBlockAnimation(m) {
   _playKnockback(m, 0.06, 60, 100);
 }
 
-function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spellElement = null) {
+function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spellElement = null, isCrit = false) {
   if (!m.mesh) return;
   const mesh = m.mesh;
 
@@ -6143,8 +6549,9 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
       createHitSpark(mesh.position);
     }
   } else if (!m.name.includes('Skeleton')) {
+    const splatterScale = isCrit ? 0.72 : 0.45;
     if (m.name.includes('Mushroom')) {
-      createGreenBloodSplatter(mesh.position, 0.45);
+      createGreenBloodSplatter(mesh.position, 0.45, splatterScale);
     } else {
       let yOffset;
       if (m.name.includes('Treekin')) {
@@ -6156,7 +6563,7 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
       } else {
         yOffset = 0.9;
       }
-      createBloodSplatter(mesh.position, yOffset);
+      createBloodSplatter(mesh.position, yOffset, splatterScale);
     }
   }
 
@@ -6172,11 +6579,16 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   }
 
-  // Brief emissive hit flash (tinted by spell element when applicable)
+  // Brief emissive hit flash (tinted by spell element when applicable);
+  // crits get a two-stage white-gold → hot amber/element flash.
   const flashHex = (spellElement && ELEMENTS[spellElement]?.color)
     ? parseInt(ELEMENTS[spellElement].color.replace('#', ''), 16)
-    : 0xbb4433;
-  _flashMonsterHit(mesh, flashHex, 95);
+    : (isCrit ? 0xff5522 : 0xbb4433);
+  if (isCrit) {
+    _flashMonsterCrit(mesh, flashHex);
+  } else {
+    _flashMonsterHit(mesh, flashHex, 95);
+  }
 
   if (m.mixer && m.actions.hit) {
     // If there are moving/idle animations, crossfade from the current one to hit
@@ -6189,8 +6601,16 @@ function _playHitAnimation(m, attackType, killer, elementalBreakdown = null, spe
     }
   }
 
+  if (m.proceduralAnim === 'beholder' && m._beholderUniforms) {
+    m._beholderUniforms.uHitFlinch.value = 1.0;
+  }
+
   // Directional knockback away from the player's facing axis, returning strictly to tile center
-  _playKnockback(m, 0.18, 75, 115);
+  if (isCrit) {
+    _playCritStagger(m);
+  } else {
+    _playKnockback(m, 0.18, 75, 115);
+  }
 }
 
 function _playDeathAnimation(m) {
@@ -6207,6 +6627,27 @@ function _playDeathAnimation(m) {
     setTimeout(() => {
       _startFadeOut(m);
     }, 1000);
+  } else if (m.proceduralAnim === 'beholder') {
+    // Spasm and deflate downward from mid-air onto the dungeon stones
+    if (m._beholderUniforms) {
+      m._beholderUniforms.uAttackCharge.value = 0;
+      m._beholderUniforms.uHitFlinch.value = 1.2;
+    }
+    const baseScale = m.scale ?? 0.95;
+    const deathAnim = { y: mesh.position.y, sy: baseScale, roll: mesh.rotation.z, pitch: mesh.rotation.x };
+    new Tween(deathAnim, tweenGroup)
+      .to({ y: 0.28, sy: baseScale * 0.48, roll: 0.38, pitch: 0.25 }, 520)
+      .easing(Easing.Quadratic.In)
+      .onUpdate(() => {
+        mesh.position.y = deathAnim.y;
+        mesh.scale.set(baseScale * 1.08, deathAnim.sy, baseScale * 1.08);
+        mesh.rotation.z = deathAnim.roll;
+        mesh.rotation.x = deathAnim.pitch;
+      })
+      .onComplete(() => {
+        setTimeout(() => _startFadeOut(m), 450);
+      })
+      .start();
   } else if (m.proceduralAnim === 'spider') {
     // Collapse downward onto the stones before fading out (no upside-down flip)
     if (m._spiderUniforms) {

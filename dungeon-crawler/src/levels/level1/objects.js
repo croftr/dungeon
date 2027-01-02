@@ -146,7 +146,7 @@ export function spawnLevel1Objects(ctx) {
     // ── Schematic Trials entry swirl (SW corner alcove at col 3, row 47) ─────
     // Flat floor portal — teleports the party to the trials hub at (col 7,
     // row 6) facing north into the N corridor.
-    addSwirlPortal(group, interactables, 3, 47, 50, 6, 7, 0);
+    addSwirlPortal(group, interactables, 3, 47, 50, 12, 7, 0);
 
     // ── Monster NPC ──────────────────────────────────────────────────────────
     // In the hidden basement arrival room at (row 53, col 4).

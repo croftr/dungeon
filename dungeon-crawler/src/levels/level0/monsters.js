@@ -34,4 +34,18 @@ const _ironWarden = inst(D.iron_warden, 11, 11, 21,
     null, // glbIdleAlt
     asset('/monsters/iron-warden/combat-idle.glb'));
 
-export const level0Monsters = [_dummy, _ironWarden];
+// Arena-only template (level = -1) so the classic Ogre remains fightable as a
+// variant in the Essentiary without spawning in any main dungeon level.
+const _classicOgre = inst(D.ogre, 12, 11, 21,
+    asset('/monsters/ogre/Meshy_AI_Animation_Idle_withSkin.glb'),
+    asset('/monsters/ogre/Meshy_AI_Animation_Punch_Combo_withSkin.glb'),
+    asset('/monsters/ogre/ogre.mp3'),
+    0.7, 0, 0, -1,
+    null, // patrol
+    asset('/monsters/ogre/Meshy_AI_Animation_Dead_withSkin.glb'),
+    asset('/monsters/ogre/Meshy_AI_Animation_Hit_Reaction_1_withSkin.glb'),
+    asset('/monsters/ogre/Meshy_AI_Animation_Walking_withSkin.glb'),
+    asset('/monsters/ogre/Meshy_AI_Animation_Idle_03_withSkin.glb'),
+    asset('/monsters/ogre/combat-idle.glb'));
+
+export const level0Monsters = [_dummy, _ironWarden, _classicOgre];

@@ -174,8 +174,11 @@ export function restorePlayerState(data, camera) {
 //  MOVEMENT
 // ─────────────────────────────────────────────
 let _cameraRef = null;
+let _baseFov = 64;
 let _flinchOutTween = null;
 let _flinchBackTween = null;
+let _critFovOutTween = null;
+let _critFovBackTween = null;
 
 export function triggerCameraFlinch(intensity = 1) {
   if (!_cameraRef) return;
@@ -204,8 +207,70 @@ export function triggerCameraFlinch(intensity = 1) {
   _flinchOutTween.start();
 }
 
+export function triggerCritCameraPunch(isKill = false) {
+  if (!_cameraRef) return;
+  const cam = _cameraRef;
+
+  // Damped FOV snap-in and return — feels like weight behind the blow
+  if (_critFovOutTween) { _critFovOutTween.stop(); _critFovOutTween = null; }
+  if (_critFovBackTween) { _critFovBackTween.stop(); _critFovBackTween = null; }
+
+  const fovDrop = isKill ? 2.6 : 1.7;
+  const fovState = { fov: cam.fov };
+
+  _critFovBackTween = new Tween(fovState, tweenGroup)
+    .to({ fov: _baseFov }, isKill ? 180 : 145)
+    .easing(Easing.Quadratic.Out)
+    .onUpdate(() => {
+      cam.fov = fovState.fov;
+      cam.updateProjectionMatrix();
+    })
+    .onComplete(() => {
+      cam.fov = _baseFov;
+      cam.updateProjectionMatrix();
+      _critFovOutTween = null;
+      _critFovBackTween = null;
+    });
+
+  _critFovOutTween = new Tween(fovState, tweenGroup)
+    .to({ fov: _baseFov - fovDrop }, 48)
+    .easing(Easing.Quadratic.Out)
+    .onUpdate(() => {
+      cam.fov = fovState.fov;
+      cam.updateProjectionMatrix();
+    })
+    .chain(_critFovBackTween);
+
+  _critFovOutTween.start();
+
+  // Subtle rotational micro-kick (yields if a stronger incoming hit flinch is active)
+  if (!_flinchOutTween && !_flinchBackTween) {
+    const mult = isKill ? 1.35 : 1.0;
+    const kickPitch = 0.0075 * mult;
+    const kickRoll = (Math.random() < 0.5 ? -1 : 1) * 0.006 * mult;
+
+    _flinchBackTween = new Tween(cam.rotation, tweenGroup)
+      .to({ x: 0, z: 0 }, 125)
+      .easing(Easing.Quadratic.Out)
+      .onComplete(() => {
+        cam.rotation.x = 0;
+        cam.rotation.z = 0;
+        _flinchOutTween = null;
+        _flinchBackTween = null;
+      });
+
+    _flinchOutTween = new Tween(cam.rotation, tweenGroup)
+      .to({ x: kickPitch, z: kickRoll }, 45)
+      .easing(Easing.Quadratic.Out)
+      .chain(_flinchBackTween);
+
+    _flinchOutTween.start();
+  }
+}
+
 export function initPlayer(startRow, startCol, camera, facing = 0) {
   _cameraRef = camera;
+  _baseFov = camera.fov || 64;
   player.gridRow = startRow;
   player.gridCol = startCol;
   player.facing = facing;
