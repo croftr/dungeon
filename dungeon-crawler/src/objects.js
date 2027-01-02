@@ -220,6 +220,32 @@ export function cancelPartyConfirmDialogueIfFar(playerRow, playerCol, maxDist = 
     }
 }
 
+export function closeStationModalsIfMoved(playerRow, playerCol) {
+    const merchantOverlay = document.getElementById('merchant-overlay');
+    if (
+        merchantOverlay &&
+        !merchantOverlay.classList.contains('merchant-hidden') &&
+        _merchantOpenOrigin &&
+        (playerRow !== _merchantOpenOrigin.row || playerCol !== _merchantOpenOrigin.col)
+    ) {
+        closeMerchantModal();
+    }
+    if (
+        _alchemyModalOpen &&
+        _alchemyOpenOrigin &&
+        (playerRow !== _alchemyOpenOrigin.row || playerCol !== _alchemyOpenOrigin.col)
+    ) {
+        closeAlchemyModal();
+    }
+    if (
+        _forgeModalOpen &&
+        _forgeOpenOrigin &&
+        (playerRow !== _forgeOpenOrigin.row || playerCol !== _forgeOpenOrigin.col)
+    ) {
+        closeAnvilModal();
+    }
+}
+
 function _renderPartyConfirmFormation() {
     const formationEl = document.getElementById('party-confirm-formation');
     if (!formationEl) return;
@@ -462,6 +488,8 @@ const _breakableProps = [];
 const ALCHEMY_SLOTS = 9; // 8 ingredients + 1 result
 const _alchemyContents = Array(ALCHEMY_SLOTS).fill(null);
 let _alchemyModalOpen = false;
+let _alchemyOpenOrigin = null;
+let _merchantOpenOrigin = null;
 
 // Monster NPC Special Shop State
 let _monsterNpcStock = BARNABY_DATA.stock.map(_normStock).filter(Boolean); // parchments (HQ n/a)
@@ -470,6 +498,7 @@ let _monsterNpcStock = BARNABY_DATA.stock.map(_normStock).filter(Boolean); // pa
 const FORGE_SLOTS = 9; // 8 materials + 1 result
 const _forgeContents = Array(FORGE_SLOTS).fill(null);
 let _forgeModalOpen = false;
+let _forgeOpenOrigin = null;
 let _forgeRecipeFilter = 'all';   // 'all' | 'craftable'
 let _alchemyRecipeFilter = 'all'; // 'all' | 'craftable'
 
@@ -2418,9 +2447,7 @@ export function initObjects(scene, camera) {
     if (merchantCloseBtn) {
         merchantCloseBtn.onclick = (e) => {
             e.stopPropagation();
-            document.getElementById('merchant-overlay').classList.add('merchant-hidden');
-            _hideChestCtxMenu();
-            equip.hideTooltip();
+            closeMerchantModal();
         };
     }
 
@@ -2557,11 +2584,7 @@ export function initObjects(scene, camera) {
     if (anvilCloseBtn) {
         anvilCloseBtn.onclick = (e) => {
             e.stopPropagation();
-            document.getElementById('anvil-overlay').classList.add('chest-hidden');
-            _forgeModalOpen = false;
-            _hideForgeItemPicker();
-            _hideChestCtxMenu();
-            equip.hideTooltip();
+            closeAnvilModal();
         };
     }
 
@@ -2647,11 +2670,7 @@ export function initObjects(scene, camera) {
     if (alchemyCloseBtn) {
         alchemyCloseBtn.onclick = (e) => {
             e.stopPropagation();
-            document.getElementById('alchemy-overlay').classList.add('chest-hidden');
-            _alchemyModalOpen = false;
-            _hideAlchemyItemPicker();
-            _hideChestCtxMenu();
-            equip.hideTooltip();
+            closeAlchemyModal();
         };
     }
 
@@ -6832,12 +6851,24 @@ export const addArmourStand = addArmorStand;
 
 export function openAnvilModal() {
     _forgeModalOpen = true;
+    _forgeOpenOrigin = { row: player.gridRow, col: player.gridCol };
     playAnvilSound();
     _clearForgeMessage();
     const overlay = document.getElementById('anvil-overlay');
     overlay.classList.remove('chest-hidden');
     _renderForgeSlots();
     _renderKnownForgeRecipes();
+}
+
+export function closeAnvilModal() {
+    const overlay = document.getElementById('anvil-overlay');
+    if (overlay) overlay.classList.add('chest-hidden');
+    _forgeModalOpen = false;
+    _forgeOpenOrigin = null;
+    _hideForgeItemPicker();
+    _hideAnvilParchmentPicker();
+    _hideChestCtxMenu();
+    equip.hideTooltip();
 }
 
 // ── Forge message bar ──────────────────────────────────────────────────────────
@@ -7204,7 +7235,18 @@ function _bindCorpsePile(piles, index) {
     }
 }
 
+export function closeMerchantModal() {
+    const overlay = document.getElementById('merchant-overlay');
+    if (overlay) overlay.classList.add('merchant-hidden');
+    const parchmentOverlay = document.getElementById('parchment-viewer-overlay');
+    if (parchmentOverlay) parchmentOverlay.classList.add('merchant-hidden');
+    _merchantOpenOrigin = null;
+    _hideChestCtxMenu();
+    equip.hideTooltip();
+}
+
 export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
+    _merchantOpenOrigin = { row: player.gridRow, col: player.gridCol };
     _merchantBasket = [];
     _merchantSellBasket = [];
     _merchantMode = 'buy';
@@ -7264,7 +7306,7 @@ export function openMerchantModal(shopType = 'weapons', questNpcId = null) {
         const isBarnabyShop = (questNpcId === 'monster-npc' || shopType === 'barnaby');
         essentiaryBtn.style.display = isBarnabyShop ? '' : 'none';
         essentiaryBtn.onclick = () => {
-            document.getElementById('merchant-overlay').classList.add('merchant-hidden');
+            closeMerchantModal();
             window.openEssentiary?.();
         };
     }
@@ -8087,6 +8129,7 @@ function _transmute() {
 
 export function openAlchemyModal() {
     _alchemyModalOpen = true;
+    _alchemyOpenOrigin = { row: player.gridRow, col: player.gridCol };
     playAlchemySound();
     _activeSentLabelId = null;
     _clearAlchemyMessage();
@@ -8095,6 +8138,17 @@ export function openAlchemyModal() {
 
     _renderAlchemySlots();
     _renderKnownAlchemyRecipes();
+}
+
+export function closeAlchemyModal() {
+    const overlay = document.getElementById('alchemy-overlay');
+    if (overlay) overlay.classList.add('chest-hidden');
+    _alchemyModalOpen = false;
+    _alchemyOpenOrigin = null;
+    _hideAlchemyItemPicker();
+    _hideAlchemyParchmentPicker();
+    _hideChestCtxMenu();
+    equip.hideTooltip();
 }
 
 /**

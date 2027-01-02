@@ -15,7 +15,7 @@ import { getItemDef } from './items.js';
 import { initEquipment, tickAutoAttack, clearAutoAttackTimers, tickAutoRangeAttack, clearAutoRangeAttackTimers, memberHasRangedWeapon } from './equipment.js';
 import { initMonsters, loadMonstersForLevel, updateMonsters, triggerMonsterAttack, monsters, isMonsterAt, isCritterUnlocked, tickMonsterElementFloorDamage } from './monster.js';
 import { initRecruits, updateRecruitsMeshState } from './recruits.js';
-import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, isCobwebAt, getChestCameraOffset, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, openPortcullis } from './objects.js';
+import { initObjects, clearObjects, spawnObjectsForLevel, isShopAt, isStatueAt, isCobwebAt, getChestCameraOffset, updateObjects, interactables, checkTrapAtPosition, partyHasItem, getCrystalShrineState, getCauldronSapCount, getCauldronCoreCount, getCauldronBloodCount, setLevel1HoleRoomSpawned, getWorldFlags, spawnArenaPortal, snapshotStarterStash, captureWorldState, restoreWorldState, getPersistedStarterStashItems, replenishPotionMerchant, checkFloorPortalStep, checkMistPortalStep, checkBossGateStep, cancelPartyConfirmDialogueIfFar, closeStationModalsIfMoved, openPortcullis } from './objects.js';
 import { startMusic, updateAudio, setAmbientLevel, setZoneMusic, setZoneSilence, setMusicDucking, playFallSequence, prefetchBuffer, fadeOutThemeTune, playSoundByUrl, playPartyHitSound, prefetchActionSounds, setElementFloorSound } from './audio.js';
 import { initBattleLog, addLogEntry } from './battle-log.js';
 import { initBattleStats } from './battle-stats.js';
@@ -282,6 +282,7 @@ setCallbacks({
     drawMinimap();
     updateStatus();
     cancelPartyConfirmDialogueIfFar(player.gridRow, player.gridCol);
+    closeStationModalsIfMoved(player.gridRow, player.gridCol);
     checkFloorPortalStep();
     checkMistPortalStep();
     checkBossGateStep();
