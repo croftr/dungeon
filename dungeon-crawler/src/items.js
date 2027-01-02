@@ -165,6 +165,59 @@ export function canUseItemByJob(member, itemDef) {
   return allowed.some(j => normalizeJob(j) === memberJob);
 }
 
+// Non-weapon off-hand utility items (like Torch) that anyone can hold in leftHand
+const OFFHAND_ALLOWED_NON_DUAL_WIELD = new Set(['Torch']);
+
+/**
+ * Returns true if `member` is allowed to dual-wield (equip melee weapons in
+ * their off-hand / `leftHand` slot). Exclusive to Lumni (War Dancer).
+ */
+export function canDualWield(member) {
+  if (!member) return false;
+  if (member.name === 'Lumni') return true;
+  return getMemberJob(member) === 'war-dancer';
+}
+
+/**
+ * Returns true if `itemDef` is a one-handed melee weapon that requires
+ * dual-wield capability to be equipped in the off-hand (`leftHand`).
+ */
+export function isOffhandMeleeRestricted(itemDef) {
+  if (!itemDef || itemDef.slot !== 'hand') return false;
+  if (itemDef.leftHandOnly || itemDef.rightHandOnly) return false;
+  if (itemDef.weaponType === 'shield' || itemDef.weaponType === 'orb') return false;
+  if (OFFHAND_ALLOWED_NON_DUAL_WIELD.has(itemDef.name)) return false;
+  return true;
+}
+
+/**
+ * Returns true if `member` can equip `itemDef` in their off-hand (`leftHand`).
+ */
+export function canEquipInLeftHand(member, itemDef) {
+  if (!itemDef) return false;
+  if (itemDef.rightHandOnly) return false;
+  if (isOffhandMeleeRestricted(itemDef)) return canDualWield(member);
+  return true;
+}
+
+/**
+ * Resolve which hand slot (`'leftHand'` | `'rightHand'`) equipping a
+ * `slot: 'hand'` item will target for `member`.
+ * Shared between `_equipItem` (equipment.js) and `getComparisonTarget` (item-compare.js).
+ */
+export function resolveHandEquipSlot(member, itemDef) {
+  const rh = member?.equipment?.rightHand;
+  const lh = member?.equipment?.leftHand;
+  const leftOnly = itemDef?.leftHandOnly ?? false;
+  const rightOnly = (itemDef?.rightHandOnly ?? false) || (itemDef != null && !canEquipInLeftHand(member, itemDef));
+
+  if (leftOnly) return 'leftHand';
+  if (rightOnly) return 'rightHand';
+  if (!rh || rh.slot === 'spell') return 'rightHand';
+  if (!lh || lh.slot === 'spell') return 'leftHand';
+  return 'rightHand';
+}
+
 export function isJewelry(itemName) {
   if (!itemName) return false;
   const lowerName = itemName.toLowerCase();

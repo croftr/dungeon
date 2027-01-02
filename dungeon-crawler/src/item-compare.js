@@ -7,7 +7,7 @@
 //  reflect what clicking the item will actually replace.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getItemDef, canUseItemByJob } from './items.js';
+import { getItemDef, canUseItemByJob, resolveHandEquipSlot } from './items.js';
 import { getHqWeaponDamageBonus, getHqDefenceBonus, hqDisplayName } from './crafting.js';
 import { ELEMENTS } from './elements.js';
 import { STATUS_EFFECT_DEFS } from './status-effects.js';
@@ -185,18 +185,7 @@ export function getComparisonTarget(member, item) {
       };
     }
 
-    let targetSlot;
-    if (def.leftHandOnly) {
-      targetSlot = 'leftHand';
-    } else if (def.rightHandOnly) {
-      targetSlot = 'rightHand';
-    } else if (!_isPhysicalEquipped(rh)) {
-      targetSlot = 'rightHand';
-    } else if (!_isPhysicalEquipped(lh)) {
-      targetSlot = 'leftHand';
-    } else {
-      targetSlot = 'rightHand';
-    }
+    const targetSlot = resolveHandEquipSlot(member, def);
 
     const worn = eq[targetSlot];
     const equippedItems = _isPhysicalEquipped(worn) ? [worn] : [];

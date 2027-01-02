@@ -1,7 +1,7 @@
 import { party, refreshPartyCards, lastAttackTimes, setHp, setMp, setSp, drawPortrait, applyStatusEffect, addGold, getActionDelayMultiplier, getPartyStaminaDrainScale, hasEffectFlag, breakPartyUnseen, showMemberHeal, showMemberSpHeal, showMemberSpellPopup, flashPortraitSpellCast, getEffectiveStats, getEffectiveElementalResistances } from './party.js';
 import { ELEMENTS, ELEMENT_IDS, getPrimaryAttackElement } from './elements.js';
 import { showInlineHelp } from './help.js';
-import { getItemDef, canUseItemByJob, normalizeJob, isJewelry } from './items.js';
+import { getItemDef, canUseItemByJob, normalizeJob, isJewelry, resolveHandEquipSlot } from './items.js';
 import { getWeaponSkillTheme, formatWeaponSkillEffects, resolveWeaponSkillVfxId, getWeaponSkillColorHex } from './weapon-skill-meta.js';
 import { showWeaponSkillCallout } from './dramatic-banner.js';
 import { getHqDefenceBonus, getHqWeaponDamageBonus, scaleHqPotionEffect, getHqEffectBonus, hqDisplayName } from './crafting.js';
@@ -2162,25 +2162,8 @@ function _equipItem(memberIndex, invIndex) {
       if (fi !== -1) m.inventory[fi] = d.hq ? { name: d.name, slot: d.slot, hq: true } : { name: d.name, slot: d.slot };
     });
   } else if (item.slot === 'hand') {
-    // ── Either-hand items: prefer right hand, fall back to left ─────────
-    const rhItem = m.equipment.rightHand;
-    const lhItem = m.equipment.leftHand;
-    const rightOnly = getItemDef(item.name)?.rightHandOnly ?? false;
-    const leftOnly = getItemDef(item.name)?.leftHandOnly ?? false;
-
-    let targetSlot;
-    if (leftOnly) {
-      targetSlot = 'leftHand';
-    } else if (rightOnly) {
-      targetSlot = 'rightHand';
-    } else if (!rhItem || rhItem.slot === 'spell') {
-      targetSlot = 'rightHand';
-    } else if (!lhItem || lhItem.slot === 'spell') {
-      targetSlot = 'leftHand';
-    } else {
-      // Both hands occupied — displace right hand
-      targetSlot = 'rightHand';
-    }
+    // ── Hand items: only Lumni (War Dancer) can equip melee weapons in leftHand ──
+    const targetSlot = resolveHandEquipSlot(m, def);
 
     const displaced = [];
     const currentlyWorn = m.equipment[targetSlot];

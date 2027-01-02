@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getComparisonTarget, computeItemComparison } from '../src/item-compare.js';
-import { getItemDef } from '../src/items.js';
+import { getItemDef, canDualWield, canEquipInLeftHand, resolveHandEquipSlot } from '../src/items.js';
 import SETS_DATA from '../src/data/sets.json';
 
 function makeMember(equipment = {}, job = 'warrior') {
@@ -322,6 +322,46 @@ describe('item-compare', () => {
       const shieldCmp = computeItemComparison(m, { name: 'Wooden Shield', slot: 'hand' });
       expect(shieldCmp.isDualWield).toBe(false);
       expect(shieldCmp.equippedNames).toEqual(['Dagger']);
+    });
+  });
+
+  describe('off-hand melee dual-wield restriction (Lumni only)', () => {
+    it('allows only Lumni (War Dancer) to equip 1H melee weapons in leftHand', () => {
+      const lumni = { ...makeMember({ rightHand: { name: 'Dagger', slot: 'hand' } }, 'War Dancer'), name: 'Lumni' };
+      const alaric = makeMember({ rightHand: { name: 'Sword', slot: 'hand' } }, 'Paladin');
+      const thorek = { ...makeMember({ rightHand: { name: 'Axe', slot: 'hand' } }, 'Warrior'), name: 'Thorek' };
+
+      const daggerDef = getItemDef('Dagger');
+      const maceDef = getItemDef('Mace');
+      const shieldDef = getItemDef('Wooden Shield');
+      const torchDef = getItemDef('Torch');
+      const orbDef = getItemDef('Life Orb');
+
+      expect(canDualWield(lumni)).toBe(true);
+      expect(canDualWield(alaric)).toBe(false);
+      expect(canDualWield(thorek)).toBe(false);
+
+      // Lumni can equip a second melee weapon into her empty off-hand
+      expect(canEquipInLeftHand(lumni, daggerDef)).toBe(true);
+      expect(resolveHandEquipSlot(lumni, daggerDef)).toBe('leftHand');
+      expect(getComparisonTarget(lumni, { name: 'Dagger', slot: 'hand' }).targetLabel).toBe('Left Hand');
+
+      // Other characters cannot equip melee weapons into leftHand — equipping swaps rightHand instead
+      expect(canEquipInLeftHand(alaric, maceDef)).toBe(false);
+      expect(resolveHandEquipSlot(alaric, maceDef)).toBe('rightHand');
+      expect(getComparisonTarget(alaric, { name: 'Mace', slot: 'hand' }).targetLabel).toBe('Right Hand');
+      expect(computeItemComparison(alaric, { name: 'Mace', slot: 'hand' }).equippedNames).toEqual(['Sword']);
+
+      expect(canEquipInLeftHand(thorek, daggerDef)).toBe(false);
+      expect(resolveHandEquipSlot(thorek, daggerDef)).toBe('rightHand');
+
+      // Shields, orbs, and Torch remain equippable in leftHand for everyone
+      expect(canEquipInLeftHand(alaric, shieldDef)).toBe(true);
+      expect(resolveHandEquipSlot(alaric, shieldDef)).toBe('leftHand');
+      expect(canEquipInLeftHand(alaric, orbDef)).toBe(true);
+      expect(resolveHandEquipSlot(alaric, orbDef)).toBe('leftHand');
+      expect(canEquipInLeftHand(alaric, torchDef)).toBe(true);
+      expect(resolveHandEquipSlot(alaric, torchDef)).toBe('leftHand');
     });
   });
 });
